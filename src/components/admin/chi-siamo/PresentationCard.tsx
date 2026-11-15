@@ -19,7 +19,7 @@ export default function PresentationCard({
 }: Props) {
   return (
     <div className={styles.cardBox}>
-      <h2 className={styles.cardTitle}>1. Sezione Presentazione</h2>
+      <h2 className={styles.cardTitle}>Sezione Presentazione</h2>
       <div className={styles.fieldsGroup}>
         <label>Titolo Principale</label>
         <input type="text" value={title} onChange={e => setTitle(e.target.value)} className={styles.inputField} />

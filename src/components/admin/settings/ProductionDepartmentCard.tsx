@@ -1,12 +1,19 @@
-//components/admin/settings/ProductionDepartmentCard.tsx
-
+// components/admin/settings/ProductionDepartmentCard.tsx
 'use client';
 
 import React, { useState } from 'react';
 import styles from './AdminSettings.module.css';
 
+interface Department {
+  id: number;
+  name: string;
+  maxCapacity?: number | null;
+  cycleTimeMinutes?: number | null;
+  fixedTimeMinutes?: number | null;
+}
+
 interface Props {
-  departments: any[];
+  departments: Department[];
   onRefresh: () => void;
 }
 
@@ -87,7 +94,7 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
       <h2 className={styles.cardTitle}>🏭 Reparti</h2>
 
       {isMaxProductionDeptsReached && (
-        <div style={{ backgroundColor: 'rgba(59, 130, 246, 0.1)', border: '1px solid #3b82f6', padding: '10px 15px', borderRadius: '8px', marginBottom: '1rem', color: '#60a5fa', fontSize: '0.9rem' }}>
+        <div className={styles.infoNoticeBox}>
           ℹ️ Hai raggiunto il limite di <strong>2 reparti di produzione</strong>. Puoi comunque continuare a creare quanti reparti a <strong>Tempo Fisso</strong> desideri (es. Bevande).
         </div>
       )}
@@ -112,8 +119,11 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
             value={maxCapacity} 
             onChange={e => setMaxCapacity(e.target.value)} 
             disabled={isUsingFixedTime || isMaxProductionDeptsReached}
-            className={styles.ovenCapacityInput}
-            style={{ width: '100%', opacity: (isUsingFixedTime || isMaxProductionDeptsReached) ? 0.5 : 1 }}
+            className={`
+              ${styles.ovenCapacityInput} 
+              ${styles.inputFullWidth} 
+              ${(isUsingFixedTime || isMaxProductionDeptsReached) ? styles.inputDisabledFixed : ''}
+            `}
           />
         </div>
         <div>
@@ -122,8 +132,11 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
             type="number" 
             value={cycleTimeMinutes} 
             disabled 
-            className={styles.ovenCapacityInput}
-            style={{ width: '100%', opacity: 0.7, cursor: 'not-allowed' }}
+            className={`
+              ${styles.ovenCapacityInput} 
+              ${styles.inputFullWidth} 
+              ${styles.inputDisabledCycle}
+            `}
           />
         </div>
         <div>
@@ -134,13 +147,16 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
             value={fixedTimeMinutes} 
             onChange={e => setFixedTimeMinutes(e.target.value)} 
             disabled={isUsingCycle}
-            className={styles.ovenCapacityInput}
-            style={{ width: '100%', opacity: isUsingCycle ? 0.5 : 1 }}
+            className={`
+              ${styles.ovenCapacityInput} 
+              ${styles.inputFullWidth} 
+              ${isUsingCycle ? styles.inputDisabledFixedTime : ''}
+            `}
           />
         </div>
       </div>
 
-      <div style={{ marginTop: '1rem' }}>
+      <div className={styles.marginTopMedium}>
         <button 
           type="button" 
           onClick={handleCreateDepartment} 
@@ -157,11 +173,11 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
         {departments.length === 0 ? (
           <p className={styles.subtitle}>Nessun reparto configurato.</p>
         ) : (
-          departments.map(dept => (
+          departments.map((dept: Department) => (
             <div key={dept.id} className={styles.ovenRow}>
               <div>
                 <span className={styles.ovenTitle}>{dept.name}</span>
-                <div style={{ fontSize: '0.85rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+                <div className={styles.deptDetailsText}>
                   {dept.fixedTimeMinutes ? (
                     <span>Tempo Fisso: <strong>{dept.fixedTimeMinutes} min</strong></span>
                   ) : (

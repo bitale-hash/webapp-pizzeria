@@ -1,4 +1,4 @@
-//components/admin/IngredientManager.tsx
+// components/admin/IngredientManager.tsx
 'use client';
 
 import React, { useState } from 'react';
@@ -6,12 +6,25 @@ import { usePizzeria } from '../../context/PizzeriaContext';
 import ConfirmModal from '../ConfirmModal'; 
 import styles from './IngredientManager.module.css';
 
+interface IngredientItem {
+  id: number;
+  name: string;
+  price: number;
+  pricePerKg?: number;
+  isSpecial?: boolean;
+}
+
 export default function IngredientManager() {
-  const { ingredients, addIngredient, deleteIngredient, reorderProducts, fetchMenu } = usePizzeria();
+  const { ingredients, addIngredient, deleteIngredient, fetchMenu } = usePizzeria() as {
+    ingredients: IngredientItem[];
+    addIngredient: (name: string, price: number, pricePerKg: number, isSpecial: boolean) => Promise<void>;
+    deleteIngredient: (id: number) => Promise<void>;
+    fetchMenu: () => Promise<void>;
+  };
   
   const [newIngName, setNewIngName] = useState('');
   const [newIngPrice, setNewIngPrice] = useState('');
-  const [newIngPricePerKg, setNewIngPricePerKg] = useState(''); // <-- Stato per il prezzo al kg
+  const [newIngPricePerKg, setNewIngPricePerKg] = useState('');
   const [newIngIsSpecial, setNewIngIsSpecial] = useState(false);
 
   // Stato per gestire il modale di conferma eliminazione
@@ -28,7 +41,6 @@ export default function IngredientManager() {
     e.preventDefault();
     if (!newIngName || !newIngPrice) return;
 
-    // Passiamo anche il prezzo al kg alla funzione del context/store
     addIngredient(
       newIngName, 
       parseFloat(newIngPrice), 
@@ -42,19 +54,13 @@ export default function IngredientManager() {
     setNewIngIsSpecial(false);
   };
 
-  // Funzione intercettata prima di eliminare l'ingrediente
- 
   const handleOpenDeleteModal = async (ing: { id: number; name: string }) => {
     try {
       const res = await fetch(`/api/ingredients/${ing.id}/affected-products`);
       const data = await res.json();
       
-      console.log("Risposta API affected-products:", data); // Controlla la console del browser per verificarla
-
-      // Gestiamo entrambe le possibili strutture di risposta (data.products o data.data)
       const affectedProducts = data.products || data.data || []; 
 
-      // Messaggio chiaro che avvisa della cancellazione dei prodotti collegati
       const message = affectedProducts.length > 0
         ? `ATTENZIONE: Eliminando l'ingrediente "${ing.name}", eliminerai interamente anche i seguenti prodotti collegati:`
         : `Sei sicuro di voler eliminare l'ingrediente "${ing.name}"?`;
@@ -78,12 +84,11 @@ export default function IngredientManager() {
     }
   };
 
-  // Esecuzione effettiva dell'eliminazione
   const executeDelete = async (id: number) => {
     setIsDeleting(true);
     try {
       await deleteIngredient(id);
-      fetchMenu();
+      await fetchMenu();
       setModalConfig(prev => ({ ...prev, isOpen: false }));
     } catch (error) {
       console.error("Errore durante l'eliminazione", error);
@@ -138,7 +143,7 @@ export default function IngredientManager() {
       </form>
 
       <div className={styles.ingredientsListContainer}>
-        {ingredients.map((ing: any) => (
+        {ingredients.map((ing: IngredientItem) => (
           <div 
             key={ing.id} 
             className={`${styles.ingredientItem} ${ing.isSpecial ? styles.ingredientItemSpecial : styles.ingredientItemNormal}`}
@@ -146,7 +151,7 @@ export default function IngredientManager() {
             <span className={styles.ingredientText}>
               <strong>{ing.name}</strong> 
               {` (€ ${Number(ing.price).toFixed(2)})`}
-              {ing.pricePerKg > 0 && ` | Al Kg: € ${Number(ing.pricePerKg).toFixed(2)}`}
+              {Number(ing.pricePerKg || 0) > 0 && ` | Al Kg: € ${Number(ing.pricePerKg).toFixed(2)}`}
               {ing.isSpecial && ' ⚠️ [Speciale/Allergene]'}
             </span>
             <div className={styles.ingredientActions}>
@@ -163,7 +168,6 @@ export default function IngredientManager() {
         ))}
       </div>
 
-      {/* Integrazione del ConfirmModal centralizzato */}
       <ConfirmModal
         isOpen={modalConfig.isOpen}
         title={modalConfig.title}

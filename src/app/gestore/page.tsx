@@ -1,3 +1,4 @@
+// src/app/gestore/page.tsx
 'use client';
 
 import { useMenuLogic } from '@/src/hooks/useMenuLogic';

@@ -1,4 +1,4 @@
-'use client';
+// 'use client';
 
 import React, { useState, useRef } from 'react';
 import { usePizzeria } from '../../context/PizzeriaContext';
@@ -114,8 +114,11 @@ export default function ProductManager() {
           className={styles.fileInput}
         />
 
-        {/* Blocco ingredienti interni sempre visibile */}
-        <div style={{ opacity: categoryHasIngredients ? 1 : 0.4, pointerEvents: categoryHasIngredients ? 'auto' : 'none', transition: 'opacity 0.2s ease' }}>
+        {/* Blocco ingredienti interni con classi CSS Modules dedicate */}
+        <div className={`
+          ${styles.ingredientsSection} 
+          ${categoryHasIngredients ? styles.ingredientsSectionEnabled : styles.ingredientsSectionDisabled}
+        `}>
           <label className={styles.ingredientsLabel}>
             {!categoryHasIngredients ? "Non disponibile per questa categoria" : "Seleziona ingredienti interni"}
           </label>

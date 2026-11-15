@@ -1,3 +1,4 @@
+// src/app/admin/settings/page.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -40,7 +41,7 @@ export default function AdminSettingsPage() {
     deliveryFee: 2.50,     
     minDeliveryOrder: 15.00,
     totalTables: 20,
-    maxDeliveryDistance: 5.0, // 👈 Aggiunto campo distanza massima consegna
+    maxDeliveryDistance: 5.0,
   });
 
   const [schedule, setSchedule] = useState<{ [key: string]: DaySchedule }>({
@@ -106,7 +107,6 @@ export default function AdminSettingsPage() {
             setCompletedOrdersRetentionHours(Number(settings.completed_orders_retention_hours));
           }
 
-          // Carica la configurazione unificata dei tipi di ordine da JSON
           if (settings.order_types_config) {
             try {
               const parsedConfig = JSON.parse(settings.order_types_config);
@@ -124,7 +124,6 @@ export default function AdminSettingsPage() {
               console.error('Errore parsing order_types_config', e);
             }
           } else {
-            // Fallback temporaneo se la chiave unificata non è ancora sul DB
             setOrderTypes({
               enableCounterPickup: settings.enable_counter_pickup !== 'false',
               enableTableService: settings.enable_table_service !== 'false',
@@ -146,7 +145,7 @@ export default function AdminSettingsPage() {
       });
   }, []);
 
-  const handleDayChange = (dayKey: string, field: keyof DaySchedule, value: any) => {
+  const handleDayChange = (dayKey: string, field: keyof DaySchedule, value: boolean | string) => {
     setSchedule(prev => ({
       ...prev,
       [dayKey]: {
@@ -171,8 +170,6 @@ export default function AdminSettingsPage() {
       });
 
       payload['completed_orders_retention_hours'] = String(completedOrdersRetentionHours);
-      
-      // 🚀 UNICA RIGA JSON PER I TIPI DI ORDINE E COSTI
       payload['order_types_config'] = JSON.stringify(orderTypes);
 
       const res = await fetch('/api/settings', {
@@ -228,7 +225,6 @@ export default function AdminSettingsPage() {
       <form onSubmit={handleSave} className={styles.form}>
         <OpeningHoursCard schedule={schedule} handleDayChange={handleDayChange} />
 
-        {/* Gestione Reparti di Produzione */}
         <ProductionDepartmentCard 
           departments={departments}
           onRefresh={fetchDepartments}
@@ -239,20 +235,20 @@ export default function AdminSettingsPage() {
           setRetentionHours={setCompletedOrdersRetentionHours}
         />
 
-        {/* Gestione Tipi di Ritiro integrata nel form */}
         <OrderTypesManager 
           orderTypes={orderTypes}
           onChange={handleOrderTypeChange}
         />
 
-        <button
-          type="submit"
-          disabled={saving}
-          className={styles.saveButton}
-          style={{ marginTop: '2rem' }}
-        >
-          {saving ? 'Salvataggio in corso...' : 'Salva Tutte le Modifiche'}
-        </button>
+        <div className={styles.submitContainer}>
+          <button
+            type="submit"
+            disabled={saving}
+            className={styles.saveButton}
+          >
+            {saving ? 'Salvataggio in corso...' : 'Salva Tutte le Modifiche'}
+          </button>
+        </div>
       </form>
 
       <ConfirmModal

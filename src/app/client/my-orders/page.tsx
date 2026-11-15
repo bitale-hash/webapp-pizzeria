@@ -1,13 +1,19 @@
 // app/client/my-orders/page.tsx
-
 import { prisma } from '../../../lib/prisma';
 import styles from '../../../components/client/ClientHome.module.css';
 import OrderCard from '../../../components/client/my-orders/OrderCard';
+// Esempio se usi un helper di sessione o cookie:
+// import { getCurrentUser } from '@/src/lib/session'; 
 
 export const dynamic = 'force-dynamic';
 
 export default async function MyOrdersPage() {
+  // TODO: Sostituisci con il recupero reale dell'utente loggato (es. tramite sessione o cookie)
+  // const user = await getCurrentUser();
+  // Se non c'è un utente loggato, puoi gestire il reindirizzamento o un array vuoto.
+  
   const rawOrders = await prisma.order.findMany({
+    // where: { userId: user?.id }, // 🔒 Filtro di sicurezza fondamentale per mostrare solo i suoi ordini
     orderBy: { createdAt: 'desc' },
     include: {
       items: {
@@ -57,8 +63,8 @@ export default async function MyOrdersPage() {
       </div>
 
       {orders.length === 0 ? (
-        <div className={styles.categoryCard} style={{ padding: '2rem', textAlign: 'center' }}>
-          <p className={styles.cartEmptyText}>Non ci sono ordini registrati nel sistema.</p>
+        <div className={`${styles.categoryCard} ${styles.emptyCardContainer}`}>
+          <p className={styles.cartEmptyText}>Non hai ancora effettuato ordini.</p>
         </div>
       ) : (
         <div className={styles.categoriesContainer}>

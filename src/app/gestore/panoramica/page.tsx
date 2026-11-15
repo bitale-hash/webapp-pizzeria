@@ -1,10 +1,11 @@
-//gestore/panoramica/page.tsx
+// src/app/gestore/panoramica/page.tsx
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useAuth } from '../../../context/AuthContext';
+import { usePanoramica } from '../../../hooks/usePanoramica';
 
-import styles from '../page.module.css'
+import styles from '../page.module.css';
 
 import CategoryIngredientManager from '../../../components/gestore/Panoramica/CategoryIngredientManager';
 import IngredientControlSection from '../../../components/gestore/Panoramica/IngredientControlSection'; 
@@ -13,62 +14,9 @@ import FinancialSummary from '@/src/components/gestore/Panoramica/FinancialSumma
 import IngredientConsumptionSection from '@/src/components/gestore/Panoramica/IngredientConsumptionSection';
 import CalendarManager from '@/src/components/gestore/Panoramica/CalendarManager';
 
-interface Ingredient {
-  id: number;
-  name: string;
-  price: number;
-  isSpecial: boolean;
-  inStock: boolean;
-}
-
 export default function PanoramicaPage() {
   const { user } = useAuth();
-  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [updatingId, setUpdatingId] = useState<number | null>(null);
-
-  useEffect(() => {
-    fetch('/api/ingredients')
-      .then(res => res.json())
-      .then(data => {
-        const rawList = Array.isArray(data) ? data : (data.ingredients || data.data || []);
-        if (Array.isArray(rawList)) {
-          const formatted = rawList.map((ing: any) => ({
-            ...ing,
-            inStock: ing.inStock ?? ing.in_stock ?? true,
-          }));
-          setIngredients(formatted);
-        }
-      })
-      .catch(err => console.error('Errore caricamento ingredienti:', err))
-      .finally(() => setLoading(false));
-  }, []);
-
-  const handleToggleStock = async (id: number, currentStatus: boolean) => {
-    const newStatus = !currentStatus;
-    setUpdatingId(id);
-
-    try {
-      const res = await fetch(`/api/ingredients/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ inStock: newStatus, in_stock: newStatus }),
-      });
-
-      if (res.ok) {
-        setIngredients(prev =>
-          prev.map(ing => (ing.id === id ? { ...ing, inStock: newStatus } : ing))
-        );
-      } else {
-        alert("Errore durante l'aggiornamento dello stock.");
-      }
-    } catch (error) {
-      console.error(error);
-      alert('Errore di connessione.');
-    } finally {
-      setUpdatingId(null);
-    }
-  };
+  const { ingredients, loading, updatingId, handleToggleStock } = usePanoramica();
 
   if (user?.role !== 'gestore' && user?.role !== 'admin') {
     return (
@@ -89,7 +37,6 @@ export default function PanoramicaPage() {
 
   return (
     <main className={styles.main}>
-      
       {/* GRIGLIA PRINCIPALE A 2 COLONNE */}
       <div className={styles.div}>
         
@@ -104,12 +51,14 @@ export default function PanoramicaPage() {
         <CategoryIngredientManager />
 
         {/* COLONNA CENTRALE-SINISTRA: Componente Top Sales */}
-        <SalesTopList/>
+        <SalesTopList />
+
         {/* COLONNA CENTRALE-DESTRA: Riepilogo Finanziario */}
-        <FinancialSummary/>
-        {/* COLONNA GIU: Componente Top Sales */}
+        <FinancialSummary />
+
+        {/* COLONNA GIU: Componente Consumo Ingredienti e Calendario */}
         <IngredientConsumptionSection />
-        <CalendarManager/>
+        <CalendarManager />
       </div>
     </main>
   );

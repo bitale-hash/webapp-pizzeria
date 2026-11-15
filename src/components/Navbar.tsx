@@ -123,6 +123,12 @@ export default function Navbar() {
               >
                 Panoramica Operativa & Stock
               </button>
+              <button 
+                className={styles.navLinkBtn}
+                onClick={() => router.push('/gestore/opentab')}
+              >
+                Open Tab
+              </button>
             </>
           )}
 
@@ -151,13 +157,19 @@ export default function Navbar() {
           )}
 
           {/* LINK PER IL CAMERIERE */}
-          {user?.role === 'cameriere' && (
+         {user?.role === 'cameriere' && (
             <>
               <button 
                 className={styles.navLinkBtn}
                 onClick={() => router.push('/cameriere')}
               >
                 Dashboard Sala (Tavoli)
+              </button>
+              <button 
+                className={styles.navLinkBtn}
+                onClick={() => router.push('/cameriere/ordina')}
+              >
+                ➕ Nuova Ordinazione Tavolo
               </button>
             </>
           )}

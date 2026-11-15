@@ -3,7 +3,7 @@ import React from 'react';
 import styles from './ClientHome.module.css';
 
 interface Extra {
-  id: number;
+  id: number ;
   name: string;
   price: number;
 }
@@ -24,10 +24,11 @@ export default function CustomizationExtrasList({ availableExtras, selectedExtra
       </label>
       <div className={styles.customExtrasScrollContainer}>
         {availableExtras.map(extra => {
-          const isSelected = selectedExtras.some(e => e.name === extra.name);
+          // 🚀 Usiamo l'id per un confronto più sicuro e robusto
+          const isSelected = selectedExtras.some(e => e.id === extra.id);
           return (
             <div 
-              key={extra.name}
+              key={extra.id}
               onClick={() => onToggleExtra(extra)}
               className={`${styles.customExtraItem} ${isSelected ? styles.customExtraSelected : styles.customExtraNormal}`}
             >

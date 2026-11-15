@@ -1,8 +1,39 @@
+// components/OrderCard.tsx
 import React from 'react';
 import styles from '../ClientHome.module.css';
 
+interface ExtraItem {
+  name?: string;
+  title?: string;
+  label?: string;
+}
+
+interface OrderItem {
+  id?: string | number;
+  quantity: number;
+  product?: { name?: string };
+  name?: string;
+  selectedExtras?: string;
+  extras?: (ExtraItem | string)[];
+  notes?: string;
+  unitPrice?: number;
+}
+
+interface Order {
+  id: string | number;
+  createdAt?: string | Date;
+  status: string;
+  customerName?: string;
+  pickupTime?: string;
+  orderType?: string;
+  tableNumber?:   number | null;
+  deliveryAddress?: string | null;
+  items?: OrderItem[];
+  totalPrice?: number;
+}
+
 interface OrderCardProps {
-  order: any;
+  order: Order;
 }
 
 export default function OrderCard({ order }: OrderCardProps) {
@@ -31,14 +62,18 @@ export default function OrderCard({ order }: OrderCardProps) {
   const statusConfig = getStatusConfig(order.status);
 
   // Funzione per formattare il testo dell'articolo (gestisce quantità, nome, extra e note)
-  const renderItemText = (item: any) => {
+  const renderItemText = (item: OrderItem) => {
     let text = `${item.quantity}x ${item.product?.name || item.name || 'Prodotto'}`;
 
     // Gestione degli extra salvati come 'selectedExtras'
     if (item.selectedExtras && typeof item.selectedExtras === 'string' && item.selectedExtras.trim() !== '') {
       text += ` (Extra: ${item.selectedExtras})`;
     } else if (Array.isArray(item.extras) && item.extras.length > 0) {
-      const extraNames = item.extras.map((e: any) => e.name || e.title || e.label || e).join(', ');
+      const extraNames = item.extras.map((e) => {
+        if (typeof e === 'string') return e;
+        return e.name || e.title || e.label || '';
+      }).filter(Boolean).join(', ');
+
       if (extraNames) {
         text += ` (Extra: ${extraNames})`;
       }
@@ -58,21 +93,17 @@ export default function OrderCard({ order }: OrderCardProps) {
       <div className={styles.categoryHeader}>
         <div>
           <h3 className={styles.categoryTitle}>Ordine #{order.id}</h3>
-          <span style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
+          <span className={styles.orderDateText}>
             Data: {order.createdAt ? new Date(order.createdAt).toLocaleString('it-IT') : ''}
           </span>
         </div>
         <div>
           {/* 🚀 Badge Dinamico basato sul vero stato dell'ordine */}
           <span 
+            className={styles.statusBadge}
             style={{ 
-              padding: '0.3rem 0.75rem', 
-              borderRadius: '20px', 
-              fontSize: '0.85rem',
-              fontWeight: 'bold',
               backgroundColor: statusConfig.bg,
-              color: statusConfig.color,
-              display: 'inline-block'
+              color: statusConfig.color
             }}
           >
             {statusConfig.label}
@@ -81,30 +112,30 @@ export default function OrderCard({ order }: OrderCardProps) {
       </div>
 
       {/* Corpo della card ordine */}
-      <div style={{ padding: '1.5rem' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1rem', color: '#cbd5e1' }}>
-          <p style={{ margin: 0 }}><strong>Cliente:</strong> {order.customerName}</p>
-          <p style={{ margin: 0 }}><strong>Orario Ritiro/Consegna:</strong> {order.pickupTime}</p>
+      <div className={styles.orderCardBody}>
+        <div className={styles.orderDetailsGroup}>
+          <p className={styles.marginZero}><strong>Cliente:</strong> {order.customerName}</p>
+          <p className={styles.marginZero}><strong>Orario Ritiro/Consegna:</strong> {order.pickupTime}</p>
           
           {/* Dettagli specifici per tipo di servizio */}
           {order.orderType === 'table' && (
-            <p style={{ margin: 0, color: '#38bdf8' }}>📍 <strong>Servizio al Tavolo</strong> (Tavolo #{order.tableNumber || 'N/D'})</p>
+            <p className={styles.orderServiceType}>📍 <strong>Servizio al Tavolo</strong> (Tavolo #{order.tableNumber || 'N/D'})</p>
           )}
           {order.orderType === 'delivery' && (
-            <p style={{ margin: 0, color: '#38bdf8' }}>🏠 <strong>Consegna a Indirizzo:</strong> {order.deliveryAddress || 'Non specificato'}</p>
+            <p className={styles.orderServiceType}>🏠 <strong>Consegna a Indirizzo:</strong> {order.deliveryAddress || 'Non specificato'}</p>
           )}
         </div>
 
         <div className={styles.cartItemCard}>
-          <h4 style={{ margin: '0 0 0.5rem 0', color: '#f8fafc', fontSize: '0.95rem' }}>Prodotti ordinati:</h4>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            {Array.isArray(order.items) && order.items.map((item: any, idx: number) => {
+          <h4 className={styles.orderProductsTitle}>Prodotti ordinati:</h4>
+          <div className={styles.orderItemsColumn}>
+            {Array.isArray(order.items) && order.items.map((item, idx) => {
               return (
-                <div key={item.id || idx} className={styles.cartItemBottomRow} style={{ borderBottom: '1px solid #1e293b', paddingBottom: '0.4rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <span style={{ color: '#fff', fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>
+                <div key={item.id || idx} className={styles.orderItemRow}>
+                  <span className={styles.orderItemText}>
                     • {renderItemText(item)}
                   </span>
-                  <span className={styles.productPrice} style={{ marginLeft: '1rem', whiteSpace: 'nowrap' }}>
+                  <span className={`${styles.productPrice} ${styles.orderItemPriceSpacing}`}>
                     €{(Number(item.unitPrice || 0) * Number(item.quantity || 1)).toFixed(2)}
                   </span>
                 </div>
@@ -112,7 +143,7 @@ export default function OrderCard({ order }: OrderCardProps) {
             })}
           </div>
           
-          <div className={styles.cartTotalRow} style={{ marginTop: '1rem', marginBottom: 0, paddingTop: '0.5rem', borderTop: '1px dashed #334155' }}>
+          <div className={`${styles.cartTotalRow} ${styles.orderTotalDivider}`}>
             <span className={styles.cartTotalLabel}>Totale Ordine:</span>
             <span className={styles.cartTotalValue}>€{Number(order.totalPrice || 0).toFixed(2)}</span>
           </div>

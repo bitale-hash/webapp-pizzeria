@@ -1,8 +1,31 @@
+// components/client/OrderConfirmationModal.tsx
 'use client';
 
 import React from 'react';
 import { useCart } from '../../context/CartContext';
 import styles from './ClientHome.module.css';
+
+interface ExtraItem {
+  id?: number | string;
+  name: string;
+  price: number;
+}
+
+interface IngredientItem {
+  id: number | string;
+  name: string;
+  isSpecial?: boolean;
+}
+
+interface OrderItem {
+  id: string | number;
+  name: string;
+  price: number;
+  quantity: number;
+  notes?: string;
+  extras?: ExtraItem[];
+  ingredients?: IngredientItem[];
+}
 
 interface OrderConfirmationModalProps {
   isOpen: boolean;
@@ -12,7 +35,7 @@ interface OrderConfirmationModalProps {
     customerName: string;
     pickupTime: string;
     totalPrice: number;
-    items: any[];
+    items: OrderItem[];
   } | null;
 }
 
@@ -23,7 +46,7 @@ export default function OrderConfirmationModal({ isOpen, onClose, orderData }: O
   if (!isOpen || !orderData) return null;
 
   // 🕒 Calcolo dinamico del messaggio di conferma basato sulle regole del Database
-  const calculateTimeRange = (timeStr: string, items: any[] = []) => {
+  const calculateTimeRange = (timeStr: string, items: OrderItem[] = []) => {
     if (!timeStr || timeStr === 'ASAP') return 'Orario in definizione';
 
     // 🎯 VERIFICA DINAMICA SUL DB: Controlla se tutti gli articoli appartengono a reparti a tempo fisso
@@ -54,7 +77,7 @@ export default function OrderConfirmationModal({ isOpen, onClose, orderData }: O
     <div className={styles.modalOverlay}>
       <div className={styles.customModalCard}>
         <div className={styles.successIcon}>🎉</div>
-        <h2 className={styles.customModalTitle} style={{ textAlign: 'center', marginBottom: '0.2rem' }}>
+        <h2 className={`${styles.customModalTitle} ${styles.confirmationTitle}`}>
           Ordine Inviato con Successo!
         </h2>
         <p className={styles.orderNumber}>ID Ordine: #{orderData.id}</p>
@@ -79,7 +102,7 @@ export default function OrderConfirmationModal({ isOpen, onClose, orderData }: O
               const name = item.name || 'Prodotto';
               const price = item.price || 0;
               return (
-                <li key={index}>
+                <li key={item.id || index}>
                   <span>{qty}x {name}</span>
                   <span>€{(price * qty).toFixed(2)}</span>
                 </li>
@@ -92,7 +115,7 @@ export default function OrderConfirmationModal({ isOpen, onClose, orderData }: O
           </div>
         </div>
 
-        <button onClick={onClose} className={styles.productButton}>
+        <button onClick={onClose} className={styles.productButton} type="button">
           Perfetto, ho capito 👍
         </button>
       </div>

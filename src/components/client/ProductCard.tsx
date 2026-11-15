@@ -1,11 +1,12 @@
+// components/client/ProductCard.tsx
 import React from 'react';
-import { MenuItem } from '../../context/PizzeriaContext';
+import { MenuItem, Ingredient } from '../../context/PizzeriaContext';
 import styles from './ClientHome.module.css';
 
 interface ProductCardProps {
   product: MenuItem;
   available: boolean;
-  productIngredients: any[];
+  productIngredients: Ingredient[]; // 👈 Sostituito any[] con Ingredient[]
   onProductClick: (product: MenuItem) => void;
   buttonText?: string;
 }
@@ -49,6 +50,7 @@ export default function ProductCard({
         )}
 
         <button
+          type="button"
           disabled={!available}
           className={`${styles.productButton} ${!available ? styles.productButtonDisabled : ''}`}
           onClick={() => onProductClick(product)}

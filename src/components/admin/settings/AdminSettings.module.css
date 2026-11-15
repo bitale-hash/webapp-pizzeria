@@ -263,3 +263,94 @@
   border-top: 1px solid #334155;
   padding-top: 1rem;
 }
+
+.submitContainer {
+  margin-top: 2rem;
+}
+
+.ovenRowColumn {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.flexRowBetween {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.marginZeroTop {
+  margin: 0.2rem 0 0 0;
+}
+
+.marginZero {
+  margin: 0;
+}
+
+.settingsDivider {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.deliverySectionContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.settingsNumberInput {
+  width: 90px;
+  padding: 0.3rem 0.5rem;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background-color: rgba(0, 0, 0, 0.2);
+  color: #fff;
+  text-align: right;
+}
+
+.fontWeightMedium {
+  font-weight: 500;
+}
+
+.infoNoticeBox {
+  background-color: rgba(59, 130, 246, 0.1);
+  border: 1px solid #3b82f6;
+  padding: 10px 15px;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  color: #60a5fa;
+  font-size: 0.9rem;
+}
+
+.inputFullWidth {
+  width: 100%;
+}
+
+.inputDisabledFixed {
+  opacity: 0.5;
+}
+
+.inputDisabledCycle {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.inputDisabledFixedTime {
+  opacity: 0.5;
+}
+
+.marginTopMedium {
+  margin-top: 1rem;
+}
+
+.deptDetailsText {
+  font-size: 0.85rem;
+  color: #94a3b8;
+  margin-top: 0.2rem;
+}

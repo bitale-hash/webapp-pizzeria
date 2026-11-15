@@ -1,8 +1,14 @@
+// src/components/.../CategoryManager.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';
 import { usePizzeria } from '../../context/PizzeriaContext';
 import styles from './CategoryManager.module.css';
+
+interface Department {
+  id: number;
+  name: string;
+}
 
 export default function CategoryManager() {
   const { categories, addCategory, updateCategory, deleteCategory } = usePizzeria();
@@ -10,7 +16,7 @@ export default function CategoryManager() {
   const [newCatName, setNewCatName] = useState('');
   const [newCatHasIngredients, setNewCatHasIngredients] = useState(false);
   const [newCatDepartmentId, setNewCatDepartmentId] = useState<number | null>(null);
-  const [departments, setDepartments] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
 
   // Carica i reparti di produzione disponibili per i menu a tendina
   useEffect(() => {
@@ -76,7 +82,7 @@ export default function CategoryManager() {
 
       <div className={styles.categoriesListContainer}>
         {categories.map(cat => (
-          <div key={cat.id} className={styles.categoryItem} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+          <div key={cat.id} className={`${styles.categoryItem} ${styles.categoryItemRow}`}>
             <span className={styles.categoryText}>
               {cat.name} {cat.hasIngredients ? '🍕' : '🥤'}
             </span>
@@ -90,8 +96,7 @@ export default function CategoryManager() {
                 cat.hasIngredients, 
                 e.target.value ? parseInt(e.target.value) : null
               )}
-              className={styles.input}
-              style={{ width: '220px', padding: '0.3rem' }}
+              className={`${styles.input} ${styles.categorySelectInline}`}
             >
               <option value="">-- Nessun Reparto --</option>
               {departments.map(dept => (

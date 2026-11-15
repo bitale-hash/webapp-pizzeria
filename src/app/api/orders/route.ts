@@ -27,7 +27,7 @@ export async function GET() {
       ...order,
       totalPrice: Number(order.totalPrice),
       items: order.items.map((i: any) => {
-        const productName = i.product?.name || 'Prodotto';
+        const productName = i.product?.name || (i.notes === 'Coperto' ? 'Coperto' : 'Prodotto');
         const departmentId = i.product?.category?.departmentId || i.product?.departmentId || null;
         const categoryId = i.categoryId || i.product?.categoryId || null;
         
@@ -35,7 +35,7 @@ export async function GET() {
           ? i.selectedExtras.replace(/⚠️/g, '').replace(/,\s*,/g, ',').trim() 
           : '';
         const extras = cleanedExtras ? ` (Extra: ${cleanedExtras})` : '';
-        const notes = i.notes ? ` [Note: ${i.notes}]` : '';
+        const notes = i.notes && i.notes !== 'Coperto' ? ` [Note: ${i.notes}]` : '';
 
         const extraIds = i.selectedExtrasIds 
           ? i.selectedExtrasIds.split(',').map((idStr: string) => Number(idStr.trim())).filter(Boolean)
@@ -47,6 +47,8 @@ export async function GET() {
           categoryId: categoryId,
           departmentId: departmentId,
           quantity: i.quantity,
+          quantityPaid: i.quantityPaid,
+          unitPrice: Number(i.unitPrice || 0), // 👈 Includiamo unitPrice per evitare 0.00
           name: productName,
           extras: cleanedExtras,
           extrasIds: extraIds,
@@ -67,18 +69,25 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { 
-      id, 
-      customerName, 
-      totalPrice, 
-      pickupTime, 
-      status = 'pending', 
-      items, 
-      orderType,         
-      tableNumber,       
-      deliveryAddress,
-      covers             
-    } = body;
+    
+    // 🚀 Estrazione sicura dei dati sia dalla radice che da eventuali oggetti di metadata (es. orderMeta)
+    const id = body.id;
+    const customerName = body.customerName;
+    const totalPrice = body.totalPrice;
+    const pickupTime = body.pickupTime;
+    const status = body.status || 'pending';
+    const items = body.items;
+
+    const resolvedOrderType = body.orderType || body.orderMeta?.orderType || 'counter';
+    const tableNumber = body.tableNumber || body.orderMeta?.tableNumber || null;
+    const deliveryAddress = body.deliveryAddress || body.orderMeta?.deliveryAddress || null;
+    const covers = body.covers || body.orderMeta?.covers || null;
+
+    // 🚀 Riconosce se l'ordine proviene dal cameriere analizzando il customerName o i metadati
+    const isWaiterOrder = 
+      (customerName && typeof customerName === 'string' && customerName.includes('(Cameriere)')) || 
+      body.role === 'cameriere' || 
+      body.orderMeta?.role === 'cameriere';
 
     const processedItems = await Promise.all((items || []).map(async (item: any) => {
       let catId = item.categoryId ? Number(item.categoryId) : (item.category_id ? Number(item.category_id) : null);
@@ -107,11 +116,20 @@ export async function POST(request: Request) {
         .join(', ');
 
       const unitPrice = Number(item.price) || (Number(totalPrice) / (item.quantity || 1));
+      const qty = Number(item.quantity) || 1;
+
+      let qPaid = qty;
+      if (item.quantityPaid !== undefined && item.quantityPaid !== null) {
+        qPaid = Number(item.quantityPaid);
+      } else if (isWaiterOrder) {
+        qPaid = 0; 
+      }
 
       return {
         productId: item.productId ? Number(item.productId) : null,
         categoryId: catId ? Number(catId) : null,
-        quantity: Number(item.quantity) || 1,
+        quantity: qty,
+        quantityPaid: qPaid,
         unitPrice: isNaN(unitPrice) ? 0 : unitPrice,
         selectedExtras: extraNames || null,
         selectedExtrasIds: extraIds || null,
@@ -131,12 +149,8 @@ export async function POST(request: Request) {
       totalTables: 20
     };
 
-    // Calcola il subtotale dei prodotti nel carrello
-    const itemsSubtotal = processedItems.reduce((sum, item) => sum + (item.unitPrice * item.quantity), 0);
-    let finalTotalPrice = itemsSubtotal;
+    let finalTotalPrice = 0;
     let validatedCovers = null;
-
-    const resolvedOrderType = orderType || 'counter';
 
     // 🚀 2. Applica le logiche e i controlli in base al tipo di ordine
     if (resolvedOrderType === 'table') {
@@ -147,7 +161,6 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Numero di tavolo non valido.' }, { status: 400 });
       }
 
-      // Controllo esistenza tavolo rispetto al totale configurato
       if (tableNum > maxTables) {
         return NextResponse.json({ 
           success: false, 
@@ -157,7 +170,22 @@ export async function POST(request: Request) {
 
       validatedCovers = covers ? Number(covers) : 1;
       const tableFee = Number(orderConfig.tableServiceFee) || 0;
-      finalTotalPrice += tableFee * validatedCovers;
+
+      // Aggiunge automaticamente il "Coperto" come voce d'ordine se c'è una tariffa
+      if (tableFee > 0 && validatedCovers > 0) {
+        processedItems.push({
+          productId: null,
+          categoryId: null,
+          quantity: validatedCovers,
+          quantityPaid: isWaiterOrder ? 0 : validatedCovers,
+          unitPrice: tableFee,
+          selectedExtras: null,
+          selectedExtrasIds: null,
+          notes: 'Coperto'
+        });
+      }
+
+      finalTotalPrice = processedItems.reduce((sum, item) => sum + (item.unitPrice * item.quantity), 0);
 
     } else if (resolvedOrderType === 'delivery') {
       if (!deliveryAddress || deliveryAddress.trim() === '') {
@@ -166,8 +194,8 @@ export async function POST(request: Request) {
 
       const deliveryFee = Number(orderConfig.deliveryFee) || 0;
       const minDeliveryOrder = Number(orderConfig.minDeliveryOrder) || 0;
+      const itemsSubtotal = processedItems.reduce((sum, item) => sum + (item.unitPrice * item.quantity), 0);
 
-      // Controllo spesa minima per la consegna
       if (itemsSubtotal < minDeliveryOrder) {
         return NextResponse.json({ 
           success: false, 
@@ -175,7 +203,9 @@ export async function POST(request: Request) {
         }, { status: 400 });
       }
 
-      finalTotalPrice += deliveryFee;
+      finalTotalPrice = itemsSubtotal + deliveryFee;
+    } else {
+      finalTotalPrice = processedItems.reduce((sum, item) => sum + (item.unitPrice * item.quantity), 0);
     }
 
     // 🚀 3. Crea l'ordine nel database con il totale aggiornato e i coperti

@@ -92,3 +92,15 @@
   cursor: pointer;
   font-size: 0.8rem;
 }
+
+.categoryItemRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.categorySelectInline {
+  width: 220px;
+  padding: 0.3rem;
+}

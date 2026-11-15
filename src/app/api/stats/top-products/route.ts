@@ -1,3 +1,4 @@
+//api/stats/top-products/route.ts
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
 
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
           createdAt: {
             gte: startDate,
           },
-          status: 'ready', // Filtriamo gli ordini con stato ready che hai caricato
+          status: 'completed', // Filtriamo gli ordini con stato ready che hai caricato
         },
       },
       include: {

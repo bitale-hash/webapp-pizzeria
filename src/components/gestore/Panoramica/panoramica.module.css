@@ -607,3 +607,66 @@
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+
+.cursorPointerMb {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.timeInputWidth {
+  width: 110px;
+}
+
+.errorTextSize {
+  font-size: 0.85rem;
+}
+
+.reasonGroupGap {
+  gap: 0.35rem;
+}
+
+.reasonInputStyle {
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem;
+}
+
+.modalActionsRow {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.clickableLabel {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.timeInput {
+  width: 110px;
+}
+
+.errorFontSize {
+  font-size: 0.85rem;
+}
+
+.reasonContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.reasonInput {
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem;
+}
+
+.modalActionsRow {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+}

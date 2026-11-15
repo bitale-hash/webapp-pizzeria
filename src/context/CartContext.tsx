@@ -57,77 +57,63 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .catch(err => console.error("❌ Errore caricamento reparti:", err));
   }, [orders]);
 
-  const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: number; isIgnored: boolean; fixedTimeMinutes?: number } => {
-    let name = '';
-    let catId = 0;
-    let deptId: number | string = 0;
-    let catSlug = '';
+const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: number; isIgnored: boolean; fixedTimeMinutes?: number } => {
+    // 🛡️ 1. Fallback di sicurezza se l'item è vuoto
+    if (!item) {
+      const defaultDept = departments[0] || { id: 1, maxCapacity: 10, fixedTimeMinutes: null };
+      const fixed = Number(defaultDept.fixedTimeMinutes ?? defaultDept.fixed_time_minutes ?? 0);
+      return { 
+        deptId: defaultDept.id, 
+        maxCapacity: Number(defaultDept.maxCapacity ?? defaultDept.max_capacity ?? 10), 
+        isIgnored: fixed > 0, 
+        fixedTimeMinutes: fixed 
+      };
+    }
 
-    if (typeof item === 'string') {
-      name = item.toLowerCase();
-    } else {
-      catId = Number(item.categoryId || item.category_id || item.product?.categoryId);
-      deptId = Number(item.departmentId || item.department_id || item.product?.category?.departmentId);
-      catSlug = ((item.categorySlug || item.category || item.product?.category?.slug) || '').toLowerCase();
-      name = (item.name || '').toLowerCase();
+    let catId = Number(item.categoryId || item.category_id || item.product?.categoryId || 0);
+    let deptId = Number(item.departmentId || item.department_id || item.product?.category?.departmentId || 0);
 
-      if ((!catId || isNaN(catId) || !catSlug) && item.productId && menu.length > 0) {
-        const foundProduct = menu.find(p => p.id === Number(item.productId));
-        if (foundProduct) {
-          catSlug = (foundProduct.category || '').toLowerCase();
-          name = (foundProduct.name || name).toLowerCase();
-          const foundCat = categories.find(c => c.slug.toLowerCase() === catSlug);
-          if (foundCat) {
-            catId = foundCat.id;
-            if (foundCat.departmentId) deptId = foundCat.departmentId;
-          }
-        }
-      }
-
-      if (catId && categories.length > 0) {
-        const foundCat = categories.find(c => c.id === catId);
-        if (foundCat) {
-          if (foundCat.departmentId) deptId = foundCat.departmentId;
-          if (foundCat.slug) catSlug = foundCat.slug.toLowerCase();
-        }
+    // 🔗 2. Se manca la categoria o il reparto, risaliamo tramite il productId nel menu globale
+    if ((!catId || isNaN(catId) || !deptId || isNaN(deptId)) && item.productId && menu.length > 0) {
+      const foundProduct = menu.find(p => Number(p.id) === Number(item.productId));
+      if (foundProduct) {
+        catId = Number(foundProduct.categoryId ||  catId);
       }
     }
 
-    let determinedDeptKey: string | number = deptId;
-    let defaultMaxCap = 10;
-    let isIgnored = false;
-
-    if (
-      deptId === 4 || catId === 4 || 
-      name.includes('acqua') || name.includes('cola') || name.includes('birra') || 
-      name.includes('fanta') || name.includes('sprite') || name.includes('vino') || 
-      name.includes('coca') || name.includes('bibita') || catSlug.includes('bevande')
-    ) {
-      return { deptId: 'bevande_ignored', maxCapacity: 1, isIgnored: true, fixedTimeMinutes: 1 };
+    // 🔗 3. Se abbiamo il categoryId, cerchiamo la categoria per estrarre il department_id
+    if ((!deptId || isNaN(deptId)) && catId && categories.length > 0) {
+      const foundCat = categories.find(c => Number(c.id) === Number(catId));
+      if (foundCat && foundCat.departmentId) {
+        deptId = Number(foundCat.departmentId);
+      }
     }
 
-    if (
-      deptId === 6 || deptId === 5 || catId === 2 || catId === 3 ||
-      name.includes('panino') || name.includes('hamburger') || name.includes('humburger') || 
-      name.includes('burger') || name.includes('cheeseburger') || name.includes('sandwich') ||
-      name.includes('fritto') || name.includes('fritta') || name.includes('patatine') || 
-      name.includes('crocchè') || name.includes('crocche') || name.includes('supplì') || 
-      name.includes('suppli') || name.includes('arancino') || name.includes('olive ascolane') ||
-      catSlug.includes('panini') || catSlug.includes('fritti')
-    ) {
-      determinedDeptKey = departments.find(d => d.name.toLowerCase().includes('panini') || d.name.toLowerCase().includes('fritti'))?.id || 6;
-      defaultMaxCap = 5;
-    } else {
-      determinedDeptKey = departments.find(d => d.name.toLowerCase().includes('pizze'))?.id || 3;
-      defaultMaxCap = 10;
+    // 🏭 4. Cerchiamo il reparto corrispondente nella tabella `production_departments`
+    let matchedDept = departments.find(d => Number(d.id) === Number(deptId));
+
+    // 🛡️ 5. Fallback pulito se il reparto non viene trovato (es. database appena svuotato)
+    if (!matchedDept && departments.length > 0) {
+      matchedDept = departments[0]; // Prende il primo reparto disponibile (es. Pizze)
     }
 
-    const matchedDept = departments.find(d => Number(d.id) === Number(determinedDeptKey) || d.name.toLowerCase() === String(determinedDeptKey).toLowerCase());
-    const maxCapacity = matchedDept ? (Number(matchedDept.maxCapacity) || Number(matchedDept.max_capacity) || defaultMaxCap) : defaultMaxCap;
-    const finalDeptId = matchedDept ? matchedDept.id : determinedDeptKey;
-    const fixedVal = matchedDept ? Number(matchedDept.fixedTimeMinutes || matchedDept.fixed_time_minutes || 0) : 0;
+    const finalDeptId = matchedDept ? matchedDept.id : (deptId || 1);
+    
+    // Legge max_capacity gestendo sia camelCase che snake_case
+    const maxCapacity = matchedDept ? Number(matchedDept.maxCapacity ?? matchedDept.max_capacity ?? 10) : 10;
+    
+    // Legge fixed_time_minutes (es. Bevande e Dolci hanno un valore > 0, le Pizze ce l'hanno NULL)
+    const fixedTimeMinutes = matchedDept ? Number(matchedDept.fixedTimeMinutes ?? matchedDept.fixed_time_minutes ?? 0) : 0;
+    
+    // Se ha un tempo fisso (> 0), significa che è un reparto da ignorare nei turni di cucina a capacità continua (es. Bevande)
+    const isIgnored = fixedTimeMinutes > 0;
 
-    return { deptId: finalDeptId, maxCapacity, isIgnored, fixedTimeMinutes: fixedVal };
+    return { 
+      deptId: isIgnored ? 'bevande_ignored' : finalDeptId, 
+      maxCapacity: isIgnored ? 1 : maxCapacity, 
+      isIgnored, 
+      fixedTimeMinutes 
+    };
   };
 
   const getItemQuantity = (item: any): number => {
@@ -484,6 +470,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     selectedPickupTime: string = 'ASAP',
     orderMeta?: { orderType: string; tableNumber: string | null; deliveryAddress: string | null; covers?: number | null }
   ) => {
+    console.log("🔍 [sendOrder] availablePickupSlots attuali:", availablePickupSlots);
     if (cart.length === 0) return null;
 
     if (!availablePickupSlots || availablePickupSlots.length === 0) {
@@ -624,7 +611,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       items: cart,
       pickupTime: finalPickupTime,
       status: 'pending',
-      totalPrice: effectiveTotal, // 👈 Usa il totale calcolato comprensivo di extra
+      totalPrice: effectiveTotal,
       orderType: orderMeta?.orderType || 'counter',
       tableNumber: orderMeta?.tableNumber ? Number(orderMeta.tableNumber) : null,
       deliveryAddress: orderMeta?.deliveryAddress || null,
@@ -658,18 +645,22 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       pickupTime: finalPickupTime,
       status: 'pending' as const,
       totalPrice: effectiveTotal,
-      orderType: orderMeta?.orderType || 'counter',
+      orderType: (orderMeta?.orderType || 'counter') as "counter" | "table" | "delivery",
       tableNumber: orderMeta?.tableNumber ? Number(orderMeta.tableNumber) : null,
       deliveryAddress: orderMeta?.deliveryAddress || null,
       covers: orderMeta?.covers ? Number(orderMeta.covers) : null,
     };
 
-    setOrders(prevOrders => [localOrderForKds, ...prevOrders]);
+    setOrders(prevOrders => {
+      const poolsState = computePoolsSlotsState(prevOrders, cart, finalPickupTime);
+      console.log("📊 [POOLS SLOTS STATE]:", poolsState);
+      return [localOrderForKds, ...prevOrders];
+    });
 
     clearCart();
-    setCartError(null); // Pulisce eventuali errori precedenti in caso di successo
+    setCartError(null); 
     return newOrderId;
-  };;
+  };
 
   return (
     <CartContext.Provider value={{ cart, addToCart, cartError, setCartError, removeFromCart, updateQuantity, clearCart, totalPrice, calculateFinalTotal, sendOrder, availablePickupSlots, getItemDepartment }}>

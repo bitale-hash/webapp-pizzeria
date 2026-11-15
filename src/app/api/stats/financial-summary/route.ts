@@ -1,3 +1,4 @@
+//api/stats/financial-summary/route.ts
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
 
@@ -8,7 +9,8 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const period = searchParams.get('period') || '1month';
 
-    const now = new Date('2026-10-19T17:13:00Z');
+    // 🚀 Data odierna reale
+    const now = new Date();
     let startDate = new Date(now);
 
     if (period === '1month') {
@@ -21,11 +23,11 @@ export async function GET(request: Request) {
       startDate.setFullYear(now.getFullYear() - 1);
     }
 
-    // 1. Recuperiamo gli ordini pronti nel periodo per calcolare l'incasso totale
+    // 1. Considera SOLO gli ordini con status 'completed'
     const orders = await prisma.order.findMany({
       where: {
         createdAt: { gte: startDate },
-        status: 'ready',
+        status: 'completed', // 👈 Solo completati e pagati
       },
       select: {
         totalPrice: true,
@@ -35,7 +37,7 @@ export async function GET(request: Request) {
     const totalRevenue = orders.reduce((acc, order) => acc + Number(order.totalPrice || 0), 0);
     const totalOrders = orders.length;
 
-    // 2. Eseguiamo la query raw con la logica esatta (Base + Extra + quantity corrette)
+    // 2. Query raw per i consumi basata solo sugli ordini 'completed'
     const consumptionResults: any[] = await prisma.$queryRaw`
       WITH all_consumptions AS (
         -- A. Ingredienti BASE
@@ -49,7 +51,7 @@ export async function GET(request: Request) {
         JOIN product_Ingredients pi ON oi.product_id = pi.product_id
         JOIN category_ingredients ci ON p.category_id = ci.category_id AND pi.ingredient_id = ci.ingredient_id
         JOIN ingredients i ON pi.ingredient_id = i.id
-        WHERE o.status = 'ready' AND o.created_at >= ${startDate}
+        WHERE o.status = 'completed' AND o.created_at >= ${startDate}
 
         UNION ALL
 
@@ -64,7 +66,7 @@ export async function GET(request: Request) {
         CROSS JOIN LATERAL unnest(string_to_array(oi.selected_extras, ',')) AS extra_name
         JOIN ingredients i ON TRIM(LOWER(i.name)) = TRIM(LOWER(extra_name))
         JOIN category_ingredients ci ON p.category_id = ci.category_id AND i.id = ci.ingredient_id
-        WHERE o.status = 'ready' 
+        WHERE o.status = 'completed' 
           AND o.created_at >= ${startDate}
           AND oi.selected_extras IS NOT NULL 
           AND TRIM(oi.selected_extras) != ''
@@ -77,7 +79,6 @@ export async function GET(request: Request) {
       GROUP BY ingredient_id, price_per_kg
     `;
 
-    // 3. Calcolo del costo totale stimato
     let totalEstimatedCost = 0;
     consumptionResults.forEach((row) => {
       const grams = Number(row.totale_grammi_consumati || 0);

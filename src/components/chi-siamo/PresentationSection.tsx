@@ -1,7 +1,20 @@
+// components/chi-siamo/PresentationSection.tsx
 import React from 'react';
 import styles from './chi-siamo.module.css';
 
-export default function PresentationSection({ generalData }: { generalData: any }) {
+interface GeneralData {
+  title?: string;
+  subtitle?: string;
+  presentationImage?: string;
+  restaurantName?: string;
+  description?: string;
+}
+
+interface Props {
+  generalData: GeneralData;
+}
+
+export default function PresentationSection({ generalData }: Props) {
   return (
     <section className={styles.presentationSection}>
       <div className={styles.presentationHeader}>

@@ -32,6 +32,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const login = (role: UserRole) => {
     const mockNames: Record<UserRole, string> = {
       cliente: 'Mario Rossi (Cliente)',
+      cameriere: 'Marco (Cameriere)', 
+      corriere: 'Corriere Pizzeria',
       gestore: 'Luigi (Gestore/Cassa)',
       pizzaiolo: 'Giovanni (KDS Cucina)',
       admin: 'Admin Pizzeria',

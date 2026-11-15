@@ -1,9 +1,15 @@
-//components/chi-siamo/BookingSection.tsx
+// components/chi-siamo/BookingSection.tsx
 import React from 'react';
 import styles from './chi-siamo.module.css';
 
+interface GeneralData {
+  bookingTitle?: string;
+  bookingDescription?: string;
+  bookingBgImage?: string;
+}
+
 interface Props {
-  generalData: any;
+  generalData: GeneralData;
   onBooking: () => void;
 }
 

@@ -117,3 +117,17 @@
 .submitButton:hover {
   filter: brightness(1.1);
 }
+
+.ingredientsSection {
+  transition: opacity 0.2s ease;
+}
+
+.ingredientsSectionEnabled {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ingredientsSectionDisabled {
+  opacity: 0.4;
+  pointer-events: none;
+}

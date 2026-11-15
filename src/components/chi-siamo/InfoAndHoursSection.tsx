@@ -1,7 +1,29 @@
+// components/chi-siamo/InfoAndHoursSection.tsx
 import React from 'react';
 import styles from './chi-siamo.module.css';
 
-export default function InfoAndHoursSection({ generalData }: { generalData: any }) {
+interface OpeningHourItem {
+  day: string;
+  isOpen: boolean;
+  hours?: string;
+}
+
+interface GeneralData {
+  openingHours?: OpeningHourItem[];
+  restaurantName?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  facebook?: string;
+  instagram?: string;
+  whatsapp?: string;
+}
+
+interface Props {
+  generalData: GeneralData;
+}
+
+export default function InfoAndHoursSection({ generalData }: Props) {
   return (
     <section className={styles.infoSection}>
       <div className={styles.infoGrid}>
@@ -10,7 +32,7 @@ export default function InfoAndHoursSection({ generalData }: { generalData: any 
         <div className={styles.cardBox}>
           <h3 className={styles.cardTitle}>Orari di Apertura</h3>
           <ul className={styles.hoursList}>
-            {(generalData.openingHours || []).map((item: any) => (
+            {(generalData.openingHours || []).map((item: OpeningHourItem) => (
               <li key={item.day} className={styles.hoursItem}>
                 <span>{item.day.toUpperCase()}</span>
                 {item.isOpen ? (
@@ -41,14 +63,16 @@ export default function InfoAndHoursSection({ generalData }: { generalData: any 
       </div>
 
       {/* Mappa */}
-      <div className={styles.mapWrapper}>
-        <iframe 
-          title="Mappa Posizione"
-          className={styles.mapIframe}
-          loading="lazy" 
-          src={`https://maps.google.com/maps?q=${encodeURIComponent(generalData.address)}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
-        />
-      </div>
+      {generalData.address && (
+        <div className={styles.mapWrapper}>
+          <iframe 
+            title="Mappa Posizione"
+            className={styles.mapIframe}
+            loading="lazy" 
+            src={`https://maps.google.com/maps?q=${encodeURIComponent(generalData.address)}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
+          />
+        </div>
+      )}
     </section>
   );
 }

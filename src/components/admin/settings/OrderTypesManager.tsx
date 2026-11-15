@@ -1,4 +1,4 @@
-//components/admin/settings/OrderTypesManager.tsx
+// components/admin/settings/OrderTypesManager.tsx
 'use client';
 
 import styles from './AdminSettings.module.css';
@@ -27,15 +27,15 @@ export default function OrderTypesManager({ orderTypes, onChange }: OrderTypesMa
       
       <div className={styles.ovensListContainer}>
         {/* Opzione 1: Ritiro alla cassa / locale */}
-        <div className={styles.ovenRow} style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className={`${styles.ovenRow} ${styles.ovenRowColumn}`}>
+          <div className={styles.flexRowBetween}>
             <div>
               <span className={styles.ovenTitle}>Ritiro alla Cassa / Locale</span>
-              <p className={styles.cleanupDescription} style={{ margin: '0.2rem 0 0 0' }}>
+              <p className={`${styles.cleanupDescription} ${styles.marginZeroTop}`}>
                 Il cliente ritira direttamente al banco una volta pronto.
               </p>
             </div>
-            <label className={styles.shiftLabel} style={{ margin: 0 }}>
+            <label className={`${styles.shiftLabel} ${styles.marginZero}`}>
               <input
                 type="checkbox"
                 className={styles.checkboxInput}
@@ -48,15 +48,15 @@ export default function OrderTypesManager({ orderTypes, onChange }: OrderTypesMa
         </div>
 
         {/* Opzione 2: Servizio al Tavolo */}
-        <div className={styles.ovenRow} style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className={`${styles.ovenRow} ${styles.ovenRowColumn}`}>
+          <div className={styles.flexRowBetween}>
             <div>
               <span className={styles.ovenTitle}>Servizio al Tavolo (N. ...)</span>
-              <p className={styles.cleanupDescription} style={{ margin: '0.2rem 0 0 0' }}>
+              <p className={`${styles.cleanupDescription} ${styles.marginZeroTop}`}>
                 Il cliente indica il numero del tavolo in cui si trova seduto.
               </p>
             </div>
-            <label className={styles.shiftLabel} style={{ margin: 0 }}>
+            <label className={`${styles.shiftLabel} ${styles.marginZero}`}>
               <input
                 type="checkbox"
                 className={styles.checkboxInput}
@@ -69,14 +69,8 @@ export default function OrderTypesManager({ orderTypes, onChange }: OrderTypesMa
 
           {orderTypes.enableTableService && (
             <>
-              <div style={{ 
-                display: 'flex', 
-                justifyContent: 'space-between',
-                alignItems: 'center', 
-                paddingTop: '0.5rem', 
-                borderTop: '1px solid rgba(255, 255, 255, 0.1)' 
-              }}>
-                <span className={styles.cleanupDescription} style={{ margin: 0, fontWeight: 500 }}>
+              <div className={styles.settingsDivider}>
+                <span className={`${styles.cleanupDescription} ${styles.marginZero} ${styles.fontWeightMedium}`}>
                   Costo coperto a persona (€):
                 </span>
                 <input
@@ -85,38 +79,16 @@ export default function OrderTypesManager({ orderTypes, onChange }: OrderTypesMa
                   min="0"
                   value={orderTypes.tableServiceFee ?? 0}
                   onChange={(e) => onChange('tableServiceFee', parseFloat(e.target.value) || 0)}
-                  style={{
-                    width: '90px',
-                    padding: '0.3rem 0.5rem',
-                    borderRadius: '4px',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                    backgroundColor: 'rgba(0, 0, 0, 0.2)',
-                    color: '#fff',
-                    textAlign: 'right'
-                  }}
+                  className={styles.settingsNumberInput}
                 />
               </div>
-              <div style={{ 
-                display: 'flex', 
-                justifyContent: 'space-between',
-                alignItems: 'center', 
-                paddingTop: '0.5rem', 
-                borderTop: '1px solid rgba(255, 255, 255, 0.1)' 
-              }}>
-                <span className={styles.cleanupDescription} style={{ margin: 0, fontWeight: 500 }}>
+              <div className={styles.settingsDivider}>
+                <span className={`${styles.cleanupDescription} ${styles.marginZero} ${styles.fontWeightMedium}`}>
                   Numero Totale di Tavoli nel Locale:
                 </span>
                 <input
                   type="number"
-                  style={{
-                    width: '90px',
-                    padding: '0.3rem 0.5rem',
-                    borderRadius: '4px',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                    backgroundColor: 'rgba(0, 0, 0, 0.2)',
-                    color: '#fff',
-                    textAlign: 'right'
-                  }}
+                  className={styles.settingsNumberInput}
                   min="1"
                   value={orderTypes.totalTables ?? 20}
                   onChange={(e) => onChange('totalTables', parseInt(e.target.value, 10) || 1)}
@@ -127,15 +99,15 @@ export default function OrderTypesManager({ orderTypes, onChange }: OrderTypesMa
         </div>
 
         {/* Opzione 3: Asporto / Consegna a Indirizzo */}
-        <div className={styles.ovenRow} style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className={`${styles.ovenRow} ${styles.ovenRowColumn}`}>
+          <div className={styles.flexRowBetween}>
             <div>
               <span className={styles.ovenTitle}>Asporto / Consegna a Indirizzo</span>
-              <p className={styles.cleanupDescription} style={{ margin: '0.2rem 0 0 0' }}>
+              <p className={`${styles.cleanupDescription} ${styles.marginZeroTop}`}>
                 Il cliente inserisce l'indirizzo per ricevere l'ordine a domicilio.
               </p>
             </div>
-            <label className={styles.shiftLabel} style={{ margin: 0 }}>
+            <label className={`${styles.shiftLabel} ${styles.marginZero}`}>
               <input
                 type="checkbox"
                 className={styles.checkboxInput}
@@ -147,10 +119,10 @@ export default function OrderTypesManager({ orderTypes, onChange }: OrderTypesMa
           </div>
 
           {orderTypes.enableDelivery && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255, 255, 255, 0.1)' }}>
+            <div className={styles.deliverySectionContainer}>
               {/* Costo del trasporto */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className={styles.cleanupDescription} style={{ margin: 0, fontWeight: 500 }}>
+              <div className={styles.flexRowBetween}>
+                <span className={`${styles.cleanupDescription} ${styles.marginZero} ${styles.fontWeightMedium}`}>
                   Costo del trasporto / consegna (€):
                 </span>
                 <input
@@ -159,21 +131,13 @@ export default function OrderTypesManager({ orderTypes, onChange }: OrderTypesMa
                   min="0"
                   value={orderTypes.deliveryFee ?? 0}
                   onChange={(e) => onChange('deliveryFee', parseFloat(e.target.value) || 0)}
-                  style={{
-                    width: '90px',
-                    padding: '0.3rem 0.5rem',
-                    borderRadius: '4px',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                    backgroundColor: 'rgba(0, 0, 0, 0.2)',
-                    color: '#fff',
-                    textAlign: 'right'
-                  }}
+                  className={styles.settingsNumberInput}
                 />
               </div>
 
               {/* Spesa Minima */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className={styles.cleanupDescription} style={{ margin: 0, fontWeight: 500 }}>
+              <div className={styles.flexRowBetween}>
+                <span className={`${styles.cleanupDescription} ${styles.marginZero} ${styles.fontWeightMedium}`}>
                   Spesa minima per la consegna (€):
                 </span>
                 <input
@@ -182,21 +146,13 @@ export default function OrderTypesManager({ orderTypes, onChange }: OrderTypesMa
                   min="0"
                   value={orderTypes.minDeliveryOrder ?? 0}
                   onChange={(e) => onChange('minDeliveryOrder', parseFloat(e.target.value) || 0)}
-                  style={{
-                    width: '90px',
-                    padding: '0.3rem 0.5rem',
-                    borderRadius: '4px',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                    backgroundColor: 'rgba(0, 0, 0, 0.2)',
-                    color: '#fff',
-                    textAlign: 'right'
-                  }}
+                  className={styles.settingsNumberInput}
                 />
               </div>
 
               {/* Distanza Massima Consegna (km) */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className={styles.cleanupDescription} style={{ margin: 0, fontWeight: 500 }}>
+              <div className={styles.flexRowBetween}>
+                <span className={`${styles.cleanupDescription} ${styles.marginZero} ${styles.fontWeightMedium}`}>
                   Distanza massima consegna (km):
                 </span>
                 <input
@@ -205,15 +161,7 @@ export default function OrderTypesManager({ orderTypes, onChange }: OrderTypesMa
                   min="0"
                   value={orderTypes.maxDeliveryDistance ?? 5}
                   onChange={(e) => onChange('maxDeliveryDistance', parseFloat(e.target.value) || 0)}
-                  style={{
-                    width: '90px',
-                    padding: '0.3rem 0.5rem',
-                    borderRadius: '4px',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                    backgroundColor: 'rgba(0, 0, 0, 0.2)',
-                    color: '#fff',
-                    textAlign: 'right'
-                  }}
+                  className={styles.settingsNumberInput}
                 />
               </div>
             </div>

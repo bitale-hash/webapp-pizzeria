@@ -1,4 +1,4 @@
-//components/admin/settings/OpeningHoursCard.tsx
+// components/admin/settings/OpeningHoursCard.tsx
 
 import styles from './AdminSettings.module.css';
 
@@ -23,7 +23,8 @@ const DAYS_OF_WEEK = [
 
 interface Props {
   schedule: { [key: string]: DaySchedule };
-  handleDayChange: (dayKey: string, field: keyof DaySchedule, value: any) => void;
+  // 🛠️ Sostituito 'any' con un tipo sicuro basato sui campi di DaySchedule
+  handleDayChange: (dayKey: string, field: keyof DaySchedule, value: DaySchedule[keyof DaySchedule]) => void;
 }
 
 export default function OpeningHoursCard({ schedule, handleDayChange }: Props) {

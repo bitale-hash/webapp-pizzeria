@@ -47,17 +47,18 @@ model Order {
 }
 
 model OrderItem {
-  id             Int      @id @default(autoincrement())
-  orderId        String   @map("order_id")
-  productId      Int?     @map("product_id")
-  categoryId     Int?     @map("category_id")
-  quantity       Int      @default(1)
-  unitPrice      Decimal  @map("unit_price") @db.Decimal(5, 2)
-  selectedExtras String?  @map("selected_extras")
-  selectedExtrasIds String? @map("selected_extras_ids")
-  notes          String?
-  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product        Product? @relation(fields: [productId], references: [id])
+  id                Int      @id @default(autoincrement())
+  orderId           String   @map("order_id")
+  productId         Int?     @map("product_id")
+  categoryId        Int?     @map("category_id")
+  quantity          Int      @default(1)
+  quantityPaid      Int      @default(0) @map("quantity_paid") // 👈 Aggiunto per i pagamenti parziali
+  unitPrice         Decimal  @map("unit_price") @db.Decimal(5, 2)
+  selectedExtras    String?  @map("selected_extras")
+  selectedExtrasIds String?  @map("selected_extras_ids")
+  notes             String?
+  order             Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product           Product? @relation(fields: [productId], references: [id])
   @@map("order_items")
 }
 

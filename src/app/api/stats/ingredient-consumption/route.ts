@@ -1,3 +1,4 @@
+//api/stats/financial-summary/route.ts
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
 
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
         JOIN product_Ingredients pi ON oi.product_id = pi.product_id
         JOIN category_ingredients ci ON p.category_id = ci.category_id AND pi.ingredient_id = ci.ingredient_id
         JOIN ingredients i ON pi.ingredient_id = i.id
-        WHERE o.status = 'ready' AND o.created_at >= ${startDate}
+        WHERE o.status = 'completed' AND o.created_at >= ${startDate}
 
         UNION ALL
 

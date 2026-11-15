@@ -3,18 +3,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { useOrders } from '../../context/OrderContext';
-import styles from '../pizzaiolo/page.module.css';
+import styles from '../showOrders.module.css';
 import OrderCard from '../../components/OrderCard';
 import OrderStatusModal from '../../components/pizzaiolo/OrderStatusModal';
-
-const getStableColorForOrder = (id: string) => {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) {
-    hash = id.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  const h = Math.abs(hash) % 360;
-  return `hsla(${h}, 70%, 25%, 0.85)`;
-};
+import { 
+  getStableColorForOrder, 
+  formatDateTime, 
+  renderItemText, 
+  renderOrderNumberOnly 
+} from '../../util/orderHelpers';
 
 export default function CorrierePage() {
   const { orders, completedOrders, advanceOrderStatus, fetchOrders } = useOrders() as any;
@@ -107,7 +104,6 @@ export default function CorrierePage() {
     setConfirmModal({ isOpen: false, orderId: null, targetStatus: null });
   };
 
-  // 🚀 Funzione per gestire il ritorno allo stato precedente (es. da delivering a ready)
   const handleRevertClick = async (id: string) => {
     const order = orders.find((o: any) => o.id === id);
     if (!order) return;
@@ -119,75 +115,22 @@ export default function CorrierePage() {
     }
   };
 
-  const renderOrderNumberOnly = (rawId: string) => {
-    const parts = rawId.split('-');
-    if (parts.length >= 3) {
-      const progressivePart = parts.slice(2).join('-');
-      const cleanNumber = parseInt(progressivePart, 10) || progressivePart;
-      return <span className={styles.orderNumberBadge}>#{cleanNumber}</span>;
-    }
-    return <span className={styles.orderNumberFallback}>#{rawId}</span>;
-  };
-
-  const formatDateTime = (rawId: string, timeStr: string) => {
-    const parts = rawId.split('-');
-    let formattedDate = '';
-    if (parts.length >= 1 && parts[0].length === 8) {
-      const year = parts[0].substring(0, 4);
-      const month = parts[0].substring(4, 6);
-      const day = parts[0].substring(6, 8);
-      formattedDate = `${day}/${month}/${year}`;
-    }
-    let cleanTime = timeStr || '';
-    const timeParts = cleanTime.split(':');
-    if (timeParts.length >= 2) cleanTime = `${timeParts[0]}:${timeParts[1]}`;
-    return formattedDate && cleanTime ? `${formattedDate} ${cleanTime}` : cleanTime || formattedDate;
-  };
-
-  const renderItemText = (item: any) => {
-    if (typeof item === 'string') return item;
-    if (item && item.formatted) return item.formatted;
-    if (item && (item.name || item.product?.name)) {
-      const productName = item.name || item.product?.name || 'Prodotto';
-      const quantity = item.quantity || 1;
-      let text = `${quantity}x ${productName}`;
-      if (item.notes && item.notes.trim() !== '') {
-        text += ` [Note: ${item.notes}]`;
-      }
-      return text;
-    }
-    return 'Prodotto';
-  };
-
   return (
     <main>
       <div className={styles.container}>
         <div className={styles.header}>
           <div>
             <h1 className={styles.title}>🛵 Dashboard Corriere (Consegne)</h1>
-            <p className={styles.emptyText} style={{ margin: '4px 0 0 0' }}>Gestione spedizioni e storico consegne effettuate.</p>
+            <p className={styles.emptyText}>Gestione spedizioni e storico consegne effettuate.</p>
           </div>
 
-          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className={styles.headerActions}>
             <span className={styles.badge}>Da Consegnare: {deliveryActiveOrders.length}</span>
             
             {!showHistory && (
               <button
                 onClick={handleOpenOptimizedRoute}
-                style={{
-                  backgroundColor: '#16a34a',
-                  color: 'white',
-                  border: 'none',
-                  padding: '0.5rem 1rem',
-                  borderRadius: '6px',
-                  fontWeight: 'bold',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  fontSize: '0.9rem',
-                  boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-                }}
+                className={styles.navButton}
               >
                 🗺️ Avvia Navigazione (Ritorno alla Pizzeria)
               </button>
@@ -219,7 +162,7 @@ export default function CorrierePage() {
                   formatDateTime={formatDateTime}
                   renderItemText={renderItemText}
                   onAdvanceClick={(id, status) => handleActionClick(id, status)}
-                  onRevertClick={(id) => handleRevertClick(id)} // 👈 Aggiunto il tasto per tornare indietro
+                  onRevertClick={(id) => handleRevertClick(id)}
                 />
               ))}
             </div>

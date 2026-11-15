@@ -1,3 +1,4 @@
+// components/client/MenuHeader.tsx
 import React from 'react';
 import styles from './ClientHome.module.css';
 
@@ -20,13 +21,12 @@ export default function MenuHeader({
     <div className={styles.headerFlex}>
       <div>
         <h1 className={styles.title}>
-          <br />
           {title}
         </h1>
         <p className={styles.subtitle}>{subtitle}</p>
       </div>
 
-      <button onClick={onOpenCart} className={styles.cartButton}>
+      <button onClick={onOpenCart} className={styles.cartButton} type="button">
         <span className={styles.cartIcon}>🛒</span>
         <span>{cartButtonText}</span>
         {totalCartItemsCount > 0 && (
