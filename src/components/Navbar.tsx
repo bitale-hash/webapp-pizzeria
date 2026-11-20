@@ -1,6 +1,6 @@
+// components/Navbar.tsx
 'use client';
- 
- 
+
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { UserRole } from '../types';
@@ -48,22 +48,22 @@ export default function Navbar() {
             Ruolo attuale: <strong>{user?.role || 'nessuno'}</strong>
           </span>
 
-          <button className={styles.devRoleBtn} onClick={() => handleRoleSwitch('cliente', '/client')}>
+          <button type="button" className={styles.devRoleBtn} onClick={() => handleRoleSwitch('cliente', '/client')}>
             CLIENTE
           </button>
-          <button className={styles.devRoleBtn} onClick={() => handleRoleSwitch('pizzaiolo', '/pizzaiolo')}>
+          <button type="button" className={styles.devRoleBtn} onClick={() => handleRoleSwitch('pizzaiolo', '/pizzaiolo')}>
             PIZZAIOLO
           </button>
-          <button className={styles.devRoleBtn} onClick={() => handleRoleSwitch('corriere', '/corriere')}>
+          <button type="button" className={styles.devRoleBtn} onClick={() => handleRoleSwitch('corriere', '/corriere')}>
             CORRIERE
           </button>
-          <button className={styles.devRoleBtn} onClick={() => handleRoleSwitch('cameriere', '/cameriere')}>
+          <button type="button" className={styles.devRoleBtn} onClick={() => handleRoleSwitch('cameriere', '/cameriere')}>
             CAMERIERE
           </button>
-          <button className={styles.devRoleBtn} onClick={() => handleRoleSwitch('gestore', '/gestore')}>
+          <button type="button" className={styles.devRoleBtn} onClick={() => handleRoleSwitch('gestore', '/gestore')}>
             GESTORE
           </button>
-          <button className={styles.devRoleBtn} onClick={() => handleRoleSwitch('admin', '/admin')}>
+          <button type="button" className={styles.devRoleBtn} onClick={() => handleRoleSwitch('admin', '/admin')}>
             ADMIN
           </button>
         </div>
@@ -86,12 +86,14 @@ export default function Navbar() {
           {(!user || user.role === 'cliente') && (
             <>
               <button 
+                type="button"
                 className={styles.navLinkBtn}
                 onClick={() => router.push(user ? '/client' : '/')}
               >
                 Menu
               </button>
               <button 
+                type="button"
                 className={styles.navLinkBtn}
                 onClick={() => router.push('/chi-siamo')}
               >
@@ -99,6 +101,7 @@ export default function Navbar() {
               </button>
               {user?.role === 'cliente' && (
                 <button 
+                  type="button"
                   className={styles.navLinkBtn}
                   onClick={() => router.push('/client/my-orders')}
                 >
@@ -112,18 +115,21 @@ export default function Navbar() {
           {user?.role === 'gestore' && (
             <>
               <button 
+                type="button"
                 className={styles.navLinkBtn}
                 onClick={() => router.push('/gestore')}
               >
                 Cassa e Sala
               </button>
               <button 
+                type="button"
                 className={styles.navLinkBtn}
-                onClick={() => router.push('/gestore/panoramica')}
+                onClick={() => router.push('/gestore/gestione-ingredienti')}
               >
-                Panoramica Operativa & Stock
+                Ingredienti & Consumi
               </button>
               <button 
+                type="button"
                 className={styles.navLinkBtn}
                 onClick={() => router.push('/gestore/opentab')}
               >
@@ -136,6 +142,7 @@ export default function Navbar() {
           {user?.role === 'pizzaiolo' && (
             <>
               <button 
+                type="button"
                 className={styles.navLinkBtn}
                 onClick={() => router.push('/pizzaiolo')}
               >
@@ -148,6 +155,7 @@ export default function Navbar() {
           {user?.role === 'corriere' && (
             <>
               <button 
+                type="button"
                 className={styles.navLinkBtn}
                 onClick={() => router.push('/corriere')}
               >
@@ -157,15 +165,17 @@ export default function Navbar() {
           )}
 
           {/* LINK PER IL CAMERIERE */}
-         {user?.role === 'cameriere' && (
+          {user?.role === 'cameriere' && (
             <>
               <button 
+                type="button"
                 className={styles.navLinkBtn}
                 onClick={() => router.push('/cameriere')}
               >
                 Dashboard Sala (Tavoli)
               </button>
               <button 
+                type="button"
                 className={styles.navLinkBtn}
                 onClick={() => router.push('/cameriere/ordina')}
               >
@@ -178,27 +188,37 @@ export default function Navbar() {
           {user?.role === 'admin' && (
             <>
               <button 
+                type="button"
                 className={styles.navLinkBtn}
                 onClick={() => router.push('/admin')}
               >
                 Gestione &quot;Menu &amp; Categorie&quot;
               </button>
               <button 
+                type="button"
                 className={styles.navLinkBtn}
                 onClick={() => router.push('/admin/chi-siamo')}
               >
                 Gestione &quot;Chi siamo&quot;
               </button>
               <button 
+                type="button"
                 className={styles.navLinkBtn}
                 onClick={() => router.push('/admin/settings')}
               >
                 Gestione &quot;Configurazioni&quot;
               </button>
+              <button 
+                type="button"
+                className={styles.navLinkBtn}
+                onClick={() => router.push('/admin/gestione-avanzata')}
+              >
+                Gestione Avanzata
+              </button>
             </>
           )}
         </div>
-      </div>      
+      </div>     
     </header>
   );
 }

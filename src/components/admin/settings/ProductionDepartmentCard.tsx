@@ -23,10 +23,8 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
   const [fixedTimeMinutes, setFixedTimeMinutes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Tempo ciclo fisso a 15 minuti
   const cycleTimeMinutes = 15;
 
-  // Conta quanti reparti di produzione normali (senza tempo fisso) esistono già
   const productionDeptsCount = departments.filter(d => !d.fixedTimeMinutes).length;
   const isMaxProductionDeptsReached = productionDeptsCount >= 2;
 
@@ -36,7 +34,6 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
   const handleCreateDepartment = async () => {
     if (!name) return;
 
-    // Se sta tentando di creare un reparto di produzione (senza tempo fisso) ma il limite è raggiunto
     if (!isUsingFixedTime && isMaxProductionDeptsReached) {
       alert('⚠️ Hai già raggiunto il limite massimo di 2 reparti di produzione. Puoi aggiungere solo reparti a tempo fisso (es. Bevande).');
       return;
@@ -90,8 +87,8 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
   };
 
   return (
-    <div className={styles.cardBox}>
-      <h2 className={styles.cardTitle}>🏭 Reparti</h2>
+    <div className="cardBox"> {/* Usiamo global.css */}
+      <h2 className="cardTitle">🏭 Reparti</h2> {/* Usiamo global.css */}
 
       {isMaxProductionDeptsReached && (
         <div className={styles.infoNoticeBox}>
@@ -108,7 +105,7 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
             placeholder="Es. Panini, Bevande..." 
             value={name} 
             onChange={e => setName(e.target.value)} 
-            className={styles.inputField}
+            className="input" /* Usiamo global.css */
           />
         </div>
         <div>
@@ -119,11 +116,7 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
             value={maxCapacity} 
             onChange={e => setMaxCapacity(e.target.value)} 
             disabled={isUsingFixedTime || isMaxProductionDeptsReached}
-            className={`
-              ${styles.ovenCapacityInput} 
-              ${styles.inputFullWidth} 
-              ${(isUsingFixedTime || isMaxProductionDeptsReached) ? styles.inputDisabledFixed : ''}
-            `}
+            className={`input ${styles.inputFullWidth} ${(isUsingFixedTime || isMaxProductionDeptsReached) ? styles.inputDisabledFixed : ''}`}
           />
         </div>
         <div>
@@ -132,11 +125,7 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
             type="number" 
             value={cycleTimeMinutes} 
             disabled 
-            className={`
-              ${styles.ovenCapacityInput} 
-              ${styles.inputFullWidth} 
-              ${styles.inputDisabledCycle}
-            `}
+            className={`input ${styles.inputFullWidth} ${styles.inputDisabledCycle}`}
           />
         </div>
         <div>
@@ -147,11 +136,7 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
             value={fixedTimeMinutes} 
             onChange={e => setFixedTimeMinutes(e.target.value)} 
             disabled={isUsingCycle}
-            className={`
-              ${styles.ovenCapacityInput} 
-              ${styles.inputFullWidth} 
-              ${isUsingCycle ? styles.inputDisabledFixedTime : ''}
-            `}
+            className={`input ${styles.inputFullWidth} ${isUsingCycle ? styles.inputDisabledFixedTime : ''}`}
           />
         </div>
       </div>
@@ -161,7 +146,8 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
           type="button" 
           onClick={handleCreateDepartment} 
           disabled={saving || !name} 
-          className={styles.addOvenButton}
+          className="submitButton" /* Usiamo global.css */
+          style={{ width: 'auto' }}
         >
           {saving ? 'Creazione...' : 'Aggiungi Reparto ➕'}
         </button>
@@ -171,7 +157,7 @@ export default function ProductionDepartmentCard({ departments, onRefresh }: Pro
       <h3 className={styles.sectionSubTitle}>Reparti Attivi ({departments.length})</h3>
       <div className={styles.ovensListContainer}>
         {departments.length === 0 ? (
-          <p className={styles.subtitle}>Nessun reparto configurato.</p>
+          <p className="subtitle">Nessun reparto configurato.</p>
         ) : (
           departments.map((dept: Department) => (
             <div key={dept.id} className={styles.ovenRow}>

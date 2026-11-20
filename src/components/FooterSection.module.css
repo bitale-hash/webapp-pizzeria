@@ -1,19 +1,11 @@
+/* FooterSection.module.css */
+
 .footer {
   background-color: #020617;
   color: #94a3b8;
   padding: 3rem 1.5rem 2rem 1.5rem;
   border-top: 1px solid #1e293b;
   margin-top: auto;
-}
-
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 1.25rem;
 }
 
 .logo {
@@ -83,12 +75,6 @@
 
 /* Layout Responsive per schermi desktop */
 @media (min-width: 768px) {
-  .container {
-    flex-direction: row;
-    justify-content: space-between;
-    text-align: left;
-  }
-
   .infoGroup {
     flex-direction: column;
     align-items: flex-start;

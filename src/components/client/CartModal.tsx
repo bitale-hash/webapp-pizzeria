@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useCart } from '../../context/CartContext';
-import styles from './ClientHome.module.css';
+import styles from './Cart.module.css';
 import OrderConfirmationModal from './OrderConfirmationModal';
 import CartErrorBanner from './sub-components/CartErrorBanner';
 import CartItemList from './sub-components/CartItemList';
@@ -78,43 +78,63 @@ interface Props {
   setPickupTime: (v: string) => void;
   availablePickupSlots: string[];
   user: UserProfile | null;
-  sendOrder: (customerName: string, pickupTime?: string, orderMeta?: OrderMeta) => Promise<string | number | null | undefined>;
+  sendOrder: (
+    customerName: string,
+    pickupTime?: string,
+    orderMeta?: OrderMeta
+  ) => Promise<string | number | null | undefined>;
 }
 
 export default function CartModal({
-  isOpen, onClose, cart, updateQuantity, removeFromCart,
-  totalPrice, pickupTime, setPickupTime, availablePickupSlots, user, sendOrder
+  isOpen,
+  onClose,
+  cart,
+  updateQuantity,
+  removeFromCart,
+  totalPrice,
+  pickupTime,
+  setPickupTime,
+  availablePickupSlots,
+  user,
+  sendOrder,
 }: Props) {
   const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrderData | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderType, setOrderType] = useState('counter');
   const [calendarExceptions, setCalendarExceptions] = useState<CalendarException[]>([]);
-  
-  const [additionalInfo, setAdditionalInfo] = useState({ 
-    tableNumber: '', 
-    deliveryAddress: '', 
-    covers: '1' 
+
+  const [additionalInfo, setAdditionalInfo] = useState({
+    tableNumber: '',
+    deliveryAddress: '',
+    covers: '1',
   });
 
   const handleInfoChange = (field: string, value: string) => {
-    setAdditionalInfo(prev => ({ ...prev, [field]: value }));
+    setAdditionalInfo((prev) => ({ ...prev, [field]: value }));
   };
-  
-  const { getItemDepartment, cartError, setCartError, calculateFinalTotal } = useCart();
+
+  const { getItemDepartment, cartError, setCartError, calculateFinalTotal, checkoutMeta } = useCart();
   const [displayTotal, setDisplayTotal] = useState(totalPrice);
 
   useEffect(() => {
     if (isOpen) {
+      setOrderType(checkoutMeta.orderType || 'counter');
+      setAdditionalInfo({
+        tableNumber: checkoutMeta.tableNumber || '',
+        deliveryAddress: checkoutMeta.deliveryAddress || '',
+        covers: checkoutMeta.covers || '1',
+      });
+
       fetch('/api/calendar')
-        .then(res => res.json())
-        .then(data => {
+        .then((res) => res.json())
+        .then((data) => {
           if (data.success) {
             setCalendarExceptions(data.exceptions || []);
           }
         })
-        .catch(err => console.error('Errore caricamento eccezioni calendario:', err));
+        .catch((err) => console.error('Errore caricamento eccezioni calendario:', err));
     }
-  }, [isOpen]);
+  }, [isOpen, checkoutMeta]);
 
   useEffect(() => {
     const updateDisplayTotal = async () => {
@@ -125,22 +145,23 @@ export default function CartModal({
     updateDisplayTotal();
   }, [totalPrice, orderType, additionalInfo.covers, calculateFinalTotal]);
 
-  const hasOnlyFixedTime = cart.length > 0 && cart.every(item => {
-    const deptInfo = getItemDepartment(item);
-    return deptInfo.isIgnored && Boolean(deptInfo.fixedTimeMinutes);
-  });
+  const hasOnlyFixedTime =
+    cart.length > 0 &&
+    cart.every((item) => {
+      const deptInfo = getItemDepartment(item);
+      return deptInfo.isIgnored && Boolean(deptInfo.fixedTimeMinutes);
+    });
 
-  const fixedMinutes = hasOnlyFixedTime && cart.length > 0 
-    ? (getItemDepartment(cart[0]).fixedTimeMinutes || 1) 
-    : 1;
+  const fixedMinutes =
+    hasOnlyFixedTime && cart.length > 0 ? getItemDepartment(cart[0]).fixedTimeMinutes || 1 : 1;
 
   if (!isOpen) return null;
 
   const validateCalendarAndSchedule = (timeStr: string) => {
     const now = new Date();
     const localDateOnly = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    
-    const exception = calendarExceptions.find(ex => {
+
+    const exception = calendarExceptions.find((ex) => {
       if (!ex.date) return false;
       const exDateOnly = ex.date.toString().split('T')[0];
       return exDateOnly === localDateOnly;
@@ -148,9 +169,11 @@ export default function CartModal({
 
     if (exception) {
       if (exception.isClosed) {
-        return { 
-          isValid: false, 
-          error: exception.reason ? `Chiuso straordinariamente: ${exception.reason}` : 'Il locale è chiuso in questa data (Chiusura straordinaria).' 
+        return {
+          isValid: false,
+          error: exception.reason
+            ? `Chiuso straordinariamente: ${exception.reason}`
+            : 'Il locale è chiuso in questa data (Chiusura straordinaria).',
         };
       }
 
@@ -158,13 +181,13 @@ export default function CartModal({
         const parseTimeToMinutes = (t: string) => {
           if (!t) return 0;
           let timeString = t.trim().toUpperCase();
-          let isPM = timeString.includes('PM');
-          let isAM = timeString.includes('AM');
-          
+          const isPM = timeString.includes('PM');
+          const isAM = timeString.includes('AM');
+
           timeString = timeString.replace('AM', '').replace('PM', '').trim();
-          let [h, m] = timeString.split(':').map(Number);
-          if (isNaN(h)) h = 0;
-          if (isNaN(m)) m = 0;
+          const parts = timeString.split(':').map(Number);
+          let h = isNaN(parts[0]) ? 0 : parts[0];
+          const m = isNaN(parts[1]) ? 0 : parts[1];
 
           if (isPM && h < 12) h += 12;
           if (isAM && h === 12) h = 0;
@@ -176,18 +199,27 @@ export default function CartModal({
 
         let inRange = false;
         if (exception.hasLunch && exception.lunchOpen && exception.lunchClose) {
-          if (targetMins >= parseTimeToMinutes(exception.lunchOpen) && targetMins <= parseTimeToMinutes(exception.lunchClose)) {
+          if (
+            targetMins >= parseTimeToMinutes(exception.lunchOpen) &&
+            targetMins <= parseTimeToMinutes(exception.lunchClose)
+          ) {
             inRange = true;
           }
         }
         if (exception.hasDinner && exception.dinnerOpen && exception.dinnerClose) {
-          if (targetMins >= parseTimeToMinutes(exception.dinnerOpen) && targetMins <= parseTimeToMinutes(exception.dinnerClose)) {
+          if (
+            targetMins >= parseTimeToMinutes(exception.dinnerOpen) &&
+            targetMins <= parseTimeToMinutes(exception.dinnerClose)
+          ) {
             inRange = true;
           }
         }
 
         if (!inRange) {
-          return { isValid: false, error: 'Orario selezionato fuori dalla fascia di apertura straordinaria prevista.' };
+          return {
+            isValid: false,
+            error: 'Orario selezionato fuori dalla fascia di apertura straordinaria prevista.',
+          };
         }
       }
     }
@@ -196,7 +228,7 @@ export default function CartModal({
   };
 
   const handleOrderSubmit = async () => {
-    if (!user || isSubmitting) return; 
+    if (!user || isSubmitting) return;
     setIsSubmitting(true);
     setCartError(null);
 
@@ -216,7 +248,8 @@ export default function CartModal({
     }
 
     try {
-      const finalSlot = pickupTime || (availablePickupSlots.length > 0 ? availablePickupSlots[0] : "19:00");
+      const finalSlot =
+        pickupTime || (availablePickupSlots.length > 0 ? availablePickupSlots[0] : '19:00');
       const calendarCheck = validateCalendarAndSchedule(finalSlot);
 
       if (!calendarCheck.isValid) {
@@ -232,7 +265,7 @@ export default function CartModal({
         covers: orderType === 'table' ? parseInt(additionalInfo.covers, 10) || 1 : null,
       };
 
-      const customerName = user.name || "Cliente";
+      const customerName = user.name || 'Cliente';
       const result = await sendOrder(customerName, finalSlot, orderMeta);
 
       if (!result) return;
@@ -251,10 +284,10 @@ export default function CartModal({
         tableNumber: orderMeta.tableNumber,
         deliveryAddress: orderMeta.deliveryAddress,
         covers: orderMeta.covers,
-        items: [...cart]
+        items: [...cart],
       });
     } finally {
-      setIsSubmitting(false); 
+      setIsSubmitting(false);
     }
   };
 
@@ -262,22 +295,23 @@ export default function CartModal({
     <>
       <div className={styles.modalOverlay}>
         <div className={styles.customModalCard}>
-          
           <div className={styles.customModalHeader}>
             <h2 className={styles.customModalTitle}>🛒 Il Tuo Carrello</h2>
-            <button onClick={onClose} className={styles.customCloseButton}>✕</button>
+            <button type="button" onClick={onClose} className={styles.customCloseButton}>
+              ✕
+            </button>
           </div>
 
           <CartErrorBanner cartError={cartError} onClearError={() => setCartError(null)} />
 
-          <CartItemList 
-            cart={cart} 
-            updateQuantity={updateQuantity} 
-            removeFromCart={removeFromCart} 
+          <CartItemList
+            cart={cart}
+            updateQuantity={updateQuantity}
+            removeFromCart={removeFromCart}
           />
 
           {cart.length > 0 && (
-            <CartFooter 
+            <CartFooter
               displayTotal={displayTotal}
               orderType={orderType}
               setOrderType={setOrderType}
@@ -297,14 +331,14 @@ export default function CartModal({
         </div>
       </div>
 
-      <OrderConfirmationModal 
-        isOpen={Boolean(confirmedOrder)} 
+      <OrderConfirmationModal
+        isOpen={Boolean(confirmedOrder)}
         onClose={() => {
           setConfirmedOrder(null);
-          onClose(); 
-        }} 
-        orderData={confirmedOrder} 
+          onClose();
+        }}
+        orderData={confirmedOrder}
       />
     </>
-  ); 
+  );
 }

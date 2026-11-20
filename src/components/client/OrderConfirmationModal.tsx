@@ -3,7 +3,7 @@
 
 import React from 'react';
 import { useCart } from '../../context/CartContext';
-import styles from './ClientHome.module.css';
+import styles from './OrderConfirmationModal.module.css';
 
 interface ExtraItem {
   id?: number | string;

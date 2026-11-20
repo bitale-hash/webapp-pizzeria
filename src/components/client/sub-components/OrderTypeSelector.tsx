@@ -1,7 +1,8 @@
-//components/client/sub-components/OrderTypeSelector.tsx
+// components/client/sub-components/OrderTypeSelector.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
+import styles from './CheckoutSchedule.module.css';
 
 interface OrderTypeSelectorProps {
   selectedType: string;
@@ -35,7 +36,6 @@ export default function OrderTypeSelector({
           let table = true;
           let delivery = true;
 
-          // 🚀 Legge correttamente dalla chiave unificata order_types_config (con fallback sulle singole chiavi)
           if (s.order_types_config) {
             try {
               const parsedConfig = JSON.parse(s.order_types_config);
@@ -57,8 +57,6 @@ export default function OrderTypeSelector({
             delivery,
           });
 
-          // Se il tipo attualmente selezionato è stato disabilitato dall'admin,
-          // passa automaticamente alla prima opzione disponibile.
           if (selectedType === 'counter' && !counter) {
             if (table) onSelectType('table');
             else if (delivery) onSelectType('delivery');
@@ -80,75 +78,71 @@ export default function OrderTypeSelector({
   }, [selectedType, onSelectType]);
 
   if (loading) {
-    return <div style={{ color: '#94a3b8', fontSize: '0.9rem' }}>Caricamento opzioni di consegna...</div>;
+    return <div className={styles.loadingText}>Caricamento opzioni di consegna...</div>;
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', margin: '1rem 0', padding: '1rem', background: '#1e293b', borderRadius: '8px', border: '1px solid #334155' }}>
-      <label style={{ color: '#f8fafc', fontWeight: 'bold', fontSize: '0.95rem' }}>
+    <div className={styles.selectorBox}>
+      <label className={styles.selectorTitle}>
         Modalità di Ritiro / Consegna
       </label>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-        {/* Opzione Cassa */}
+      <div className={styles.optionsList}>
         {enabledTypes.counter && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer', color: '#f1f5f9' }}>
+          <label className={styles.optionLabel}>
             <input
               type="radio"
               name="orderType"
               value="counter"
               checked={selectedType === 'counter'}
               onChange={() => onSelectType('counter')}
-              style={{ accentColor: '#2563eb' }}
+              className={styles.radioInput}
             />
             <div>
-              <span style={{ fontWeight: '500' }}>Ritiro alla Cassa / Locale</span>
-              <p style={{ fontSize: '0.8rem', color: '#94a3b8', margin: 0 }}>Ritira direttamente al banco</p>
+              <span className={styles.optionTitle}>Ritiro alla Cassa / Locale</span>
+              <p className={styles.optionDesc}>Ritira direttamente al banco</p>
             </div>
           </label>
         )}
 
-        {/* Opzione Tavolo */}
         {enabledTypes.table && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer', color: '#f1f5f9' }}>
+          <label className={styles.optionLabel}>
             <input
               type="radio"
               name="orderType"
               value="table"
               checked={selectedType === 'table'}
               onChange={() => onSelectType('table')}
-              style={{ accentColor: '#2563eb' }}
+              className={styles.radioInput}
             />
             <div>
-              <span style={{ fontWeight: '500' }}>Servizio al Tavolo</span>
-              <p style={{ fontSize: '0.8rem', color: '#94a3b8', margin: 0 }}>Servito direttamente al tuo tavolo</p>
+              <span className={styles.optionTitle}>Servizio al Tavolo</span>
+              <p className={styles.optionDesc}>Servito direttamente al tuo tavolo</p>
             </div>
           </label>
         )}
 
-        {/* Opzione Asporto / Consegna */}
         {enabledTypes.delivery && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer', color: '#f1f5f9' }}>
+          <label className={styles.optionLabel}>
             <input
               type="radio"
               name="orderType"
               value="delivery"
               checked={selectedType === 'delivery'}
               onChange={() => onSelectType('delivery')}
-              style={{ accentColor: '#2563eb' }}
+              className={styles.radioInput}
             />
             <div>
-              <span style={{ fontWeight: '500' }}>Asporto / Consegna a Indirizzo</span>
-              <p style={{ fontSize: '0.8rem', color: '#94a3b8', margin: 0 }}>Ricevi comodamente a casa</p>
+              <span className={styles.optionTitle}>Asporto / Consegna a Indirizzo</span>
+              <p className={styles.optionDesc}>Ricevi comodamente a casa</p>
             </div>
           </label>
         )}
       </div>
 
-      {/* Campo Dinamico per il Tavolo */}
       {selectedType === 'table' && enabledTypes.table && (
-        <div style={{ marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-          <label style={{ fontSize: '0.85rem', color: '#cbd5e1', fontWeight: 'bold' }}>
+        <div className={styles.dynamicFieldGroup}>
+          <label className={styles.dynamicFieldLabel}>
             Numero Tavolo *
           </label>
           <input
@@ -157,15 +151,14 @@ export default function OrderTypeSelector({
             value={additionalInfo.tableNumber}
             onChange={(e) => onInfoChange('tableNumber', e.target.value)}
             required
-            style={{ padding: '0.5rem', background: '#0f172a', border: '1px solid #475569', color: '#fff', borderRadius: '4px', fontSize: '0.9rem' }}
+            className={styles.dynamicFieldInput}
           />
         </div>
       )}
 
-      {/* Campo Dinamico per l'Indirizzo */}
       {selectedType === 'delivery' && enabledTypes.delivery && (
-        <div style={{ marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-          <label style={{ fontSize: '0.85rem', color: '#cbd5e1', fontWeight: 'bold' }}>
+        <div className={styles.dynamicFieldGroup}>
+          <label className={styles.dynamicFieldLabel}>
             Indirizzo di Consegna *
           </label>
           <input
@@ -174,7 +167,7 @@ export default function OrderTypeSelector({
             value={additionalInfo.deliveryAddress}
             onChange={(e) => onInfoChange('deliveryAddress', e.target.value)}
             required
-            style={{ padding: '0.5rem', background: '#0f172a', border: '1px solid #475569', color: '#fff', borderRadius: '4px', fontSize: '0.9rem' }}
+            className={styles.dynamicFieldInput}
           />
         </div>
       )}

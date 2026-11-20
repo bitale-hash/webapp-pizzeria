@@ -1,6 +1,6 @@
 // components/admin/panoramica/CategoryIngredientsList.tsx
 import React from 'react';
-import styles from './panoramica.module.css';
+import styles from '../Category.module.css'; // 👈 Puntato al modulo condiviso della sezione
 
 interface Category {
   id: number;

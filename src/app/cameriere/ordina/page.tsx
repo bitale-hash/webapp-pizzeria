@@ -6,8 +6,9 @@ import { useWaiterCheckout } from '@/src/hooks/useWaiterCheckout';
 import MenuHeader from '@/src/components/client/MenuHeader';
 import CategoryAccordion from '@/src/components/client/CategoryAccordion';
 import ProductCustomizationModal from '@/src/components/client/ProductCustomizationModal';
+import WaiterCartModal from '@/src/components/cameriere/WaiterCartModal';
 
-import styles from '@/src/components/client/ClientHome.module.css';
+import styles from '../../MenuPage.module.css';
 
 export default function CameriereOrderPage() {
   const {
@@ -37,21 +38,14 @@ export default function CameriereOrderPage() {
     totalPrice,
     sendOrder,
     availablePickupSlots,
-    totalCartItemsCount
+    totalCartItemsCount,
   } = useMenuLogic();
 
   const {
     tableNumber,
-    setTableNumber,
-    covers,
-    setCovers,
-    localError,
-    setLocalError,
     isSubmitting,
     displayTotal,
-    cartError,
-    setCartError,
-    handleWaiterSendOrder
+    handleWaiterSendOrder,
   } = useWaiterCheckout(totalPrice, sendOrder, availablePickupSlots);
 
   if (loading) {
@@ -59,8 +53,8 @@ export default function CameriereOrderPage() {
   }
 
   return (
-    <main className={styles.container}>
-      <MenuHeader 
+    <main className="container">
+      <MenuHeader
         title="📋 Ordinazione Sala (Cameriere)"
         subtitle="Prendi le ordinazioni per i Tavoli e inviale in cucina"
         totalCartItemsCount={totalCartItemsCount}
@@ -69,12 +63,12 @@ export default function CameriereOrderPage() {
       />
 
       <div className={styles.categoriesContainer}>
-        {categories.map(category => {
+        {categories.map((category) => {
           const isOpen = openCategories[category.id];
           const categoryProducts = productsByCategory[category.slug] || [];
 
           return (
-            <CategoryAccordion 
+            <CategoryAccordion
               key={category.id}
               category={category}
               isOpen={isOpen}
@@ -90,7 +84,7 @@ export default function CameriereOrderPage() {
       </div>
 
       {selectedProduct && (
-        <ProductCustomizationModal 
+        <ProductCustomizationModal
           selectedProduct={selectedProduct}
           notes={notes}
           setNotes={setNotes}
@@ -104,107 +98,29 @@ export default function CameriereOrderPage() {
         />
       )}
 
-      {isCartOpen && (
-        <div className={styles.modalOverlay}>
-          <div className={styles.customModalCard}>
-            <div className={styles.customModalHeader}>
-              <h2 className={styles.customModalTitle}>📋 Carrello Tavolo (Cameriere)</h2>
-              <button onClick={() => setIsCartOpen(false)} className={styles.customCloseButton}>✕</button>
-            </div>
+      <WaiterCartModal
+        isOpen={isCartOpen}
+        onClose={() => setIsCartOpen(false)}
+        cart={cart}
+        updateQuantity={updateQuantity}
+        removeFromCart={removeFromCart}
+        totalPrice={displayTotal || totalPrice}
+        availablePickupSlots={availablePickupSlots}
+        sendOrder={sendOrder}
+        defaultTableNumber={tableNumber}
+      />
 
-            {(cartError || localError) && (
-              <div className={`${styles.cartItemCard} ${styles.errorBannerContainer}`}>
-                <div className={styles.errorBannerRow}>
-                  <div className={styles.errorBannerContent}>
-                    <span>⚠️</span>
-                    <p className={`${styles.cartItemNotes} ${styles.errorText}`}>
-                      {cartError || localError}
-                    </p>
-                  </div>
-                  <button onClick={() => { setCartError(null); setLocalError(null); }} className={`${styles.customCloseButton} ${styles.errorCloseBtn}`}>✕</button>
-                </div>
-              </div>
-            )}
-
-            {cart.length === 0 ? (
-              <p className={styles.cartEmptyText}>Nessun articolo aggiunto per questo tavolo.</p>
-            ) : (
-              <div className={styles.customExtrasScrollContainer}>
-                {cart.map(item => {
-                  const itemExtrasTotal = item.extras ? item.extras.reduce((acc: number, ext: any) => acc + ext.price, 0) : 0;
-                  const itemTotal = (item.price + itemExtrasTotal) * item.quantity;
-
-                  return (
-                    <div key={item.id} className={styles.cartItemCard}>
-                      <div className={styles.cartItemTopRow}>
-                        <div>
-                          <h4 className={styles.cartItemName}>{item.name}</h4>
-                          {item.notes && <p className={styles.cartItemNotes}>Note: {item.notes}</p>}
-                          {item.extras && item.extras.length > 0 && (
-                            <p className={styles.cartItemExtras}>Extra: {item.extras.map((e: any) => e.name).join(', ')}</p>
-                          )}
-                        </div>
-                        <span className={styles.cartItemPrice}>€ {itemTotal.toFixed(2)}</span>
-                      </div>
-                      <div className={styles.cartItemBottomRow}>
-                        <div className={styles.customQuantityControls}>
-                          <button onClick={() => updateQuantity(item.id, -1)} className={styles.customQtyBtn}>-</button>
-                          <span className={styles.customQtyNumber}>{item.quantity}</span>
-                          <button onClick={() => updateQuantity(item.id, 1)} className={styles.customQtyBtn}>+</button>
-                        </div>
-                        <button onClick={() => removeFromCart(item.id)} className={styles.cartRemoveBtn}>Rimuovi 🗑️</button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {cart.length > 0 && (
-              <div className={styles.cartFooterSection}>
-                <div className={styles.cartTotalRow}>
-                  <span className={styles.cartTotalLabel}>Totale Conto Tavolo:</span>
-                  <span className={styles.cartTotalValue}>€ {displayTotal.toFixed(2)}</span>
-                </div>
-
-                <div className={`${styles.customQuantityBox} ${styles.mtHalf}`}>
-                  <label className={styles.customLabel}>🪑 Numero Tavolo:</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={tableNumber}
-                    onChange={(e) => setTableNumber(e.target.value)}
-                    className={`${styles.customTextarea} ${styles.centerBoldInput}`}
-                  />
-                </div>
-
-                <div className={`${styles.customQuantityBox} ${styles.mtHalf}`}>
-                  <label className={styles.customLabel}>👥 Numero Coperti:</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="50"
-                    value={covers}
-                    onChange={(e) => setCovers(e.target.value)}
-                    className={`${styles.customTextarea} ${styles.centerBoldInput}`}
-                  />
-                </div>
-
-                <div className={`${styles.customActionButtonsRow} ${styles.mt1}`}>
-                  <button onClick={() => setIsCartOpen(false)} className={styles.customSecondaryButton}>Torna al Menu</button>
-                  <button 
-                    onClick={() => handleWaiterSendOrder(setIsCartOpen)}
-                    disabled={isSubmitting}
-                    className={`${styles.customPrimaryButton} ${isSubmitting ? styles.productButtonDisabled : ''}`}
-                  >
-                    {isSubmitting ? 'Invio in corso...' : '🚀 Invia al Pizzaiolo (In Sospeso)'}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+      {isSubmitting && (
+        <div className={styles.loadingMessage}>Invio ordine in corso...</div>
       )}
+
+      <button
+        type="button"
+        onClick={() => handleWaiterSendOrder(setIsCartOpen)}
+        className={styles.hiddenActionTrigger}
+        aria-hidden="true"
+        tabIndex={-1}
+      />
     </main>
   );
 }

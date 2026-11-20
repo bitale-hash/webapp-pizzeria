@@ -1,8 +1,8 @@
-//components/gestore/Panoramica/IngredientControlSection.tsx
+// components/gestore/Panoramica/IngredientControlSection.tsx
 'use client';
 
 import React from 'react';
-import styles from './panoramica.module.css';
+import styles from './IngredientControlSection.module.css'; // 👈 Aggiornato al modulo specifico
 
 interface Ingredient {
   id: number;
@@ -39,7 +39,6 @@ export default function IngredientControlSection({
       ) : (
         <div className={styles.ingredientsListContainer}>
           {ingredients.map(ing => {
-            // Determina quale classe applicare per il bordo sinistro colorato
             let rowModifierClass = styles.rowAvailable;
             if (ing.isSpecial) {
               rowModifierClass = styles.rowSpecial;
@@ -67,8 +66,8 @@ export default function IngredientControlSection({
                   </div>
                 </div>
 
-                {/* Bottone Toggle unificato */}
                 <button
+                  type="button"
                   disabled={updatingId === ing.id}
                   onClick={() => onToggleStock(ing.id, ing.inStock)}
                   className={`${styles.toggleBtn} ${ing.inStock ? styles.btnMakeUnavailable : styles.btnMakeAvailable}`}

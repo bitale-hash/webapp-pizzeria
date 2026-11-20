@@ -1,9 +1,8 @@
-// components/gestore/Panoramica/FinancialSummary.tsx
+// src/components/admin/gestione-avanzata/FinancialSummary.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import PeriodSelector from './sub-components/PeriodSelector';
-
+import PeriodSelector from '../../gestore/Panoramica/sub-components/PeriodSelector';
 import styles from './panoramica.module.css';
 import SectionLoader from './sub-components/SectionLoader';
 
@@ -39,7 +38,7 @@ export default function FinancialSummary() {
   };
 
   return (
-    <section className={styles.categoryManagerSection}>
+    <section className={styles.compactSection}>
       <div className={styles.categoryManagerHeader}>
         <h2 className={styles.categoryManagerTitle}>
           📊 Riepilogo Finanziario & Margini
@@ -49,7 +48,6 @@ export default function FinancialSummary() {
         </span>
       </div>
 
-      {/* Sotto-componente Selettore Periodo */}
       <PeriodSelector selectedPeriod={period} onSelectPeriod={setPeriod} />
 
       {loading ? (

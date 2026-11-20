@@ -98,15 +98,16 @@ export default function IngredientManager() {
   };
 
   return (
-    <div className={styles.container}>
-      <h2 className={styles.title}>Gestione Ingredienti</h2>
-      <form onSubmit={handleCreateIngredient} className={styles.form}>
+    <div className="section"> {/* 👈 Ripristinato lo sfondo scuro e il bordo della card */}
+      <h2 className="title" style={{ fontSize: '1.25rem', marginBottom: '1rem' }}>Gestione Ingredienti</h2>
+      
+      <form onSubmit={handleCreateIngredient} className="form">
         <input 
           type="text" 
           placeholder="Nome Ingrediente" 
           value={newIngName} 
           onChange={e => setNewIngName(e.target.value)}
-          className={styles.input}
+          className="input"  
           required
         />
         <input 
@@ -115,7 +116,7 @@ export default function IngredientManager() {
           placeholder="Prezzo Extra (€)" 
           value={newIngPrice} 
           onChange={e => setNewIngPrice(e.target.value)}
-          className={styles.input}
+          className="input"  
           required
         />
         <input 
@@ -124,7 +125,7 @@ export default function IngredientManager() {
           placeholder="Prezzo al Kg (€ / kg)" 
           value={newIngPricePerKg} 
           onChange={e => setNewIngPricePerKg(e.target.value)}
-          className={styles.input}
+          className="input"  
         />
 
         <label className={styles.checkboxLabel}>
@@ -132,12 +133,12 @@ export default function IngredientManager() {
             type="checkbox" 
             checked={newIngIsSpecial} 
             onChange={e => setNewIngIsSpecial(e.target.checked)}
-            className={styles.checkboxInput}
+            className="checkboxInput"  
           />
           ⚠️ Ingrediente Speciale / Allergene
         </label>
 
-        <button type="submit" className={styles.submitButton}>
+        <button type="submit" className="submitButton">
           Aggiungi Ingrediente 📦
         </button>
       </form>

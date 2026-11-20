@@ -1,5 +1,3 @@
-//admin/chi-siamo/PresentationCard.tsx
-
 import React from 'react';
 import styles from './AdminChiSiamo.module.css';
 
@@ -12,29 +10,66 @@ interface Props {
   setDescription: (v: string) => void;
   presentationImage: string;
   onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onRemoveImage: () => void;
 }
 
 export default function PresentationCard({
-  title, setTitle, subtitle, setSubtitle, description, setDescription, presentationImage, onImageUpload
+  title, setTitle, subtitle, setSubtitle, description, setDescription,
+  presentationImage, onImageUpload, onRemoveImage,
 }: Props) {
   return (
-    <div className={styles.cardBox}>
-      <h2 className={styles.cardTitle}>Sezione Presentazione</h2>
-      <div className={styles.fieldsGroup}>
-        <label>Titolo Principale</label>
-        <input type="text" value={title} onChange={e => setTitle(e.target.value)} className={styles.inputField} />
+    <div className="cardBox">
+      <h2 className="cardTitle">Sezione Presentazione</h2>
+      <div className="flex flex-col gap-3">
+        <label className="label">Titolo Principale</label>
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className="input"
+        />
 
-        <label>Sottotitolo</label>
-        <input type="text" value={subtitle} onChange={e => setSubtitle(e.target.value)} className={styles.inputField} />
+        <label className="label">Sottotitolo</label>
+        <input
+          type="text"
+          value={subtitle}
+          onChange={(e) => setSubtitle(e.target.value)}
+          className="input"
+        />
 
-        <label>Descrizione</label>
-        <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)} className={styles.textareaField} />
+        <label className="label">Descrizione</label>
+        <textarea
+          rows={3}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          className="textareaField"
+        />
 
-        <label>Carica Immagine di Presentazione (.png, .jpg)</label>
-        <input type="file" accept="image/png, image/jpeg, image/jpg" onChange={onImageUpload} className={styles.fileInput} />
+        <label htmlFor="presentation-image-input" className="label">
+          Carica Immagine di Presentazione (.png, .jpg)
+        </label>
+        <input
+          id="presentation-image-input"
+          type="file"
+          accept="image/png, image/jpeg, image/jpg"
+          onChange={onImageUpload}
+          className={styles.fileInput}
+        />
+
         {presentationImage && (
-          <div className={styles.imagePreviewWrapper}>
-            <img src={presentationImage} alt="Anteprima" className={styles.imagePreview} />
+          <div className="flex flex-col gap-2">
+            <div className={styles.imagePreviewWrapper}>
+              <img src={presentationImage} alt="Anteprima" className={styles.imagePreview} />
+            </div>
+            <div>
+              <button
+                type="button"
+                onClick={onRemoveImage}
+                className={styles.removeImageButton}
+              >
+                🗑️ Rimuovi Immagine
+              </button>
+            </div>
           </div>
         )}
       </div>

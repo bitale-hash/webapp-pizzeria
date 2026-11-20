@@ -21,9 +21,13 @@ export default function BookingSection({ generalData, onBooking }: Props) {
       className={styles.bookingSection}
       style={{ '--booking-bg': `url(${bgImage})` } as React.CSSProperties}
     >
-      <div className={styles.bookingContainer}>
-        <h2 className={styles.bookingTitle}>{generalData.bookingTitle}</h2>
-        <p className={styles.bookingDescription}>{generalData.bookingDescription}</p>
+      <div className="container text-center">
+        <h2 className="sectionTitle" style={{ fontSize: '2.5rem', marginBottom: '1rem', color: '#fff' }}>
+          {generalData.bookingTitle}
+        </h2>
+        <p className="subtitle" style={{ fontSize: '1.2rem', marginBottom: '2.5rem', color: 'rgba(255, 255, 255, 0.9)' }}>
+          {generalData.bookingDescription}
+        </p>
         <button onClick={onBooking} type="button" className={styles.bookingButton}>
           PRENOTA ORA
         </button>

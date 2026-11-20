@@ -1,0 +1,48 @@
+/* MyOrdersPage.module.css */
+
+.headerFlex {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2.5rem;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 2rem;
+  color: #f8fafc;
+}
+
+.subtitle {
+  margin: 0.4rem 0 0 0;
+  color: #94a3b8;
+  font-size: 0.95rem;
+}
+
+.categoriesContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.categoryCard {
+  background-color: #1e293b;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #334155;
+}
+
+.emptyCardContainer {
+  padding: 2rem;
+  text-align: center;
+}
+
+.cartEmptyText {
+  text-align: center;
+  color: #94a3b8;
+  padding: 2rem 0;
+  margin: 0;
+  font-style: italic;
+}

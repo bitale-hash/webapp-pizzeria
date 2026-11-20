@@ -1,6 +1,6 @@
 // components/client/MenuHeader.tsx
 import React from 'react';
-import styles from './ClientHome.module.css';
+import styles from './MenuHeader.module.css';
 
 interface MenuHeaderProps {
   title: string;

@@ -1,3 +1,4 @@
+// components/ConfirmModal.tsx
 import React from 'react';
 import styles from './ConfirmModal.module.css';
 
@@ -26,10 +27,8 @@ export default function ConfirmModal({
 }: ConfirmModalProps) {
   if (!isOpen) return null;
 
-  // Gestione della variabile CSS dinamica per il colore del bottone di conferma
-  const confirmBtnStyle = {
-    '--confirm-bg': variant === 'danger' ? '#dc2626' : '#2563eb',
-  } as React.CSSProperties;
+  // Selezione della classe CSS in base alla variante (zero stili inline)
+  const variantClass = variant === 'danger' ? styles.confirmBtnDanger : styles.confirmBtnPrimary;
 
   return (
     <div className={styles.overlay}>
@@ -58,8 +57,7 @@ export default function ConfirmModal({
             type="button"
             onClick={onConfirm}
             disabled={isLoading}
-            className={styles.confirmBtn}
-            style={confirmBtnStyle}
+            className={`${styles.confirmBtn} ${variantClass}`}
           >
             {isLoading ? 'Operazione in corso...' : confirmText}
           </button>

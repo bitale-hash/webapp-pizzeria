@@ -1,7 +1,8 @@
+// components/client/sub-components/CartItemList.tsx
 'use client';
 
 import React from 'react';
-import styles from '../ClientHome.module.css';
+import styles from '../Cart.module.css';
 
 interface ExtraItem {
   id?: number | string;
@@ -74,12 +75,12 @@ export default function CartItemList({ cart, updateQuantity, removeFromCart }: P
 
             <div className={styles.cartItemBottomRow}>
               <div className={styles.customQuantityControls}>
-                <button onClick={() => updateQuantity(item.id, -1)} className={styles.customQtyBtn}>-</button>
+                <button type="button" onClick={() => updateQuantity(item.id, -1)} className={styles.customQtyBtn}>-</button>
                 <span className={styles.customQtyNumber}>{item.quantity}</span>
-                <button onClick={() => updateQuantity(item.id, 1)} className={styles.customQtyBtn}>+</button>
+                <button type="button" onClick={() => updateQuantity(item.id, 1)} className={styles.customQtyBtn}>+</button>
               </div>
 
-              <button onClick={() => removeFromCart(item.id)} className={styles.cartRemoveBtn}>
+              <button type="button" onClick={() => removeFromCart(item.id)} className={styles.cartRemoveBtn}>
                 Rimuovi 🗑️
               </button>
             </div>

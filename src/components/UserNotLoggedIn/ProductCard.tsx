@@ -1,9 +1,18 @@
+// components/client/ProductCard.tsx
 import React from 'react';
 import { MenuItem } from '../../context/PizzeriaContext';
-import styles from './UserNotLoggedIn.module.css';
+import styles from './ProductCard.module.css';
+
+interface ProductIngredient {
+  id: number | string;
+  name: string;
+  isSpecial?: boolean;
+}
 
 interface ProductCardProps {
-  product: MenuItem;
+  product: MenuItem & {
+    ingredientIds?: (number | string | ProductIngredient)[];
+  };
   available: boolean;
   onProductClick: (product: MenuItem) => void;
 }
@@ -25,17 +34,24 @@ export default function ProductCard({ product, available, onProductClick }: Prod
 
         <p className={styles.productDesc}>{product.description || ''}</p>
 
-        {/* Eventuali ingredienti se presenti nel tuo contesto */}
+        {/* Gestione sicura e tipizzata degli ingredienti */}
         {product.ingredientIds && product.ingredientIds.length > 0 && (
           <div className={styles.productIngredientsList}>
-            {product.ingredientIds.map((ing: any) => (
-              <span 
-                key={ing} 
-                className={`${styles.productIngredientTag} ${ing.isSpecial ? styles.productIngredientSpecial : styles.productIngredientNormal}`}
-              >
-                {ing.isSpecial ? '⚠️ ' : ''}{ing.name}
-              </span>
-            ))}
+            {product.ingredientIds.map((ing, index) => {
+              const isObj = typeof ing === 'object' && ing !== null;
+              const ingName = isObj ? (ing as ProductIngredient).name : `Ingrediente ${ing}`;
+              const isSpecial = isObj ? (ing as ProductIngredient).isSpecial : false;
+              const key = isObj ? (ing as ProductIngredient).id : ing;
+
+              return (
+                <span 
+                  key={key ?? index} 
+                  className={`${styles.productIngredientTag} ${isSpecial ? styles.productIngredientSpecial : styles.productIngredientNormal}`}
+                >
+                  {isSpecial ? '⚠️ ' : ''}{ingName}
+                </span>
+              );
+            })}
           </div>
         )}
 
@@ -46,6 +62,7 @@ export default function ProductCard({ product, available, onProductClick }: Prod
         )}
 
         <button 
+          type="button" // 👈 Aggiunto per conformità alle best practices
           disabled={!available}
           className={`${styles.productButton} ${!available ? styles.productButtonDisabled : ''}`}
           onClick={() => onProductClick(product)}

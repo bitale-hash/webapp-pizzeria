@@ -1,55 +1,63 @@
-.container {
-  padding: 2rem;
-  max-width: 1400px;
-  margin: 0 auto;
-  width: 100%;
-}
+/* showOrders.module.css */
 
 .header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 2rem;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  width: 100%;
+  margin-bottom: 2.25rem;
+  padding-bottom: 1.15rem;
   border-bottom: 1px solid #1e293b;
-  padding-bottom: 1rem;
+  box-sizing: border-box;
+}
+
+.headerActions {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .title {
-  font-size: 2rem;
-  font-weight: 800;
-  color: #f97316;
+  margin: 0 0 0.75rem 0;
+  font-size: 1.85rem;
+  color: #f8fafc;
 }
 
-.badge {
-  background-color: #0f172a;
-  border: 1px solid #1e293b;
-  padding: 0.5rem 1rem;
-  border-radius: 0.75rem;
-  font-size: 0.875rem;
-  color: #cbd5e1;
-}
-
-.grid {
+/* Griglia ordini: card affiancate sulla stessa riga e stessa altezza per riga */
+.grid,
+.ordersGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 1.25rem;
+  align-items: stretch;
+  width: 100%;
 }
 
-.card {
-  background-color: #0f172a;
-  border: 1px solid #1e293b;
-  border-radius: 1rem;
-  padding: 1.5rem;
+.grid > *,
+.ordersGrid > * {
+  height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  box-sizing: border-box;
 }
 
-.card:hover {
-  transform: translateY(-4px);
-  border-color: #f97316;
+.orderCard {
+  background-color: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 10px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
 }
 
 .customer {
@@ -65,6 +73,7 @@
   border-radius: 0.5rem;
   border: 1px solid #1e293b;
   margin-bottom: 1.5rem;
+  flex-grow: 1;
 }
 
 .itemsList {
@@ -74,12 +83,15 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  padding: 0;
+  margin: 0;
 }
 
 .footerCard {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  margin-top: auto;
 }
 
 .status {
@@ -88,23 +100,6 @@
   font-weight: bold;
   letter-spacing: 0.05em;
   color: #94a3b8;
-}
-
-.button {
-  background-color: #ea580c;
-  color: #ffffff;
-  border: none;
-  padding: 0.625rem 1rem;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.2s;
-  width: 100%;
-}
-
-.button:hover {
-  background-color: #c2410c;
 }
 
 .orderNumberBadge {
@@ -125,11 +120,16 @@
   color: #f97316;
 }
 
-.headerActions {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  flex-wrap: wrap;
+
+
+.badge {
+  background-color: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 
 .badgeCompleted {
@@ -143,10 +143,16 @@
   color: #ffffff;
   border: 1px solid #334155;
   padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
+  border-radius: 8px;
   cursor: pointer;
   font-size: 0.875rem;
   font-weight: bold;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.historyButton:hover {
+  background-color: #334155;
+  border-color: #475569;
 }
 
 .emptyText {
@@ -373,30 +379,7 @@
   font-size: 0.8rem;
 }
 
-/* Modale */
-.modalOverlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.75);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9999;
-}
-
-.modalCard {
-  background-color: #1e293b;
-  padding: 1.5rem;
-  border-radius: 12px;
-  max-width: 400px;
-  width: 90%;
-  text-align: center;
-  border: 1px solid #475569;
-}
-
+/* Modale specifici */
 .modalTitleText {
   color: #fff;
   margin-bottom: 0.8rem;
@@ -453,10 +436,27 @@
   align-items: center;
   gap: 0.4rem;
   font-size: 0.9rem;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
   transition: background-color 0.2s;
 }
 
 .navButton:hover {
   background-color: #15803d;
+}
+
+@media (max-width: 768px) {
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .title {
+    font-size: 1.4rem;
+  }
+
+  .grid,
+  .ordersGrid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
 }

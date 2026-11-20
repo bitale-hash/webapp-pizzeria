@@ -2,19 +2,19 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useOrders } from '../../context/OrderContext';
+import { useOrders, type KdsOrder } from '../../context/OrderContext';
 import styles from '../showOrders.module.css';
 import OrderCard from '../../components/OrderCard';
 import OrderStatusModal from '../../components/pizzaiolo/OrderStatusModal';
-import { 
-  getStableColorForOrder, 
-  formatDateTime, 
-  renderItemText, 
-  renderOrderNumberOnly 
+import {
+  getStableColorForOrder,
+  formatDateTime,
+  renderItemText,
+  renderOrderNumberOnly,
 } from '../../util/orderHelpers';
 
 export default function CamerierePage() {
-  const { orders, completedOrders, advanceOrderStatus, fetchOrders } = useOrders() as any;
+  const { orders, completedOrders, advanceOrderStatus, fetchOrders } = useOrders();
   const [loading, setLoading] = useState(true);
   const [showHistory, setShowHistory] = useState(false);
 
@@ -30,13 +30,14 @@ export default function CamerierePage() {
     return () => clearInterval(interval);
   }, [fetchOrders]);
 
-  // Filtra solo gli ordini al tavolo attivi (ready o in preparazione se gestiti dal cameriere)
+  // Filtra solo gli ordini al tavolo attivi (ready o delivering)
   const tableActiveOrders = orders.filter(
-    (order: any) => order.orderType === 'table' && (order.status === 'ready' || order.status === 'delivering')
+    (order: KdsOrder) =>
+      order.orderType === 'table' && (order.status === 'ready' || order.status === 'delivering')
   );
 
-  const tableCompletedOrders = (completedOrders || []).filter(
-    (order: any) => order.orderType === 'table'
+  const tableCompletedOrders = completedOrders.filter(
+    (order: KdsOrder) => order.orderType === 'table'
   );
 
   const handleActionClick = (id: string, currentStatus: string) => {
@@ -54,7 +55,7 @@ export default function CamerierePage() {
 
   return (
     <main>
-      <div className={styles.container}>
+      <div className="container">
         <div className={styles.header}>
           <div>
             <h1 className={styles.title}>🛎️ Dashboard Cameriere (Servizio al Tavolo)</h1>
@@ -63,11 +64,14 @@ export default function CamerierePage() {
 
           <div className={styles.headerActions}>
             <span className={styles.badge}>Da Servire: {tableActiveOrders.length}</span>
-            <button 
-              onClick={() => setShowHistory(!showHistory)} 
+            <button
+              type="button"
+              onClick={() => setShowHistory(!showHistory)}
               className={styles.historyButton}
             >
-              {showHistory ? '📋 Visualizza Attivi' : `📜 Storico Serviti (${tableCompletedOrders.length})`}
+              {showHistory
+                ? '📋 Visualizza Attivi'
+                : `📜 Storico Serviti (${tableCompletedOrders.length})`}
             </button>
           </div>
         </div>
@@ -79,8 +83,8 @@ export default function CamerierePage() {
             <p className={styles.emptyText}>Nessun ordine al tavolo attivo al momento.</p>
           ) : (
             <div className={styles.grid}>
-              {tableActiveOrders.map((order: any) => (
-                <OrderCard 
+              {tableActiveOrders.map((order: KdsOrder) => (
+                <OrderCard
                   key={order.id}
                   order={order}
                   role="cameriere"
@@ -97,15 +101,17 @@ export default function CamerierePage() {
           <div>
             <div className={styles.historyHeader}>
               <h2 className={styles.historyTitle}>Storico Tavoli Serviti</h2>
-              <span className={styles.historyCount}>Totale archiviati: {tableCompletedOrders.length}</span>
+              <span className={styles.historyCount}>
+                Totale archiviati: {tableCompletedOrders.length}
+              </span>
             </div>
 
             {tableCompletedOrders.length === 0 ? (
               <p className={styles.emptyText}>Nessun ordine al tavolo nello storico.</p>
             ) : (
               <div className={styles.grid}>
-                {tableCompletedOrders.map((order:any) => (
-                  <OrderCard 
+                {tableCompletedOrders.map((order: KdsOrder) => (
+                  <OrderCard
                     key={order.id}
                     order={order}
                     isHistory={true}
@@ -122,7 +128,7 @@ export default function CamerierePage() {
         )}
       </div>
 
-      <OrderStatusModal 
+      <OrderStatusModal
         isOpen={confirmModal.isOpen}
         targetStatus={confirmModal.targetStatus}
         onClose={() => setConfirmModal({ isOpen: false, orderId: null, targetStatus: null })}

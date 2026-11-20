@@ -2,7 +2,26 @@
 import { useState, useEffect } from 'react';
 import { useCart } from '@/src/context/CartContext';
 
-export function useWaiterCheckout(totalPrice: number, sendOrder: any, availablePickupSlots: string[]) {
+export interface WaiterOrderMeta {
+  orderType: 'table';
+  tableNumber: string;
+  deliveryAddress: null;
+  covers: number;
+  isPaid: boolean;
+  role: 'cameriere';
+}
+
+export type SendWaiterOrderFn = (
+  customerName: string,
+  pickupTime?: string,
+  orderMeta?: WaiterOrderMeta
+) => Promise<string | number | null | undefined>;
+
+export function useWaiterCheckout(
+  totalPrice: number,
+  sendOrder: SendWaiterOrderFn,
+  availablePickupSlots: string[]
+) {
   const [tableNumber, setTableNumber] = useState<string>('1');
   const [covers, setCovers] = useState<string>('1');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -11,7 +30,6 @@ export function useWaiterCheckout(totalPrice: number, sendOrder: any, availableP
 
   const { cartError, setCartError, calculateFinalTotal } = useCart();
 
-  // Ricalcola il totale dinamico comprensivo dei coperti per il tavolo
   useEffect(() => {
     const updateDisplayTotal = async () => {
       const coversNum = parseInt(covers, 10) || 1;
@@ -35,15 +53,18 @@ export function useWaiterCheckout(totalPrice: number, sendOrder: any, availableP
     setLocalError(null);
 
     try {
-      const finalSlot = availablePickupSlots && availablePickupSlots.length > 0 ? availablePickupSlots[0] : "19:00";
+      const finalSlot =
+        availablePickupSlots && availablePickupSlots.length > 0
+          ? availablePickupSlots[0]
+          : '19:00';
 
-      const orderMeta = {
+      const orderMeta: WaiterOrderMeta = {
         orderType: 'table',
-        tableNumber: tableNumber,
+        tableNumber,
         deliveryAddress: null,
         covers: parseInt(covers, 10) || 1,
-        isPaid: false, // Forza l'ordine come non pagato (In Sospeso)
-        role: 'cameriere'
+        isPaid: false,
+        role: 'cameriere',
       };
 
       const result = await sendOrder(`Tavolo ${tableNumber} (Cameriere)`, finalSlot, orderMeta);
@@ -58,7 +79,7 @@ export function useWaiterCheckout(totalPrice: number, sendOrder: any, availableP
 
       setIsCartOpen(false);
     } catch (err) {
-      console.error("Errore invio ordine cameriere:", err);
+      console.error('Errore invio ordine cameriere:', err);
       setLocalError("Errore imprevisto durante l'invio dell'ordine.");
     } finally {
       setIsSubmitting(false);
@@ -76,6 +97,6 @@ export function useWaiterCheckout(totalPrice: number, sendOrder: any, availableP
     displayTotal,
     cartError,
     setCartError,
-    handleWaiterSendOrder
+    handleWaiterSendOrder,
   };
 }

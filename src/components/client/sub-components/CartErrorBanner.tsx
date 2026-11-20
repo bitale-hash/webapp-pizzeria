@@ -1,7 +1,8 @@
+// components/client/sub-components/CartErrorBanner.tsx
 'use client';
 
 import React from 'react';
-import styles from '../ClientHome.module.css';
+import styles from '../Cart.module.css';
 
 interface Props {
   cartError: string | null;
@@ -16,11 +17,12 @@ export default function CartErrorBanner({ cartError, onClearError }: Props) {
       <div className={styles.errorBannerRow}>
         <div className={styles.errorBannerContent}>
           <span>⚠️</span>
-          <p className={`${styles.cartItemNotes} ${styles.errorTextColor}`}>
+          <p className={`${styles.cartItemNotes} ${styles.errorText}`}>
             {cartError}
           </p>
         </div>
         <button 
+          type="button"
           onClick={onClearError} 
           className={`${styles.customCloseButton} ${styles.errorCloseBtn}`}
         >

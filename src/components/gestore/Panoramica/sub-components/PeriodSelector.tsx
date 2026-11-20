@@ -1,6 +1,6 @@
 // components/gestore/Panoramica/PeriodSelector.tsx
 import React from 'react';
-import styles from '../panoramica.module.css';
+import styles from './PeriodSelector.module.css'; // 👈 Aggiornato al modulo specifico
 
 interface PeriodSelectorProps {
   selectedPeriod: string;
@@ -20,6 +20,7 @@ export default function PeriodSelector({ selectedPeriod, onSelectPeriod }: Perio
       {periods.map(p => (
         <button
           key={p.id}
+          type="button"
           onClick={() => onSelectPeriod(p.id)}
           className={`${styles.periodTabBtn} ${selectedPeriod === p.id ? styles.periodTabBtnActive : ''}`}
         >

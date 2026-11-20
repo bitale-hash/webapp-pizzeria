@@ -1,0 +1,30 @@
+/* PeriodSelector.module.css */
+
+.periodSelectorContainer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.periodTabBtn {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+  font-weight: bold;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  border: 1px solid #334155;
+  background-color: #0f172a;
+  color: #94a3b8;
+  transition: all 0.2s;
+}
+
+.periodTabBtn:hover {
+  background-color: #1e293b;
+  color: #f8fafc;
+}
+
+.periodTabBtnActive {
+  border: 1px solid #38bdf8;
+  background-color: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+}

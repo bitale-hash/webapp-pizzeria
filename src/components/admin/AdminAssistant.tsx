@@ -1,4 +1,4 @@
-//components/admin/AdminAssistant.tsx
+// components/admin/AdminAssistant.tsx
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
@@ -49,9 +49,9 @@ export default function AdminAssistant() {
       if (lower.includes('menu') || lower.includes('prodotto') || lower.includes('categoria')) {
         aiResponse = `📦 **Gestione Menu e Categorie (${categories.length} categorie, ${menu.length} prodotti):**\n\nQuesta sezione ti permette di organizzare l'offerta della pizzeria. Ogni prodotto appartiene a una categoria e **ogni categoria deve essere collegata a un reparto di produzione** (es. Pizze, Bevande). Questo legame è fondamentale perché permette al KDS (Kitchen Display System) di smistare automaticamente gli ordini sugli schermi corretti dei reparti.`;
       } else if (lower.includes('reparto') || lower.includes('reparti') || lower.includes('forno')) {
-        aiResponse = `🏭 **Reparti di Produzione (${departments.length} registrati):**\n\nI reparti dividono il lavoro in cucina:\n• **Reparti Ciclici (es. Pizze):** Non hanno un tempo fisso configurato; utilizzano i parametri di capienza e i cicli di cottura dei forni per calcolare i flussi e smistare gli ordini.\n• **Reparti a Tempo Fisso (es. Bevande/Dolci):** Gestiscono prodotti preconfezionati o rapidi con un tempo di preparazione standard predefinito.`;
+        aiResponse = `🏭 **Reparti di Produzione (${departments.length} registrati):**\n\nI reparti dividono il lavoro in cucina:\n**Reparti Ciclici (es. Pizze):** Non hanno un tempo fisso configurato; utilizzano i parametri di capienza e i cicli di cottura dei forni per calcolare i flussi e smistare gli ordini.\n**Reparti a Tempo Fisso (es. Bevande/Dolci):** Gestiscono prodotti preconfezionati o rapidi con un tempo di preparazione standard predefinito.`;
       } else if (lower.includes('orari') || lower.includes('cancellati') || lower.includes('database')) {
-        aiResponse = `⏰ **Impostazioni di Sistema e Database:**\n\nDalla pagina delle configurazioni puoi:\n• Registrare gli **orari di apertura e chiusura**, che regolano l'accettazione automatica degli ordini online.\n• Definire il timer di **pulizia automatica del database**, stabilendo dopo quanto tempo gli ordini completati o ritirati vengono rimossi per mantenere il sistema leggero e veloce.`;
+        aiResponse = `⏰ **Impostazioni di Sistema e Database:**\n\nDalla pagina delle configurazioni puoi:\nRegistrare gli **orari di apertura e chiusura**, che regolano l'accettazione automatica degli ordini online.\nDefinire il timer di **pulizia automatica del database**, stabilendo dopo quanto tempo gli ordini completati o ritirati vengono rimossi per mantenere il sistema leggero e veloce.`;
       } else if (lower.includes('chi siamo') || lower.includes('pagina')) {
         aiResponse = `🎨 **Personalizzazione "Chi Siamo":**\n\nIn questa sezione puoi modificare direttamente l'aspetto e i testi della vetrina pubblica del ristorante. Puoi aggiornare la storia, i contatti, le immagini di presentazione e i banner promozionali visibili ai clienti prima di effettuare un ordine.`;
       }
@@ -71,24 +71,28 @@ export default function AdminAssistant() {
     <div className={styles.assistantContainer}>
       {/* Pulsante Flottante */}
       {!isOpen && (
-        <button onClick={() => setIsOpen(true)} className={styles.floatingBtn}>
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          className={`flex items-center gap-2 font-bold ${styles.floatingBtn}`}
+        >
           🤖 Assistente Admin
         </button>
       )}
 
       {/* Finestra della Chat */}
       {isOpen && (
-        <div className={styles.chatWindow}>
+        <div className={`flex-col ${styles.chatWindow}`}>
           {/* Header */}
-          <div className={styles.chatHeader}>
-            <h3 className={styles.chatTitle}>🤖 Smart Configurator</h3>
-            <button onClick={() => setIsOpen(false)} className={styles.closeBtn}>
+          <div className={`flex-between ${styles.chatHeader}`}>
+            <h3 className={`m-0 ${styles.chatTitle}`}>🤖 Smart Configurator</h3>
+            <button type="button" onClick={() => setIsOpen(false)} className={styles.closeBtn}>
               ✕
             </button>
           </div>
 
           {/* Messaggi */}
-          <div className={styles.messagesContainer}>
+          <div className={`flex-col flex-grow gap-3 ${styles.messagesContainer}`}>
             {messages.map((m) => (
               <div
                 key={m.id}
@@ -104,20 +108,23 @@ export default function AdminAssistant() {
           </div>
 
           {/* Suggerimenti Rapidi */}
-          <div className={styles.suggestionsContainer}>
+          <div className={`flex gap-2 ${styles.suggestionsContainer}`}>
             <button
+              type="button"
               onClick={() => handleSendMessage("Come gestisco il menu e le categorie?")}
               className={styles.suggestionChip}
             >
               🍕 Menu & Prodotti
             </button>
             <button
+              type="button"
               onClick={() => handleSendMessage("Come funzionano i reparti di produzione?")}
               className={styles.suggestionChip}
             >
               🏭 Reparti & Forni
             </button>
             <button
+              type="button"
               onClick={() => handleSendMessage("Cancellazione ordini e orari")}
               className={styles.suggestionChip}
             >
@@ -126,16 +133,16 @@ export default function AdminAssistant() {
           </div>
 
           {/* Input Box */}
-          <div className={styles.inputContainer}>
+          <div className={`flex gap-2 ${styles.inputContainer}`}>
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
               placeholder="Chiedi supporto sulla gestione..."
-              className={styles.inputField}
+              className={`input flex-grow ${styles.inputCompact}`}
             />
-            <button onClick={() => handleSendMessage()} className={styles.sendBtn}>
+            <button type="button" onClick={() => handleSendMessage()} className={`font-bold ${styles.sendBtn}`}>
               ➤
             </button>
           </div>

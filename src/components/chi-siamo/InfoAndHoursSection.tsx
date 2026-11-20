@@ -29,8 +29,8 @@ export default function InfoAndHoursSection({ generalData }: Props) {
       <div className={styles.infoGrid}>
         
         {/* Tabella Orari */}
-        <div className={styles.cardBox}>
-          <h3 className={styles.cardTitle}>Orari di Apertura</h3>
+        <div className="cardBox"> {/* Usiamo global.css */}
+          <h3 className="cardTitle">Orari di Apertura</h3> {/* Usiamo global.css */}
           <ul className={styles.hoursList}>
             {(generalData.openingHours || []).map((item: OpeningHourItem) => (
               <li key={item.day} className={styles.hoursItem}>
@@ -46,7 +46,7 @@ export default function InfoAndHoursSection({ generalData }: Props) {
         </div>
 
         {/* Box Contatti */}
-        <div className={`${styles.cardBox} ${styles.contactsBox}`}>
+        <div className={`cardBox ${styles.contactsBox}`}> {/* Usiamo global.css */}
           <h3 className={styles.restaurantHeading}>{generalData.restaurantName}</h3>
           <p className={styles.contactText}>📍 {generalData.address}</p>
           <p className={styles.contactText}>📞 {generalData.phone}</p>

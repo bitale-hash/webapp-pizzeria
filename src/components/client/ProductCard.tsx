@@ -1,12 +1,12 @@
 // components/client/ProductCard.tsx
 import React from 'react';
 import { MenuItem, Ingredient } from '../../context/PizzeriaContext';
-import styles from './ClientHome.module.css';
+import styles from './ProductCard.module.css';
 
 interface ProductCardProps {
   product: MenuItem;
   available: boolean;
-  productIngredients: Ingredient[]; // 👈 Sostituito any[] con Ingredient[]
+  productIngredients: Ingredient[];
   onProductClick: (product: MenuItem) => void;
   buttonText?: string;
 }

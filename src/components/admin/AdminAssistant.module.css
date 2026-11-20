@@ -1,3 +1,5 @@
+/* AdminAssistant.module.css */
+
 .assistantContainer {
   position: fixed;
   bottom: 20px;
@@ -11,12 +13,8 @@
   border: none;
   border-radius: 50px;
   padding: 0.8rem 1.2rem;
-  font-weight: bold;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
   font-size: 0.95rem;
   transition: transform 0.2s ease;
 }
@@ -32,24 +30,18 @@
   border-radius: 16px;
   border: 1px solid #475569;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
 }
 
 .chatHeader {
   background-color: #0f172a;
   padding: 1rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   border-bottom: 1px solid #334155;
 }
 
 .chatTitle {
   color: #fff;
   font-size: 1rem;
-  margin: 0;
 }
 
 .closeBtn {
@@ -61,12 +53,8 @@
 }
 
 .messagesContainer {
-  flex: 1;
   padding: 1rem;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
 }
 
 .message {
@@ -98,8 +86,6 @@
 
 .suggestionsContainer {
   padding: 0.5rem 0.8rem;
-  display: flex;
-  gap: 0.4rem;
   overflow-x: auto;
   background-color: #0f172a;
   border-top: 1px solid #334155;
@@ -124,23 +110,11 @@
 .inputContainer {
   padding: 0.8rem;
   background-color: #0f172a;
-  display: flex;
-  gap: 0.5rem;
 }
 
-.inputField {
-  flex: 1;
-  background-color: #1e293b;
-  border: 1px solid #475569;
-  border-radius: 8px;
+.inputCompact {
   padding: 0.5rem 0.8rem;
-  color: #fff;
-  font-size: 0.9rem;
-  outline: none;
-}
-
-.inputField:focus {
-  border-color: #f97316;
+  background-color: #1e293b;
 }
 
 .sendBtn {
@@ -150,5 +124,4 @@
   border-radius: 8px;
   padding: 0.5rem 0.9rem;
   cursor: pointer;
-  font-weight: bold;
 }

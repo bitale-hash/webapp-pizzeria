@@ -1,3 +1,4 @@
+// src/app/api/cron/cleanup/route.ts
 import { NextResponse } from 'next/server';
 import { cleanupCompletedOrders } from '../../../../lib/cleanupOrders'; // Adatta il percorso
 

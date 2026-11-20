@@ -1,7 +1,7 @@
 // src/app/pizzaiolo/page.tsx
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { usePizzaioloLogic } from '../../hooks/usePizzaioloLogic';
 import styles from '../showOrders.module.css';
 
@@ -9,12 +9,15 @@ import PizzaioloHeader from '../../components/pizzaiolo/PizzaioloHeader';
 import DepartmentFilterBar from '../../components/pizzaiolo/DepartmentFilterBar';
 import OrderCard from '../../components/OrderCard';
 import OrderStatusModal from '../../components/pizzaiolo/OrderStatusModal';
-import { 
-  getStableColorForOrder, 
-  formatDateTime, 
-  renderItemText, 
-  renderOrderNumberOnly 
+import ConfirmModal from '../../components/ConfirmModal';
+import {
+  getStableColorForOrder,
+  formatDateTime,
+  renderItemText,
+  renderOrderNumberOnly,
 } from '../../util/orderHelpers';
+
+const EXCLUDED_DELAY_STATUSES = ['completed', 'ready', 'delivering'];
 
 export default function PizzaioloPage() {
   const {
@@ -28,12 +31,25 @@ export default function PizzaioloPage() {
     setSelectedDepartmentFilter,
     confirmModal,
     setConfirmModal,
+    delayModal,
+    closeDelayModal,
+    isDelayingOrders,
+    delayFeedback,
+    handleConfirmDelayAllOrders,
     sortedOrders,
     handleDelayAllOrders,
     handleAdvanceClick,
     handleConfirmAction,
-    advanceOrderStatus
+    advanceOrderStatus,
   } = usePizzaioloLogic();
+
+  const eligibleDelayOrders = useMemo(
+    () =>
+      orders.filter(
+        (order) => !EXCLUDED_DELAY_STATUSES.includes(String(order.status || '').toLowerCase())
+      ),
+    [orders]
+  );
 
   if (user?.role !== 'pizzaiolo' && user?.role !== 'admin') {
     return (
@@ -48,8 +64,8 @@ export default function PizzaioloPage() {
 
   return (
     <main>
-      <div className={styles.container}>
-        <PizzaioloHeader 
+      <div className="container">
+        <PizzaioloHeader
           activeCount={orders.length}
           completedCount={completedOrders.length}
           showHistory={showHistory}
@@ -58,7 +74,7 @@ export default function PizzaioloPage() {
         />
 
         {!showHistory && departments && departments.length > 0 && (
-          <DepartmentFilterBar 
+          <DepartmentFilterBar
             departments={departments}
             selectedDepartmentFilter={selectedDepartmentFilter}
             onSelectFilter={setSelectedDepartmentFilter}
@@ -70,8 +86,8 @@ export default function PizzaioloPage() {
             {sortedOrders.length === 0 ? (
               <p className={styles.emptyText}>Nessun ordine attivo trovato per il reparto selezionato.</p>
             ) : (
-              sortedOrders.map(order => (
-                <OrderCard 
+              sortedOrders.map((order) => (
+                <OrderCard
                   key={order.id}
                   order={order}
                   getStableColorForOrder={getStableColorForOrder}
@@ -95,8 +111,8 @@ export default function PizzaioloPage() {
               <p className={styles.emptyText}>Nessun ordine completato nello storico.</p>
             ) : (
               <div className={styles.grid}>
-                {completedOrders.map(order => (
-                  <OrderCard 
+                {completedOrders.map((order) => (
+                  <OrderCard
                     key={order.id}
                     order={order}
                     isHistory={true}
@@ -112,11 +128,34 @@ export default function PizzaioloPage() {
         )}
       </div>
 
-      <OrderStatusModal 
+      <OrderStatusModal
         isOpen={confirmModal.isOpen}
         targetStatus={confirmModal.targetStatus}
         onClose={() => setConfirmModal({ isOpen: false, orderId: null, targetStatus: null })}
         onConfirm={handleConfirmAction}
+      />
+
+      <ConfirmModal
+        isOpen={delayModal.isOpen}
+        title={`Posticipa Ordini di ${delayModal.minutes} Minuti`}
+        message={
+          delayFeedback
+            ? delayFeedback
+            : `Verranno spostati di ${delayModal.minutes} minuti ${delayModal.eligibleCount} ${
+                delayModal.eligibleCount === 1 ? 'ordine attivo' : 'ordini attivi'
+              }. Gli ordini già Pronti o Completati verranno esclusi.`
+        }
+        itemsList={eligibleDelayOrders.map(
+          (ord) =>
+            `#${ord.id}${ord.customerName ? ` - ${ord.customerName}` : ''}${
+              ord.pickupTime ? ` (${ord.pickupTime})` : ''
+            }`
+        )}
+        confirmText={`Conferma (+${delayModal.minutes} min)`}
+        isLoading={isDelayingOrders}
+        onConfirm={handleConfirmDelayAllOrders}
+        onClose={closeDelayModal}
+        variant="primary"
       />
     </main>
   );

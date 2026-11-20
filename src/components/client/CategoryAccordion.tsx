@@ -1,8 +1,8 @@
 // components/client/CategoryAccordion.tsx
 import React from 'react';
-import { MenuItem, Ingredient } from '../../context/PizzeriaContext'; // 👈 Importato direttamente dal contesto
+import { MenuItem, Ingredient } from '../../context/PizzeriaContext';
 import ProductCard from './ProductCard'; 
-import styles from './ClientHome.module.css';
+import styles from './CategoryAccordion.module.css';
 
 interface CategoryAccordionProps {
   category: {
@@ -12,7 +12,7 @@ interface CategoryAccordionProps {
   };
   isOpen: boolean;
   categoryProducts: MenuItem[];
-  ingredientsMap: Map<number, Ingredient>; // 👈 Usa il tipo ufficiale del contesto
+  ingredientsMap: Map<number, Ingredient>;
   isProductAvailable: (product: MenuItem) => boolean;
   onToggleCategory: (catId: number) => void;
   onProductClick: (product: MenuItem) => void;

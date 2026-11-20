@@ -1,4 +1,4 @@
-//components/admin/MenuList.tsx
+// components/admin/MenuList.tsx
 'use client';
 
 import React, { useState } from 'react';
@@ -35,7 +35,11 @@ export default function MenuList() {
   }
 
   return (
-    <div className={styles.container}>
+    <div className="section"> {/* 👈 Sfrutta la classe globale .section */}
+      <h3 className="cardTitle" style={{ marginBottom: '1.5rem' }}>
+        Elenco Categorie e Prodotti nel Menù
+      </h3>
+
       {categories.map((category, index) => {
         const isOpen = openCategories[category.id] ?? false;
         const categoryProducts = menu.filter(prod => prod.category === category.slug);
@@ -47,9 +51,9 @@ export default function MenuList() {
               onClick={() => toggleCategory(category.id)}
               className={styles.categoryHeader}
             >
-              <h3 className={styles.categoryTitle}>
-                {category.name} <span className={styles.categoryCount}>({categoryProducts.length})</span>
-              </h3>
+              <h4 className={styles.categoryTitle}>
+                {category.name} <span className={styles.categoryCount}>({categoryProducts.length} prodotti)</span>
+              </h4>
 
               <div className={styles.categoryActions} onClick={e => e.stopPropagation()}>
                 <button 
@@ -102,7 +106,7 @@ export default function MenuList() {
                                 <img src={product.image} alt={product.name} className={styles.productImage} />
                               )}
                               <div>
-                                <h4 className={styles.productName}>{product.name}</h4>
+                                <h5 className={styles.productName}>{product.name}</h5>
                                 <p className={styles.productDescription}>{product.description}</p>
                                 
                                 {productIngredients.length > 0 && (

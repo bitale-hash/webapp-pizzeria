@@ -4,7 +4,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ProductCard from './ProductCard';
 import { MenuItem } from '../../context/PizzeriaContext';
-import styles from './UserNotLoggedIn.module.css';
+import styles from './CategorySection.module.css';
 
 interface CategorySectionProps {
   category: { id: number; name: string; slug: string };

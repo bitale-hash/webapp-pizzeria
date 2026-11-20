@@ -1,7 +1,8 @@
+// components/client/sub-components/PickupScheduleSection.tsx
 'use client';
 
 import React from 'react';
-import styles from '../ClientHome.module.css';
+import styles from './CheckoutSchedule.module.css';
 
 interface Props {
   hasOnlyFixedTime: boolean;
@@ -35,7 +36,7 @@ export default function PickupScheduleSection({
 
   if (hasOnlyFixedTime) {
     return (
-      <div className={`${styles.cartItemCard} ${styles.fixedTimeBanner}`}>
+      <div className={styles.fixedTimeBanner}>
         <p className={styles.fixedTimeText}>
           ⚡ L'ordine sarà pronto tra {fixedMinutes} minut{fixedMinutes === 1 ? 'o' : 'i'}
         </p>
@@ -44,14 +45,14 @@ export default function PickupScheduleSection({
   }
 
   return (
-    <div className={`${styles.customQuantityBox} ${styles.pickupSlotContainer}`}>
-      <label className={`${styles.customLabel} ${styles.pickupSlotLabel}`}>
+    <div className={styles.pickupSlotContainer}>
+      <label className={styles.pickupSlotLabel}>
         🕒 Intervallo di Ritiro Previsto:
       </label>
       <select 
         value={pickupTime} 
         onChange={(e) => setPickupTime(e.target.value)}
-        className={styles.customTextarea}
+        className={styles.slotSelect}
       >
         {availablePickupSlots && availablePickupSlots.length > 0 ? (
           availablePickupSlots.map((slot, index) => (

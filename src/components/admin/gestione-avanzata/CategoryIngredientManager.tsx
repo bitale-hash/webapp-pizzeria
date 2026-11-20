@@ -2,9 +2,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import CategoryTabs from './CategoryTabs';
-import CategoryIngredientsList from './CategoryIngredientsList';
-import styles from './panoramica.module.css';
+import CategoryTabs from './sub-components/CategoryTabs';
+import CategoryIngredientsList from './sub-components/CategoryIngredientsList';
+import styles from './Category.module.css'; // 👈 Aggiornato al modulo specifico
 
 interface Category {
   id: number;
@@ -123,6 +123,7 @@ export default function CategoryIngredientManager() {
         </h2>
         
         <button
+          type="button"
           onClick={handleSaveAll}
           disabled={saving}
           className={styles.saveButton}

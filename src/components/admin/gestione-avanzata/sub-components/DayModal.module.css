@@ -1,0 +1,149 @@
+/* DayModal.module.css */
+
+.sectionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid #334155;
+  padding-bottom: 0.75rem;
+}
+
+.sectionHeading {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #f8fafc;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.flexColumnGap {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.metricCard {
+  background-color: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75srem;
+}
+
+.flexAlignCenter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.clickableLabel {
+  cursor: pointer;
+  margin-bottom: 0.25rem;
+}
+
+.boldText {
+  font-weight: bold;
+  color: #f8fafc;
+}
+
+.consumptionDetailsRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.quantityInput {
+  width: 90px;
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  color: white;
+  border-radius: 0.375rem;
+  padding: 0.4rem 0.5rem;
+  font-size: 0.85rem;
+  text-align: center;
+  font-weight: bold;
+  outline: none;
+}
+
+.quantityInput:focus {
+  border-color: #38bdf8;
+}
+
+.messageBoxError {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem; 
+  border: 1px solid #dc2626;
+  background-color: rgba(220, 38, 38, 0.2);
+  color: #f87171;
+  text-align: left;
+}
+
+.errorFontSize {
+  font-size: 0.85rem;
+}
+
+.reasonContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.unitLabel {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  font-weight: bold;
+  text-align: left;
+}
+
+.reasonInput {
+  width: 100% !important;
+  text-align: left !important;
+  padding: 0.5rem;
+}
+
+.modalActionsRow {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 1rem;
+}
+
+.cancelBtn {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+  font-weight: bold;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  border: 1px solid #334155;
+  background-color: #0f172a;
+  color: #94a3b8;
+  transition: all 0.2s;
+}
+
+.cancelBtn:hover {
+  background-color: #1e293b;
+  color: #fff;
+}
+
+.saveButton {
+  background-color: #ea580c;
+  color: #ffffff;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  font-size: 0.85rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s, filter 0.2s;
+}
+
+.saveButton:hover {
+  background-color: #c2410c;
+  filter: brightness(1.1);
+}

@@ -1,71 +1,13 @@
-.mainContainer {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 2rem;
-  color: #fff;
-}
+/* AdminChiSiamo.module.css */
 
-.heading {
-  color: #f97316;
-  margin-bottom: 1.5rem;
-}
-
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-}
-
-.cardBox {
-  background: #0f172a;
-  padding: 1.5rem;
-  border-radius: 8px;
-  border: 1px solid #1e293b;
-}
-
-.cardTitle {
-  font-size: 1.2rem;
-  color: #38bdf8;
-  margin-bottom: 1rem;
-}
-
-.cardSubTitle {
-  font-size: 1rem;
-  color: #cbd5e1;
-  margin-bottom: 0.75rem;
-}
-
-.fieldsGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.gridTwoCols {
+.gridTwoCols { 
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
   margin-bottom: 1.5rem;
 }
 
-.inputField {
-  padding: 0.5rem;
-  background: #020617;
-  border: 1px solid #334155;
-  color: #fff;
-  border-radius: 4px;
-  width: 100%;
-}
-
-.textareaField {
-  padding: 0.5rem;
-  background: #020617;
-  border: 1px solid #334155;
-  color: #fff;
-  border-radius: 4px;
-}
-
-.fileInput {
+.fileInput {  
   padding: 0.4rem;
   background: #020617;
   border: 1px solid #334155;
@@ -74,11 +16,11 @@
   cursor: pointer;
 }
 
-.imagePreviewWrapper {
+.imagePreviewWrapper { 
   margin-top: 0.5rem;
 }
 
-.imagePreview {
+.imagePreview { 
   width: 120px;
   height: 80px;
   object-fit: cover;
@@ -86,52 +28,27 @@
   border: 1px solid #334155;
 }
 
-.hoursRow {
-  display: flex;
-  gap: 1rem;
+.removeImageButton {
+  display: inline-flex;
   align-items: center;
-  background: #020617;
-  padding: 0.5rem 1rem;
-  border-radius: 4px;
-}
-
-.hoursDaySpan {
-  width: 100px;
-  font-weight: bold;
-}
-
-.checkboxLabel {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #fca5a5;
+  background-color: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 8px;
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.hoursInput {
-  flex: 1;
-  padding: 0.3rem;
-  background: #0f172a;
-  border: 1px solid #334155;
-  color: #fff;
-  border-radius: 4px;
+.removeImageButton:hover {
+  background-color: rgba(239, 68, 68, 0.22);
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #fecaca;
 }
 
-.saveButton {
-  background: #f97316;
-  color: #fff;
-  border: none;
-  padding: 0.8rem 1.5rem;
-  
-  font-weight: bold;
-  cursor: pointer;
-   
-}
-
-.saveButton:hover {
-  opacity: 0.9;
-}
-
-.accessDenied {
-  padding: 2rem;
-  color: #fff;
+.removeImageButton:active {
+  transform: translateY(1px);
 }

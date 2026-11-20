@@ -1,8 +1,8 @@
-// components/admin/DayModal.tsx
+// components/gestore/Panoramica/sub-components/DayModal.tsx  
 'use client';
 
-import styles from '../gestore/Panoramica/panoramica.module.css';
- 
+import React from 'react';
+import styles from './DayModal.module.css'; 
 
 interface CalendarException {
   id?: number;
@@ -25,8 +25,8 @@ interface DayModalProps {
 
 export default function DayModal({ selectedDayModal, setSelectedDayModal, onSave }: DayModalProps) {
   return (
-    <div className={styles.modalOverlay}>
-      <div className={styles.modalCard}>
+    <div className={styles.modalOverlay || 'modalOverlay'}> {/* Se modalOverlay è in global.css, puoi mapparlo o metterlo qui */}
+      <div className={styles.modalCard || 'modalCard'}>
         <div className={styles.sectionHeader}>
           <h3 className={styles.sectionHeading}>Configura Giorno: {selectedDayModal.date}</h3>
         </div>
@@ -36,7 +36,6 @@ export default function DayModal({ selectedDayModal, setSelectedDayModal, onSave
             e.preventDefault();
             const isCurrentlyClosed = !selectedDayModal.hasLunch && !selectedDayModal.hasDinner;
             
-            // 🚀 Assicura che se i turni sono attivi ma gli orari sono vuoti/null, vengano salvati i default
             const finalData = { 
               ...selectedDayModal, 
               isClosed: isCurrentlyClosed,
@@ -52,7 +51,7 @@ export default function DayModal({ selectedDayModal, setSelectedDayModal, onSave
         >
           {/* Checkbox Pranzo */}
           <div className={styles.metricCard}>
-            <label className={`${styles.flexAlignCenter} ${styles.cursorPointerMb}`}>
+            <label className={`${styles.flexAlignCenter} ${styles.clickableLabel}`}>
               <input
                 type="checkbox"
                 checked={selectedDayModal.hasLunch}
@@ -74,14 +73,14 @@ export default function DayModal({ selectedDayModal, setSelectedDayModal, onSave
                   type="time"
                   value={selectedDayModal.lunchOpen || '12:00'}
                   onChange={(e) => setSelectedDayModal({ ...selectedDayModal, lunchOpen: e.target.value })}
-                  className={`${styles.quantityInput} ${styles.timeInputWidth}`}
+                  className={`${styles.quantityInput} ${styles.timeInput}`}
                 />
                 <span>-</span>
                 <input
                   type="time"
                   value={selectedDayModal.lunchClose || '15:00'}
                   onChange={(e) => setSelectedDayModal({ ...selectedDayModal, lunchClose: e.target.value })}
-                  className={`${styles.quantityInput} ${styles.timeInputWidth}`}
+                  className={`${styles.quantityInput} ${styles.timeInput}`}
                 />
               </div>
             )}
@@ -89,7 +88,7 @@ export default function DayModal({ selectedDayModal, setSelectedDayModal, onSave
 
           {/* Checkbox Cena */}
           <div className={styles.metricCard}>
-            <label className={`${styles.flexAlignCenter} ${styles.cursorPointerMb}`}>
+            <label className={`${styles.flexAlignCenter} ${styles.clickableLabel}`}>
               <input
                 type="checkbox"
                 checked={selectedDayModal.hasDinner}
@@ -111,34 +110,34 @@ export default function DayModal({ selectedDayModal, setSelectedDayModal, onSave
                   type="time"
                   value={selectedDayModal.dinnerOpen || '19:00'}
                   onChange={(e) => setSelectedDayModal({ ...selectedDayModal, dinnerOpen: e.target.value })}
-                  className={`${styles.quantityInput} ${styles.timeInputWidth}`}
+                  className={`${styles.quantityInput} ${styles.timeInput}`}
                 />
                 <span>-</span>
                 <input
                   type="time"
                   value={selectedDayModal.dinnerClose || '23:00'}
                   onChange={(e) => setSelectedDayModal({ ...selectedDayModal, dinnerClose: e.target.value })}
-                  className={`${styles.quantityInput} ${styles.timeInputWidth}`}
+                  className={`${styles.quantityInput} ${styles.timeInput}`}
                 />
               </div>
             )}
           </div>
 
           {!selectedDayModal.hasLunch && !selectedDayModal.hasDinner && (
-            <div className={`${styles.messageBoxError} ${styles.errorTextSize}`}>
+            <div className={`${styles.messageBoxError} ${styles.errorFontSize}`}>
               ⚠️ Nessun turno selezionato: il locale risulterà CHIUSO in questa giornata.
             </div>
           )}
 
           {/* Motivazione */}
-          <div className={`${styles.flexColumnGap} ${styles.reasonGroupGap}`}>
+          <div className={styles.reasonContainer}>
             <label className={styles.unitLabel}>Nota / Motivo:</label>
             <input
               type="text"
               placeholder="Es. Festività, Ferie..."
               value={selectedDayModal.reason || ''}
               onChange={(e) => setSelectedDayModal({ ...selectedDayModal, reason: e.target.value })}
-              className={`${styles.quantityInput} ${styles.reasonInputStyle}`}
+              className={`${styles.quantityInput} ${styles.reasonInput}`}
             />
           </div>
 
@@ -147,7 +146,7 @@ export default function DayModal({ selectedDayModal, setSelectedDayModal, onSave
             <button
               type="button"
               onClick={() => setSelectedDayModal(null)}
-              className={styles.categoryTabBtn}
+              className={styles.cancelBtn}
             >
               Annulla
             </button>

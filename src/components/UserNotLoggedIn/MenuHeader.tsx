@@ -1,5 +1,6 @@
+// components/client/MenuHeader.tsx
 import React from 'react';
-import styles from './UserNotLoggedIn.module.css';
+import styles from './menu.module.css';
 
 interface MenuHeaderProps {
   totalCartItemsCount: number;
@@ -14,7 +15,11 @@ export default function MenuHeader({ totalCartItemsCount, onOpenCart }: MenuHead
         <p className={styles.subtitle}>Scegli tra le nostre specialità e componi il tuo carrello</p>
       </div>
 
-      <button onClick={onOpenCart} className={styles.cartButton}>
+      <button 
+        type="button" // 👈 Aggiunto per conformità alle best practices ed evitare submit indesiderati
+        onClick={onOpenCart} 
+        className={styles.cartButton}
+      >
         <span className={styles.cartIcon}>🛒</span>
         <span>Carrello</span>
         {totalCartItemsCount > 0 && (

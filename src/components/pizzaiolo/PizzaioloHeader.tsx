@@ -1,3 +1,4 @@
+// components/gestore/Pizzaiolo/PizzaioloHeader.tsx
 import React from 'react';
 import styles from './Pizzaiolo.module.css';
 
@@ -21,11 +22,19 @@ export default function PizzaioloHeader({ activeCount, completedCount, showHisto
           Completati: {completedCount}
         </span>
         
-        <button onClick={onDelayAll} className={styles.delayAllButton}>
+        <button 
+          type="button" 
+          onClick={onDelayAll} 
+          className={styles.delayAllButton}
+        >
           ⏱️ +15 min (Tutti)
         </button>
 
-        <button onClick={() => setShowHistory(!showHistory)} className={styles.historyButton}>
+        <button 
+          type="button" 
+          onClick={() => setShowHistory(!showHistory)} 
+          className={styles.historyButton}
+        >
           {showHistory ? 'Visualizza Attivi 📋' : 'Storico Completati 📜'}
         </button>
       </div>

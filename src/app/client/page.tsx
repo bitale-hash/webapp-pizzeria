@@ -2,7 +2,7 @@
 'use client';
 
 import { useMenuLogic } from '@/src/hooks/useMenuLogic';
-import styles from '../../components/client/ClientHome.module.css';
+import styles from '../MenuPage.module.css';
 import MenuHeader from '@/src/components/client/MenuHeader';
 import CategoryAccordion from '@/src/components/client/CategoryAccordion';
 import ProductCustomizationModal from '@/src/components/client/ProductCustomizationModal';
@@ -47,7 +47,7 @@ export default function ClientHomePage() {
   }
 
   return (
-    <main className={styles.container}>
+    <main className="container">
       <MenuHeader 
         title={user ? `Benvenuto, ${user.name}!` : 'Il Nostro Menu'}
         subtitle={user ? 'Scegli tra le nostre specialità e componi il tuo ordine' : 'Esplora le nostre specialità. Accedi come cliente per ordinare!'}

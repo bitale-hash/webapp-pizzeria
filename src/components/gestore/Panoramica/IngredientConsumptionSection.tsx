@@ -1,9 +1,8 @@
-// components/gestore/Panoramica/IngredientConsumptionSection.tsx
 'use client';
 
 import React, { useEffect, useState } from 'react';
 import PeriodSelector from './sub-components/PeriodSelector';
-import styles from './panoramica.module.css';
+import styles from './IngredientConsumptionSection.module.css';
 
 interface IngredientConsumption {
   ingredient_id: number;
@@ -30,8 +29,9 @@ export default function IngredientConsumptionSection() {
         } else {
           setError(json.error || 'Errore nel recupero dei dati di consumo');
         }
-      } catch (err: any) {
-        setError(err.message || 'Errore di rete');
+      } catch (err: unknown) {
+        const errorMessage = err instanceof Error ? err.message : 'Errore di rete';
+        setError(errorMessage);
       } finally {
         setLoading(false);
       }
@@ -41,19 +41,18 @@ export default function IngredientConsumptionSection() {
   }, [period]);
 
   return (
-    <div className={styles.categoryManagerSection}>
-      <div className={styles.categoryManagerHeader}>
-        <h3 className={styles.categoryManagerTitle}>
+    <section className={styles.consumptionSection}>
+      <div className={styles.sectionHeader}>
+        <h2 className={styles.sectionTitle}>
           <span>📊</span> Consumo Ingredienti (Base + Extra)
-        </h3>
+        </h2>
         <span className={styles.badgeCount}>{data.length} Ingredienti</span>
       </div>
 
-      {/* Sotto-componente Selettore Periodo */}
       <PeriodSelector selectedPeriod={period} onSelectPeriod={setPeriod} />
 
       {loading ? (
-        <div className={`${styles.loadingContainer} ${styles.loadingContainerCustom}`}>
+        <div className={styles.loadingContainer}>
           <div className={styles.spinner}></div>
           <p>Caricamento consumi...</p>
         </div>
@@ -62,23 +61,24 @@ export default function IngredientConsumptionSection() {
       ) : data.length === 0 ? (
         <p className={styles.noDataText}>Nessun consumo registrato per il periodo selezionato.</p>
       ) : (
-        <div className={styles.categoryContentBox}>
+        <div className={styles.consumptionListContainer}>
           {data.map((row) => {
             const totalGrams = Number(row.totale_grammi_consumati || 0);
             const pricePerKg = Number(row.price_per_kg || 0);
             const estimatedCost = (totalGrams / 1000) * pricePerKg;
+            const formattedName = row.ingredient_name
+              ? row.ingredient_name.charAt(0).toUpperCase() + row.ingredient_name.slice(1)
+              : 'Ingrediente';
 
             return (
-              <div key={row.ingredient_id} className={styles.categoryRowItem}>
+              <div key={row.ingredient_id} className={styles.consumptionRow}>
                 <div className={styles.ingredientInfo}>
-                  <span className={styles.ingredientMainText}>
-                    {row.ingredient_name ? row.ingredient_name.charAt(0).toUpperCase() + row.ingredient_name.slice(1) : 'Ingrediente'}
-                  </span>
+                  <span className={styles.ingredientMainText}>{formattedName}</span>
                   <span className={styles.ingredientPrice}>
                     Prezzo al Kg: € {pricePerKg.toFixed(2)}
                   </span>
                 </div>
-                
+
                 <div className={styles.consumptionDetailsRow}>
                   <div className={styles.textRight}>
                     <div className={styles.ingredientMainText}>{totalGrams.toLocaleString()} g</div>
@@ -94,6 +94,6 @@ export default function IngredientConsumptionSection() {
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

@@ -1,0 +1,322 @@
+/* WaiterCartModal.module.css */
+
+.modalOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(2, 6, 23, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 1rem;
+  backdrop-filter: blur(4px);
+}
+
+.customModalCard {
+  background-color: #1e293b;
+  color: #f8fafc;
+  padding: 1.5rem;
+  border-radius: 12px;
+  max-width: 500px;
+  width: 95%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+  border: 1px solid #334155;
+  overflow-y: auto;
+}
+
+.customModalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid #334155;
+  padding-bottom: 0.75rem;
+}
+
+.customModalTitle {
+  margin: 0;
+  font-size: 1.25rem;
+  color: #f97316;
+}
+
+.customCloseButton {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s;
+}
+
+.customCloseButton:hover {
+  color: #fff;
+}
+
+.cartEmptyText {
+  text-align: center;
+  color: #94a3b8;
+  padding: 2rem 0;
+  font-style: italic;
+  margin: 0;
+}
+
+.customExtrasScrollContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+  margin-bottom: 1rem;
+}
+
+.cartItemCard {
+  background-color: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cartItemTopRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.cartItemName {
+  font-size: 1.05rem;
+  font-weight: bold;
+  color: #f8fafc;
+  margin: 0 0 0.25rem 0;
+}
+
+.cartItemNotes {
+  font-size: 0.85rem;
+  color: #fbbf24;
+  margin: 0.15rem 0;
+}
+
+.cartItemExtras {
+  font-size: 0.85rem;
+  color: #94a3b8;
+  margin: 0.15rem 0;
+}
+
+.cartItemPrice {
+  font-weight: bold;
+  color: #f97316;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.cartItemBottomRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid rgba(51, 65, 85, 0.4);
+  padding-top: 0.6rem;
+}
+
+.customQuantityControls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.customQtyBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background-color: #334155;
+  color: #fff;
+  border: none;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s;
+}
+
+.customQtyBtn:hover {
+  background-color: #475569;
+}
+
+.customQtyNumber {
+  font-size: 1rem;
+  font-weight: bold;
+  color: #fff;
+  min-width: 20px;
+  text-align: center;
+}
+
+.cartRemoveBtn {
+  background: transparent;
+  border: none;
+  color: #f87171;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  transition: background-color 0.2s;
+}
+
+.cartRemoveBtn:hover {
+  background-color: rgba(239, 68, 68, 0.1);
+}
+
+.cartFooterSection {
+  border-top: 1px solid #334155;
+  padding-top: 1rem;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.cartTotalRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.cartTotalLabel {
+  font-size: 1rem;
+  font-weight: bold;
+  color: #cbd5e1;
+}
+
+.cartTotalValue {
+  font-size: 1.25rem;
+  font-weight: bold;
+  color: #34d399;
+}
+
+.customQuantityBox {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.customLabel {
+  font-size: 0.9rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.customTextarea {
+  background-color: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 0.5rem;
+  color: #ffffff;
+  font-size: 0.95rem;
+  width: 100px;
+  outline: none;
+}
+
+.customTextarea:focus {
+  border-color: #f97316;
+}
+
+.textAlignCenterBold {
+  text-align: center;
+  font-weight: bold;
+}
+
+.marginTopSmall {
+  margin-top: 0.6rem;
+}
+
+.marginTopMedium {
+  margin-top: 1.25rem;
+}
+
+.customActionButtonsRow {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.customSecondaryButton {
+  background-color: #334155;
+  color: #fff;
+  border: none;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  font-weight: bold;
+  flex: 1;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.customSecondaryButton:hover {
+  background-color: #475569;
+}
+
+.customPrimaryButton {
+  background-color: #f97316;
+  color: #fff;
+  border: none;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  font-weight: bold;
+  flex: 2;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  text-align: center;
+}
+
+.customPrimaryButton:hover {
+  background-color: #ea580c;
+}
+
+.productButtonDisabled {
+  background-color: #475569 !important;
+  cursor: not-allowed !important;
+  opacity: 0.7;
+}
+
+/* Banner Errori */
+.errorBannerContainer {
+  border-color: #ef4444;
+  background-color: rgba(239, 68, 68, 0.1);
+  margin-bottom: 1rem;
+}
+
+.errorBannerRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.errorBannerContent {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.errorCloseBtn {
+  font-size: 1rem;
+  color: #fca5a5;
+}
+
+.errorMessageText {
+  color: #fca5a5;
+}

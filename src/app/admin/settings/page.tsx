@@ -8,8 +8,6 @@ import ConfirmModal from '../../../components/ConfirmModal';
 import ProductionDepartmentCard from '../../../components/admin/settings/ProductionDepartmentCard';
 import OrderTypesManager from '../../../components/admin/settings/OrderTypesManager';
 
-import styles from '../../../components/admin/settings/AdminSettings.module.css';
-
 interface DaySchedule {
   hasLunch: boolean;
   lunchOpen: string;
@@ -30,15 +28,15 @@ const DAYS_OF_WEEK = [
 ];
 
 export default function AdminSettingsPage() {
-  const [completedOrdersRetentionHours, setCompletedOrdersRetentionHours] = useState<number>(24);
+  const [completedOrdersRetentionDays, setCompletedOrdersRetentionDays] = useState<number>(7);
   const [departments, setDepartments] = useState<any[]>([]);
 
   const [orderTypes, setOrderTypes] = useState({
     enableCounterPickup: true,
     enableTableService: true,
     enableDelivery: true,
-    tableServiceFee: 1.50,  
-    deliveryFee: 2.50,     
+    tableServiceFee: 1.50,
+    deliveryFee: 2.50,
     minDeliveryOrder: 15.00,
     totalTables: 20,
     maxDeliveryDistance: 5.0,
@@ -86,11 +84,11 @@ export default function AdminSettingsPage() {
   // Caricamento impostazioni generali
   useEffect(() => {
     fetch('/api/settings')
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         if (data.success && data.settings) {
           const settings = data.settings;
-          
+
           const loadedSchedule = { ...schedule };
           DAYS_OF_WEEK.forEach(({ key }) => {
             if (settings[`schedule_${key}`]) {
@@ -103,8 +101,11 @@ export default function AdminSettingsPage() {
           });
           setSchedule(loadedSchedule);
 
-          if (settings.completed_orders_retention_hours) {
-            setCompletedOrdersRetentionHours(Number(settings.completed_orders_retention_hours));
+          if (settings.completed_orders_retention_days) {
+            const parsedDays = Number(settings.completed_orders_retention_days);
+            if (Number.isFinite(parsedDays) && parsedDays >= 1) {
+              setCompletedOrdersRetentionDays(Math.min(1825, Math.floor(parsedDays)));
+            }
           }
 
           if (settings.order_types_config) {
@@ -146,12 +147,12 @@ export default function AdminSettingsPage() {
   }, []);
 
   const handleDayChange = (dayKey: string, field: keyof DaySchedule, value: boolean | string) => {
-    setSchedule(prev => ({
+    setSchedule((prev) => ({
       ...prev,
       [dayKey]: {
         ...prev[dayKey],
-        [field]: value
-      }
+        [field]: value,
+      },
     }));
   };
 
@@ -161,6 +162,22 @@ export default function AdminSettingsPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const hasAtLeastOneOrderType =
+      orderTypes.enableCounterPickup ||
+      orderTypes.enableTableService ||
+      orderTypes.enableDelivery;
+
+    if (!hasAtLeastOneOrderType) {
+      setModalConfig({
+        isOpen: true,
+        title: 'Attenzione',
+        message: 'Devi mantenere attivo almeno un tipo di ritiro o consegna prima di salvare.',
+        variant: 'danger',
+      });
+      return;
+    }
+
     setSaving(true);
     try {
       const payload: Record<string, string> = {};
@@ -169,7 +186,7 @@ export default function AdminSettingsPage() {
         payload[`schedule_${key}`] = JSON.stringify(schedule[key]);
       });
 
-      payload['completed_orders_retention_hours'] = String(completedOrdersRetentionHours);
+      payload['completed_orders_retention_days'] = String(completedOrdersRetentionDays);
       payload['order_types_config'] = JSON.stringify(orderTypes);
 
       const res = await fetch('/api/settings', {
@@ -209,42 +226,42 @@ export default function AdminSettingsPage() {
 
   if (loading) {
     return (
-      <div className={styles.loadingContainer}>
+      <div className="flex flex-center" style={{ minHeight: '50vh', color: '#fff', gap: '1rem', flexDirection: 'column' }}>
         <h2>Caricamento impostazioni in corso...</h2>
       </div>
     );
   }
 
   return (
-    <div className={styles.container}>
-      <h1 className={styles.title}>⚙️ Impostazioni Generali</h1>
-      <p className={styles.subtitle}>
+    <div className="container">
+      <h1 className="title" style={{ marginBottom: '0.5rem' }}>⚙️ Impostazioni Generali</h1>
+      <p className="subtitle" style={{ marginBottom: '2rem' }}>
         Configura i turni di apertura, i reparti, le regole di pulizia e le opzioni di ritiro degli ordini.
       </p>
 
-      <form onSubmit={handleSave} className={styles.form}>
+      <form onSubmit={handleSave} className="form">
         <OpeningHoursCard schedule={schedule} handleDayChange={handleDayChange} />
 
-        <ProductionDepartmentCard 
+        <ProductionDepartmentCard
           departments={departments}
           onRefresh={fetchDepartments}
         />
 
-        <CompletedOrdersCleanupCard 
-          retentionHours={completedOrdersRetentionHours}
-          setRetentionHours={setCompletedOrdersRetentionHours}
+        <CompletedOrdersCleanupCard
+          retentionDays={completedOrdersRetentionDays}
+          setRetentionDays={setCompletedOrdersRetentionDays}
         />
 
-        <OrderTypesManager 
+        <OrderTypesManager
           orderTypes={orderTypes}
           onChange={handleOrderTypeChange}
         />
 
-        <div className={styles.submitContainer}>
+        <div style={{ marginTop: '1rem' }}>
           <button
             type="submit"
             disabled={saving}
-            className={styles.saveButton}
+            className="submitButton"
           >
             {saving ? 'Salvataggio in corso...' : 'Salva Tutte le Modifiche'}
           </button>
@@ -256,8 +273,8 @@ export default function AdminSettingsPage() {
         title={modalConfig.title}
         message={modalConfig.message}
         confirmText="Capito"
-        onConfirm={() => setModalConfig(prev => ({ ...prev, isOpen: false }))}
-        onClose={() => setModalConfig(prev => ({ ...prev, isOpen: false }))}
+        onConfirm={() => setModalConfig((prev) => ({ ...prev, isOpen: false }))}
+        onClose={() => setModalConfig((prev) => ({ ...prev, isOpen: false }))}
         variant={modalConfig.variant}
       />
     </div>

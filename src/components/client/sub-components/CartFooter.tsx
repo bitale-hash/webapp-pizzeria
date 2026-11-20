@@ -2,7 +2,7 @@
 'use client';
 
 import React from 'react';
-import styles from '../ClientHome.module.css';
+import styles from '../Cart.module.css';
 import OrderTypeSelector from './OrderTypeSelector';
 import PickupScheduleSection from './PickupScheduleSection';
 
@@ -84,11 +84,12 @@ export default function CartFooter({
       />
 
       <div className={styles.customActionButtonsRow}>
-        <button onClick={onClose} className={styles.customSecondaryButton}>
+        <button type="button" onClick={onClose} className={styles.customSecondaryButton}>
           Continua gli acquisti
         </button>
 
         <button 
+          type="button"
           onClick={onSubmitOrder}
           disabled={!user || isSubmitting}
           className={`${styles.customPrimaryButton} ${(!user || isSubmitting) ? styles.productButtonDisabled : ''}`}

@@ -1,6 +1,7 @@
+// components/client/ProductCustomizationModal.tsx (o ProductModal.tsx)
 import React from 'react';
 import { MenuItem } from '../../context/PizzeriaContext';
-import styles from './UserNotLoggedIn.module.css';
+import styles from './ProductModal.module.css';
 
 interface Extra {
   id: number;
@@ -38,7 +39,13 @@ export default function ProductModal({
       <div className={styles.customModalCard}>
         <div className={styles.customModalHeader}>
           <h2 className={styles.customModalTitle}>Personalizza {product.name}</h2>
-          <button onClick={onClose} className={styles.customCloseButton}>✕</button>
+          <button 
+            type="button" 
+            onClick={onClose} 
+            className={styles.customCloseButton}
+          >
+            ✕
+          </button>
         </div>
 
         <p className={styles.modalBasePrice}>
@@ -60,19 +67,13 @@ export default function ProductModal({
           <div className={styles.customExtrasScrollContainer}>
             {availableExtras.map(extra => {
               const isSelected = selectedExtras.some(e => e.name === extra.name);
-              
-              // Gestione delle proprietà dinamiche tramite variabili CSS custom
-              const extraStyle = {
-                '--extra-bg': isSelected ? '#1e293b' : '#020617',
-                '--extra-border': isSelected ? '#f97316' : '#1e293b',
-              } as React.CSSProperties;
+              const cardModifierClass = isSelected ? styles.extraItemCardSelected : styles.extraItemCardDefault;
 
               return (
                 <div 
                   key={extra.name}
                   onClick={() => onToggleExtra(extra)}
-                  className={styles.extraItemCard}
-                  style={extraStyle}
+                  className={`${styles.extraItemCard} ${cardModifierClass}`}
                 >
                   <span className={styles.extraNameText}>{extra.name}</span>
                   <span className={styles.productPrice}>+ € {extra.price.toFixed(2)}</span>
@@ -85,15 +86,39 @@ export default function ProductModal({
         <div className={styles.customQuantityBox}>
           <span className={`${styles.customLabel} ${styles.zeroMargin}`}>Quantità:</span>
           <div className={styles.customQuantityControls}>
-            <button onClick={() => setQuantity(q => Math.max(1, q - 1))} className={styles.customQtyBtn}>-</button>
+            <button 
+              type="button" 
+              onClick={() => setQuantity(q => Math.max(1, q - 1))} 
+              className={styles.customQtyBtn}
+            >
+              -
+            </button>
             <span className={styles.customQtyNumber}>{quantity}</span>
-            <button onClick={() => setQuantity(q => q + 1)} className={styles.customQtyBtn}>+</button>
+            <button 
+              type="button" 
+              onClick={() => setQuantity(q => q + 1)} 
+              className={styles.customQtyBtn}
+            >
+              +
+            </button>
           </div>
         </div>
 
         <div className={styles.customActionButtonsRow}>
-          <button onClick={onClose} className={styles.customSecondaryButton}>Annulla</button>
-          <button onClick={onConfirm} className={`${styles.customPrimaryButton} ${styles.centerContent}`}>Conferma</button>
+          <button 
+            type="button" 
+            onClick={onClose} 
+            className={styles.customSecondaryButton}
+          >
+            Annulla
+          </button>
+          <button 
+            type="button" 
+            onClick={onConfirm} 
+            className={`${styles.customPrimaryButton} ${styles.centerContent}`}
+          >
+            Conferma
+          </button>
         </div>
       </div>
     </div>

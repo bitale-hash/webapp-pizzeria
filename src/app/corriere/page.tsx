@@ -117,7 +117,7 @@ export default function CorrierePage() {
 
   return (
     <main>
-      <div className={styles.container}>
+      <div className="container">
         <div className={styles.header}>
           <div>
             <h1 className={styles.title}>🛵 Dashboard Corriere (Consegne)</h1>

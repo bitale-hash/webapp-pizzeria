@@ -51,9 +51,10 @@ export default function ProductManager() {
   };
   
   return (
-    <div className={styles.container}>
-      <h2 className={styles.title}>Aggiungi Prodotto</h2>
-      <form onSubmit={handleCreateProduct} className={styles.form}>
+    <div className="section"> {/* 👈 Ripristinato lo sfondo scuro e il bordo della card */}
+      <h2 className="title" style={{ fontSize: '1.25rem', marginBottom: '1rem' }}>Aggiungi Prodotto</h2>
+      
+      <form onSubmit={handleCreateProduct} className="form">
         
         <select 
           value={newProductCategory} 
@@ -61,7 +62,7 @@ export default function ProductManager() {
             setNewProductCategory(e.target.value);
             setSelectedIngredientIds([]);
           }}
-          className={styles.select}
+          className="select" 
           required
         >  
           <option value="" disabled>Seleziona Categoria</option>
@@ -77,7 +78,7 @@ export default function ProductManager() {
           placeholder="Nome Prodotto (es. Margherita)" 
           value={newProductName} 
           onChange={e => setNewProductName(e.target.value)}
-          className={styles.input}
+          className="input" 
           required
         />
 
@@ -86,7 +87,7 @@ export default function ProductManager() {
           placeholder="Descrizione" 
           value={newProductDesc} 
           onChange={e => setNewProductDesc(e.target.value)}
-          className={styles.input}
+          className="input" 
         />
 
         <input 
@@ -95,11 +96,11 @@ export default function ProductManager() {
           placeholder="Prezzo (€)" 
           value={newProductPrice} 
           onChange={e => setNewProductPrice(e.target.value)}
-          className={styles.input}
+          className="input" 
           required
         />
 
-        <label className={styles.label}>
+        <label className="label">
           Foto Prodotto (opzionale):
         </label>
         <input 
@@ -148,7 +149,7 @@ export default function ProductManager() {
           </div>
         </div>
 
-        <button type="submit" className={styles.submitButton}>
+        <button type="submit" className="submitButton">
           Crea Prodotto ➕
         </button>
 

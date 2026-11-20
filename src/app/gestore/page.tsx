@@ -7,7 +7,7 @@ import CategoryAccordion from '@/src/components/client/CategoryAccordion';
 import ProductCustomizationModal from '../../components/client/ProductCustomizationModal';
 import CartModal from '../../components/client/CartModal';
 
-import styles from '../../components/client/ClientHome.module.css';
+import styles from '../MenuPage.module.css';
 
 export default function GestoreMenuPage() {
   const {
@@ -48,7 +48,7 @@ export default function GestoreMenuPage() {
   }
 
   return (
-    <main className={styles.container}>
+    <main className="container">
       <MenuHeader 
         title="🖥️ Punto Cassa - Nuova Ordinazione"
         subtitle="Seleziona i prodotti per il cliente al banco e invia l'ordine in cucina"

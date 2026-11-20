@@ -1,6 +1,6 @@
 // components/client/CustomizationExtrasList.tsx
 import React from 'react';
-import styles from './ClientHome.module.css';
+import styles from './ProductCustomization.module.css';
 
 interface Extra {
   id: number ;

@@ -1,4 +1,3 @@
-//admin/chi-siamo/page.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -10,8 +9,6 @@ import BookingCard from '../../../components/admin/chi-siamo/BookingCard';
 import InfoAndHoursCard from '../../../components/admin/chi-siamo/InfoAndHoursCard';
 import SocialAndFooterCard from '../../../components/admin/chi-siamo/SocialAndFooterCard';
 import ConfirmModal from '../../../components/ConfirmModal';
-
-import styles from '../../../components/admin/chi-siamo/AdminChiSiamo.module.css';
 
 export default function AdminChiSiamoPage() {
   const { user } = useAuth();
@@ -52,7 +49,6 @@ export default function AdminChiSiamoPage() {
     variant: 'primary',
   });
 
-  // Sincronizziamo lo stato non appena generalData arriva dal context
   useEffect(() => {
     if (generalData) {
       setTitle(generalData.title || '');
@@ -74,11 +70,15 @@ export default function AdminChiSiamoPage() {
   }, [generalData]);
 
   if (user?.role !== 'admin') {
-    return <main className={styles.accessDenied}><h1>Accesso Negato</h1></main>;
+    return (
+      <main className="flex-center" style={{ minHeight: '100vh' }}>
+        <h1 className="title">Accesso Negato</h1>
+      </main>
+    );
   }
 
   const handleImageUpload = (
-    e: React.ChangeEvent<HTMLInputElement>, 
+    e: React.ChangeEvent<HTMLInputElement>,
     setImageState: (val: string) => void,
     setFileState: (file: File | null) => void
   ) => {
@@ -88,19 +88,34 @@ export default function AdminChiSiamoPage() {
         setModalConfig({
           isOpen: true,
           title: 'File troppo grande',
-          message: 'L\'immagine selezionata supera i 2MB. Scegline una più leggera.',
+          message: "L'immagine selezionata supera i 2MB. Scegline una più leggera.",
           variant: 'danger',
         });
         return;
       }
 
-      setFileState(file); // Salviamo il file binario reale per il FormData
+      setFileState(file);
 
       const reader = new FileReader();
       reader.onloadend = () => {
-        setImageState(reader.result as string); // Salviamo l'anteprima visiva
+        setImageState(reader.result as string);
       };
       reader.readAsDataURL(file);
+    }
+  };
+
+  const handleRemoveImage = (
+    setImageState: (val: string) => void,
+    setFileState: (file: File | null) => void,
+    inputId?: string
+  ) => {
+    setImageState('');
+    setFileState(null);
+    if (inputId) {
+      const inputEl = document.getElementById(inputId) as HTMLInputElement | null;
+      if (inputEl) {
+        inputEl.value = '';
+      }
     }
   };
 
@@ -115,10 +130,9 @@ export default function AdminChiSiamoPage() {
         facebook, instagram, whatsapp, footerLogo,
         presentationImageFile,
         bookingBgImageFile,
-        footerLogoFile
+        footerLogoFile,
       });
 
-      // Puliamo i file temporanei dopo il salvataggio riuscito
       setPresentationImageFile(null);
       setBookingBgImageFile(null);
       setFooterLogoFile(null);
@@ -143,55 +157,75 @@ export default function AdminChiSiamoPage() {
   };
 
   return (
-    <main className={styles.mainContainer}>
-      <h1 className={styles.heading}>⚙️ Personalizza Pagina "Chi Siamo"</h1>
+    <main className="mainContainer">
+      <h1 className="title" style={{ marginBottom: '2rem' }}>
+        ⚙️ Personalizza Pagina "Chi Siamo"
+      </h1>
 
-      <form onSubmit={handleSave} className={styles.form}>
-        
-        <PresentationCard 
+      <form onSubmit={handleSave} className="form" style={{ gap: '2rem' }}>
+        <PresentationCard
           title={title} setTitle={setTitle}
           subtitle={subtitle} setSubtitle={setSubtitle}
           description={description} setDescription={setDescription}
           presentationImage={presentationImage}
-          onImageUpload={e => handleImageUpload(e, setPresentationImage, setPresentationImageFile)}
+          onImageUpload={(e) => handleImageUpload(e, setPresentationImage, setPresentationImageFile)}
+          onRemoveImage={() =>
+            handleRemoveImage(setPresentationImage, setPresentationImageFile, 'presentation-image-input')
+          }
         />
 
-        <BookingCard 
+        <BookingCard
           bookingTitle={bookingTitle} setBookingTitle={setBookingTitle}
           bookingDescription={bookingDescription} setBookingDescription={setBookingDescription}
           bookingBgImage={bookingBgImage}
-          onImageUpload={e => handleImageUpload(e, setBookingBgImage, setBookingBgImageFile)}
+          onImageUpload={(e) => handleImageUpload(e, setBookingBgImage, setBookingBgImageFile)}
+          onRemoveImage={() =>
+            handleRemoveImage(setBookingBgImage, setBookingBgImageFile, 'booking-bg-image-input')
+          }
         />
 
-        <InfoAndHoursCard 
+        <InfoAndHoursCard
           restaurantName={restaurantName} setRestaurantName={setRestaurantName}
           address={address} setAddress={setAddress}
           phone={phone} setPhone={setPhone}
           email={email} setEmail={setEmail}
         />
 
-        <SocialAndFooterCard 
+        <SocialAndFooterCard
           facebook={facebook} setFacebook={setFacebook}
           instagram={instagram} setInstagram={setInstagram}
           whatsapp={whatsapp} setWhatsapp={setWhatsapp}
           footerLogo={footerLogo}
-          onFooterLogoUpload={e => handleImageUpload(e, setFooterLogo, setFooterLogoFile)}
+          onFooterLogoUpload={(e) => handleImageUpload(e, setFooterLogo, setFooterLogoFile)}
+          onRemoveFooterLogo={() =>
+            handleRemoveImage(setFooterLogo, setFooterLogoFile, 'footer-logo-input')
+          }
         />
 
-        <button type="submit" disabled={saving} className={styles.saveButton}>
+        <button
+          type="submit"
+          disabled={saving}
+          className="submitButton"
+        >
           {saving ? 'Salvataggio in corso...' : 'Salva Modifiche 💾'}
         </button>
       </form>
 
-      <ConfirmModal
-        isOpen={modalConfig.isOpen}
-        title={modalConfig.title}
-        message={modalConfig.message}
-        confirmText="Capito"
-        onConfirm={() => setModalConfig(prev => ({ ...prev, isOpen: false }))}
-        onClose={() => setModalConfig(prev => ({ ...prev, isOpen: false }))}
-        variant={modalConfig.variant}
-      />
+      {modalConfig.isOpen && (
+        <div className="modalOverlay">
+          <div className="modalCard">
+            <ConfirmModal
+              isOpen={modalConfig.isOpen}
+              title={modalConfig.title}
+              message={modalConfig.message}
+              confirmText="Capito"
+              onConfirm={() => setModalConfig((prev) => ({ ...prev, isOpen: false }))}
+              onClose={() => setModalConfig((prev) => ({ ...prev, isOpen: false }))}
+              variant={modalConfig.variant}
+            />
+          </div>
+        </div>
+      )}
     </main>
   );
 }

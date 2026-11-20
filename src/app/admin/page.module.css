@@ -1,40 +1,4 @@
-.container {
-  padding: 2rem;
-  max-width: 1400px;
-  margin: 0 auto;
-  width: 100%;
-  align-items: stretch;
-}
-
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 2rem;
-  border-bottom: 1px solid #1e293b;
-  padding-bottom: 1rem;
-}
-
-.title {
-  font-size: 2rem;
-  font-weight: 800;
-  color: #f97316;
-}
-
-.section {
-  background-color: #0f172a;
-  border: 1px solid #1e293b;
-  border-radius: 1rem;
-  padding: 1.5rem;
-  margin-bottom: 2rem;
-}
-
-.sectionTitle {
-  font-size: 1.25rem;
-  font-weight: bold;
-  margin-bottom: 1rem;
-  color: #ffffff;
-}
+/* admin/page.module.css */
 
 .formGrid {
   display: grid;
@@ -47,37 +11,6 @@
   .formGrid {
     grid-template-columns: 1fr;
   }
-}
-
-.input {
-  background-color: #020617;
-  border: 1px solid #1e293b;
-  border-radius: 0.5rem;
-  padding: 0.75rem;
-  color: #ffffff;
-  font-size: 0.875rem;
-  width: 100%;
-}
-
-.input:focus {
-  outline: none;
-  border-color: #f97316;
-}
-
-.button {
-  background-color: #ea580c;
-  color: #ffffff;
-  border: none;
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.button:hover {
-  background-color: #c2410c;
 }
 
 .buttonDanger {
@@ -96,25 +29,6 @@
   background-color: #b91c1c;
 }
 
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 0.875rem;
-}
-
-.table th {
-  color: #94a3b8;
-  border-bottom: 1px solid #1e293b;
-  padding-bottom: 0.75rem;
-  font-weight: 600;
-}
-
-.table td {
-  padding: 1rem 0;
-  border-bottom: 1px solid #1e293b;
-  color: #cbd5e1;
-}
 .ingredientGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -176,16 +90,32 @@
 .buttonToggle:hover {
   background-color: #334155;
 }
-
-.div {
-  min-height: '100px';
-  background-color: #1e293b;
-  color: '#f8fafc'
+.pageContainer {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 2rem;
 }
 
-.h2 {
-    font-size: 1.5rem;
-    height: 1.75rem;
-    color: #f97316;
-    margin-bottom: 1.5rem;
+.pageTitle {
+  font-size: 2rem;
+  margin-bottom: 2rem;
+  color: #f8fafc;
+  font-weight: bold;
+}
+
+.adminGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+  align-items: stretch;
+  max-height: 1000px;
+}
+
+.menuTitle {
+  font-size: 1.5rem;
+  margin-top: 3rem;
+  margin-bottom: 1rem;
+  color: #f8fafc;
+  font-weight: bold;
 }

@@ -5,7 +5,7 @@ import React from 'react';
 import { MenuItem } from '../../context/PizzeriaContext';
 import CustomizationExtrasList from './CustomizationExtrasList';
 import QuantitySelector from './QuantitySelector';
-import styles from './ClientHome.module.css';
+import styles from './ProductCustomization.module.css';
 
 interface Extra {
   id: number;

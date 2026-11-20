@@ -1,10 +1,10 @@
-// components/gestore/Panoramica/SalesTopList.tsx
+// src/components/admin/gestione-avanzata/SalesTopList.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import PeriodSelector from './sub-components/PeriodSelector';
+import PeriodSelector from '../../gestore/Panoramica/sub-components/PeriodSelector';
 import styles from './panoramica.module.css';
-import SectionLoader from './sub-components/SectionLoader';
+import SectionLoader from '../../admin/gestione-avanzata/sub-components/SectionLoader';
 
 interface TopProduct {
   id: number;
@@ -38,7 +38,7 @@ export default function SalesTopList() {
   };
 
   return (
-    <section className={styles.categoryManagerSection}>
+    <section className={styles.compactSection}>
       <div className={styles.categoryManagerHeader}>
         <h2 className={styles.categoryManagerTitle}>
           🏆 Top Prodotti Più Venduti
@@ -48,7 +48,6 @@ export default function SalesTopList() {
         </span>
       </div>
 
-      {/* Sotto-componente Selettore Periodo */}
       <PeriodSelector selectedPeriod={period} onSelectPeriod={setPeriod} />
 
       {loading ? (
@@ -58,15 +57,12 @@ export default function SalesTopList() {
       ) : (
         <div className={`${styles.ingredientsListContainer} ${styles.topListContainer}`}>
           {products.map((prod, index) => {
-            const rowStyle = {
-              '--rank-border-color': index === 0 ? '#fbbf24' : '#38bdf8',
-            } as React.CSSProperties;
+            const rankClass = index === 0 ? styles.topProductRowFirst : '';
 
             return (
               <div 
                 key={prod.id} 
-                className={`${styles.ingredientRow} ${styles.topProductRow}`} 
-                style={rowStyle}
+                className={`${styles.ingredientRow} ${styles.topProductRow} ${rankClass}`}
               >
                 <div className={styles.ingredientInfo}>
                   <span className={styles.ingredientMainText}>

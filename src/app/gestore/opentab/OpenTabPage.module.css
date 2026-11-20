@@ -1,0 +1,33 @@
+/* src/app/gestore/open-tabs/OpenTabPage.module.css */
+
+.loadingMessage {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #020617;
+  color: #f97316;
+  font-size: 1.25rem;
+  font-weight: bold;
+  padding: 1.5rem;
+  text-align: center;
+}
+  
+.openTabHeaderTitle {
+  color: #fff; 
+  margin-bottom: 1.5rem; 
+  font-size: 1.75rem;
+  margin-top: 0;
+}
+
+.openTabGrid {
+  display: grid; 
+  grid-template-columns: 1fr 2fr; 
+  gap: 2rem; 
+}
+
+@media (max-width: 900px) {
+  .openTabGrid {
+    grid-template-columns: 1fr;
+  }
+}

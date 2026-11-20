@@ -1,4 +1,4 @@
-// src/components/.../CategoryManager.tsx
+// src/components/admin/CategoryManager.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -18,7 +18,6 @@ export default function CategoryManager() {
   const [newCatDepartmentId, setNewCatDepartmentId] = useState<number | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
 
-  // Carica i reparti di produzione disponibili per i menu a tendina
   useEffect(() => {
     fetch('/api/departments')
       .then(res => res.json())
@@ -40,24 +39,23 @@ export default function CategoryManager() {
   };
 
   return (
-    <div className={styles.container}>
-      <h2 className={styles.title}>Gestione Categorie</h2>
+    <div className="section"> {/* 👈 Usiamo 'section' per ripristinare il rettangolo scuro e i bordi */}
+      <h2 className="title" style={{ fontSize: '1.25rem', marginBottom: '1rem' }}>Gestione Categorie</h2>
       
-      <form onSubmit={handleCreateCategory} className={styles.form}>
+      <form onSubmit={handleCreateCategory} className="form">
         <input
           type="text"
           placeholder="Nome Categoria (es. Pizze)"
           value={newCatName}
           onChange={e => setNewCatName(e.target.value)}
-          className={styles.input}
+          className="input" 
           required
         />
 
-        {/* Selezione Reparto di Produzione alla creazione */}
         <select
           value={newCatDepartmentId || ''}
           onChange={e => setNewCatDepartmentId(e.target.value ? parseInt(e.target.value) : null)}
-          className={styles.input}
+          className="input"  
         >
           <option value="">-- Seleziona Reparto Produzione (Opzionale) --</option>
           {departments.map(dept => (
@@ -70,12 +68,12 @@ export default function CategoryManager() {
             type="checkbox"
             checked={newCatHasIngredients}
             onChange={e => setNewCatHasIngredients(e.target.checked)}
-            className={styles.checkboxInput}
+            className="checkboxInput" 
           />
           Ha ingredienti interni (es. Pizze/Panini)
         </label>
 
-        <button type="submit" className={styles.submitButton}>
+        <button type="submit" className="submitButton">  
           Crea Categoria 📁
         </button>
       </form>
@@ -87,7 +85,6 @@ export default function CategoryManager() {
               {cat.name} {cat.hasIngredients ? '🍕' : '🥤'}
             </span>
 
-            {/* Selettore rapido per cambiare reparto alla categoria direttamente nella lista */}
             <select
               value={cat.departmentId ?? ''}
               onChange={e => updateCategory(
@@ -96,7 +93,7 @@ export default function CategoryManager() {
                 cat.hasIngredients, 
                 e.target.value ? parseInt(e.target.value) : null
               )}
-              className={`${styles.input} ${styles.categorySelectInline}`}
+              className={`input ${styles.categorySelectInline}`}  
             >
               <option value="">-- Nessun Reparto --</option>
               {departments.map(dept => (

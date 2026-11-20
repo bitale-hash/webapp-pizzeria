@@ -3,7 +3,7 @@
 import React from 'react';
 import CategorySection from './CategorySection';
 import { MenuItem } from '../../context/PizzeriaContext';
-import styles from './UserNotLoggedIn.module.css';
+import styles from './menu.module.css';
 
 interface MenuCategoriesProps {
   categories: { id: number; name: string; slug: string }[];

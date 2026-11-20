@@ -1,15 +1,38 @@
 // src/components/OrderCard.tsx
 import React from 'react';
-import styles from './pizzaiolo/Pizzaiolo.module.css';
+import styles from './OrderCard.module.css';
+
+interface OrderItem {
+  id?: number | string;
+  name?: string;
+  quantity?: number;
+  [key: string]: unknown;
+}
+
+interface Order {
+  id: string;
+  status: 'pending' | 'preparing' | 'baking' | 'ready' | 'delivering' | 'delivered' | string;
+  time: string;
+  pickupTime?: string;
+  customerName: string;
+  orderType?: 'table' | 'delivery' | 'counter' | 'pickup' | string;
+  tableNumber?: string | number | null;
+  
+  covers?: number| null;
+  deliveryAddress?: string| null;
+  delivery_address?: string| null;
+  items: OrderItem[];
+  totalPrice?: number;
+}
 
 interface Props {
-  order: any;
+  order: Order;
   isHistory?: boolean;
   role?: 'pizzaiolo' | 'corriere' | 'cameriere';
   getStableColorForOrder?: (id: string) => string;
   renderOrderNumberOnly: (rawId: string) => React.ReactNode;
   formatDateTime: (rawId: string, timeStr: string) => string;
-  renderItemText: (item: any) => string;
+  renderItemText: (item: OrderItem) => string;
   onAdvanceClick?: (id: string, status: string) => void;
   onRevertClick?: (id: string) => void;
 }
@@ -27,7 +50,10 @@ export default function OrderCard({
 }: Props) {
   const isPreparing = order.status === 'preparing' || order.status === 'baking';
   const cardBg = !isHistory && isPreparing && getStableColorForOrder ? getStableColorForOrder(order.id) : undefined;
-  const cardStyle = cardBg ? ({ '--dynamic-bg': cardBg } as React.CSSProperties) : {};
+  
+  // Nota: se la variabile dinamica `--dynamic-bg` è necessaria per il colore randomico della card,
+  // possiamo mantenerla o gestirla tramite classe. Qui usiamo CSSProperties in modo sicuro.
+  const cardStyle = cardBg ? ({ '--dynamic-bg': cardBg } as React.CSSProperties) : undefined;
 
   const getStatusLabel = () => {
     switch (order.status) {
@@ -56,6 +82,14 @@ export default function OrderCard({
     }
     return 'Avanza';
   };
+
+  // Determinazione classe pulsante avanzamento (zero stili inline)
+  let advanceButtonModifier = '';
+  if (role === 'corriere' && order.status === 'ready') {
+    advanceButtonModifier = styles.buttonCourierReady;
+  } else if (role === 'cameriere') {
+    advanceButtonModifier = styles.buttonWaiter;
+  }
 
   return (
     <div 
@@ -86,9 +120,9 @@ export default function OrderCard({
         
         <p className={styles.customer}>Cliente: <strong>{order.customerName}</strong></p>
         
-        <div style={{ fontSize: '0.85rem', marginBottom: '10px', color: '#38bdf8', fontWeight: '500', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+        <div className={styles.orderTypeInfo}>
           {order.orderType === 'table' && (
-            <span>📍 <strong>Servizio al Tavolo</strong> (Tavolo #{order.tableNumber || order.table_number || 'N/D'}{order.covers ? ` • ${order.covers} coperti` : ''})</span>
+            <span>📍 <strong>Servizio al Tavolo</strong> (Tavolo #{order.tableNumber  || 'N/D'}{order.covers ? ` • ${order.covers} coperti` : ''})</span>
           )}
           {order.orderType === 'delivery' && (
             <span>🏠 <strong>Consegna a Indirizzo</strong>: {order.deliveryAddress || order.delivery_address || 'Indirizzo non specificato'}</span>
@@ -100,7 +134,7 @@ export default function OrderCard({
         
         <div className={styles.itemsBox}>
           <ul className={styles.itemsList}>
-            {order.items.map((item: any, idx: number) => (
+            {order.items.map((item: OrderItem, idx: number) => (
               <li key={idx} className={`${styles.itemLine} ${isHistory ? styles.itemHistoryLine : styles.itemNormal}`}>
                 • {renderItemText(item)}
               </li>
@@ -127,11 +161,11 @@ export default function OrderCard({
           </div>
 
           <div className={styles.cardActionRow}>
-            {/* 🚀 Mostra il tasto di ritorno per il pizzaiolo (se preparing) o per il corriere (se delivering) */}
             {onRevertClick && (
               ((role === 'pizzaiolo' && order.status === 'preparing') || 
                (role === 'corriere' && order.status === 'delivering')) && (
                 <button
+                  type="button"
                   onClick={() => onRevertClick(order.id)}
                   className={styles.revertButton}
                   title="Ripristina allo stato precedente"
@@ -143,13 +177,9 @@ export default function OrderCard({
 
             {onAdvanceClick && (
               <button 
+                type="button"
                 onClick={() => onAdvanceClick(order.id, order.status)}
-                className={styles.button}
-                style={{
-                  backgroundColor: role === 'corriere' && order.status === 'ready' ? '#38bdf8' : 
-                                   role === 'cameriere' ? '#22c55e' : undefined,
-                  color: role === 'corriere' && order.status === 'ready' ? '#0f172a' : undefined
-                }}
+                className={`${styles.button} ${advanceButtonModifier}`}
               >
                 {getButtonText()}
               </button>

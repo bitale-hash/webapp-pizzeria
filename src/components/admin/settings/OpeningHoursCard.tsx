@@ -1,5 +1,4 @@
 // components/admin/settings/OpeningHoursCard.tsx
-
 import styles from './AdminSettings.module.css';
 
 interface DaySchedule {
@@ -23,14 +22,13 @@ const DAYS_OF_WEEK = [
 
 interface Props {
   schedule: { [key: string]: DaySchedule };
-  // 🛠️ Sostituito 'any' con un tipo sicuro basato sui campi di DaySchedule
   handleDayChange: (dayKey: string, field: keyof DaySchedule, value: DaySchedule[keyof DaySchedule]) => void;
 }
 
 export default function OpeningHoursCard({ schedule, handleDayChange }: Props) {
   return (
-    <div className={styles.cardBox}>
-      <h3 className={styles.cardTitle}>Orari di Apertura per Giorno e Turno</h3>
+    <div className="cardBox"> {/* Usiamo global.css */}
+      <h3 className="cardTitle">Orari di Apertura per Giorno e Turno</h3> {/* Usiamo global.css */}
       
       {DAYS_OF_WEEK.map(({ key, label }) => {
         const dayData = schedule[key] || { 
@@ -51,7 +49,7 @@ export default function OpeningHoursCard({ schedule, handleDayChange }: Props) {
                     type="checkbox" 
                     checked={dayData.hasLunch} 
                     onChange={(e) => handleDayChange(key, 'hasLunch', e.target.checked)}
-                    className={styles.checkboxInput}
+                    className="checkboxInput"  
                   />
                   Aperto a Pranzo
                 </label>
@@ -62,14 +60,16 @@ export default function OpeningHoursCard({ schedule, handleDayChange }: Props) {
                       type="time" 
                       value={dayData.lunchOpen} 
                       onChange={(e) => handleDayChange(key, 'lunchOpen', e.target.value)}
-                      className={styles.timeInput}
+                      className="input" /* Usiamo global.css */
+                      style={{ padding: '0.3rem' }}
                     />
                     <span className={styles.timeSeparator}>-</span>
                     <input 
                       type="time" 
                       value={dayData.lunchClose} 
                       onChange={(e) => handleDayChange(key, 'lunchClose', e.target.value)}
-                      className={styles.timeInput}
+                      className="input" /* Usiamo global.css */
+                      style={{ padding: '0.3rem' }}
                     />
                   </div>
                 )}
@@ -82,7 +82,7 @@ export default function OpeningHoursCard({ schedule, handleDayChange }: Props) {
                     type="checkbox" 
                     checked={dayData.hasDinner} 
                     onChange={(e) => handleDayChange(key, 'hasDinner', e.target.checked)}
-                    className={styles.checkboxInput}
+                    className="checkboxInput"  
                   />
                   Aperto a Cena
                 </label>
@@ -93,14 +93,16 @@ export default function OpeningHoursCard({ schedule, handleDayChange }: Props) {
                       type="time" 
                       value={dayData.dinnerOpen} 
                       onChange={(e) => handleDayChange(key, 'dinnerOpen', e.target.value)}
-                      className={styles.timeInput}
+                      className="input" /* Usiamo global.css */
+                      style={{ padding: '0.3rem' }}
                     />
                     <span className={styles.timeSeparator}>-</span>
                     <input 
                       type="time" 
                       value={dayData.dinnerClose} 
                       onChange={(e) => handleDayChange(key, 'dinnerClose', e.target.value)}
-                      className={styles.timeInput}
+                      className="input" /* Usiamo global.css */
+                      style={{ padding: '0.3rem' }}
                     />
                   </div>
                 )}

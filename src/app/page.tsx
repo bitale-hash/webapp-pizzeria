@@ -8,7 +8,7 @@ import MenuCategories from '../components/UserNotLoggedIn/MenuCategories';
 import ProductModal from '../components/UserNotLoggedIn/ProductModal';
 import CartModal from '../components/client/CartModal';
 
-import styles from '../components/UserNotLoggedIn/UserNotLoggedIn.module.css';
+import styles from './MenuPage.module.css';
 
 export default function UserNotLoggedInPage() {
   const {
@@ -43,7 +43,6 @@ export default function UserNotLoggedInPage() {
     totalCartItemsCount
   } = useMenuLogic();
 
-  // Integrazione della logica pulita tramite il custom hook
   const { handleSendOrderForGuest } = useGuestCheckout(
     user,
     cart,
@@ -58,7 +57,7 @@ export default function UserNotLoggedInPage() {
   }
 
   return (
-    <main className={styles.container}>
+    <main className="container">
       <MenuHeader 
         totalCartItemsCount={totalCartItemsCount} 
         onOpenCart={() => setIsCartOpen(true)} 

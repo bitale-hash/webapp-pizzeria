@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { OpenTabOrder } from '@/src/hooks/useOpenTabs';
-import styles from '@/src/components/client/ClientHome.module.css';
+import styles from './opentab.module.css';
 
 interface OpenTabSidebarProps {
   orders: OpenTabOrder[];

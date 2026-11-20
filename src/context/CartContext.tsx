@@ -1,7 +1,7 @@
-//context/CartContext.tsx
+// context/CartContext.tsx
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useOrders } from './OrderContext';
 import { usePizzeria } from './PizzeriaContext';
 
@@ -19,6 +19,13 @@ export interface CartItem {
   departmentId?: number;
 }
 
+export interface CheckoutOrderMeta {
+  orderType: string;
+  tableNumber: string;
+  deliveryAddress: string;
+  covers: string;
+}
+
 interface CartContextType {
   cart: CartItem[];
   addToCart: (item: Omit<CartItem, 'id'>) => void;
@@ -29,16 +36,40 @@ interface CartContextType {
   clearCart: () => void;
   totalPrice: number;
   calculateFinalTotal: (orderType: string, covers: number) => Promise<number>; // 👈 Metodo per calcolare il totale con le tariffe
-  sendOrder: (customerName: string, selectedPickupTime?: string, orderMeta?: { orderType: string; tableNumber: string | null; deliveryAddress: string | null; covers?: number | null }) => Promise<string | number | null | undefined>;
+  sendOrder: (
+    customerName: string,
+    selectedPickupTime?: string,
+    orderMeta?: {
+      orderType: string;
+      tableNumber: string | null;
+      deliveryAddress: string | null;
+      covers?: number | null;
+    }
+  ) => Promise<string | number | null | undefined>;
   availablePickupSlots: string[];
-  getItemDepartment: (item: any) => { deptId: string | number; maxCapacity: number; isIgnored: boolean; fixedTimeMinutes?: number };
+  getItemDepartment: (item: any) => {
+    deptId: string | number;
+    maxCapacity: number;
+    isIgnored: boolean;
+    fixedTimeMinutes?: number;
+  };
+  checkoutMeta: CheckoutOrderMeta;
+  setCheckoutMeta: React.Dispatch<React.SetStateAction<CheckoutOrderMeta>>;
 }
+
+const DEFAULT_CHECKOUT_META: CheckoutOrderMeta = {
+  orderType: 'counter',
+  tableNumber: '',
+  deliveryAddress: '',
+  covers: '1',
+};
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 const DAYS_MAPPING = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [checkoutMeta, setCheckoutMeta] = useState<CheckoutOrderMeta>(DEFAULT_CHECKOUT_META);
   const { generateDailyOrderId, orders, setOrders } = useOrders();
   const { menu, categories, ingredients } = usePizzeria();
   const [departments, setDepartments] = useState<any[]>([]);
@@ -48,25 +79,27 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Carica i reparti dinamici dal backend
   useEffect(() => {
     fetch('/api/departments')
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         if (data.success && data.data) {
           setDepartments(data.data);
         }
       })
-      .catch(err => console.error("❌ Errore caricamento reparti:", err));
+      .catch((err) => console.error('❌ Errore caricamento reparti:', err));
   }, [orders]);
 
-const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: number; isIgnored: boolean; fixedTimeMinutes?: number } => {
+  const getItemDepartment = (
+    item: any
+  ): { deptId: string | number; maxCapacity: number; isIgnored: boolean; fixedTimeMinutes?: number } => {
     // 🛡️ 1. Fallback di sicurezza se l'item è vuoto
     if (!item) {
       const defaultDept = departments[0] || { id: 1, maxCapacity: 10, fixedTimeMinutes: null };
       const fixed = Number(defaultDept.fixedTimeMinutes ?? defaultDept.fixed_time_minutes ?? 0);
-      return { 
-        deptId: defaultDept.id, 
-        maxCapacity: Number(defaultDept.maxCapacity ?? defaultDept.max_capacity ?? 10), 
-        isIgnored: fixed > 0, 
-        fixedTimeMinutes: fixed 
+      return {
+        deptId: defaultDept.id,
+        maxCapacity: Number(defaultDept.maxCapacity ?? defaultDept.max_capacity ?? 10),
+        isIgnored: fixed > 0,
+        fixedTimeMinutes: fixed,
       };
     }
 
@@ -75,44 +108,44 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
 
     // 🔗 2. Se manca la categoria o il reparto, risaliamo tramite il productId nel menu globale
     if ((!catId || isNaN(catId) || !deptId || isNaN(deptId)) && item.productId && menu.length > 0) {
-      const foundProduct = menu.find(p => Number(p.id) === Number(item.productId));
+      const foundProduct = menu.find((p) => Number(p.id) === Number(item.productId));
       if (foundProduct) {
-        catId = Number(foundProduct.categoryId ||  catId);
+        catId = Number(foundProduct.categoryId || catId);
       }
     }
 
     // 🔗 3. Se abbiamo il categoryId, cerchiamo la categoria per estrarre il department_id
     if ((!deptId || isNaN(deptId)) && catId && categories.length > 0) {
-      const foundCat = categories.find(c => Number(c.id) === Number(catId));
+      const foundCat = categories.find((c) => Number(c.id) === Number(catId));
       if (foundCat && foundCat.departmentId) {
         deptId = Number(foundCat.departmentId);
       }
     }
 
     // 🏭 4. Cerchiamo il reparto corrispondente nella tabella `production_departments`
-    let matchedDept = departments.find(d => Number(d.id) === Number(deptId));
+    let matchedDept = departments.find((d) => Number(d.id) === Number(deptId));
 
     // 🛡️ 5. Fallback pulito se il reparto non viene trovato (es. database appena svuotato)
     if (!matchedDept && departments.length > 0) {
       matchedDept = departments[0]; // Prende il primo reparto disponibile (es. Pizze)
     }
 
-    const finalDeptId = matchedDept ? matchedDept.id : (deptId || 1);
-    
+    const finalDeptId = matchedDept ? matchedDept.id : deptId || 1;
+
     // Legge max_capacity gestendo sia camelCase che snake_case
     const maxCapacity = matchedDept ? Number(matchedDept.maxCapacity ?? matchedDept.max_capacity ?? 10) : 10;
-    
+
     // Legge fixed_time_minutes (es. Bevande e Dolci hanno un valore > 0, le Pizze ce l'hanno NULL)
     const fixedTimeMinutes = matchedDept ? Number(matchedDept.fixedTimeMinutes ?? matchedDept.fixed_time_minutes ?? 0) : 0;
-    
+
     // Se ha un tempo fisso (> 0), significa che è un reparto da ignorare nei turni di cucina a capacità continua (es. Bevande)
     const isIgnored = fixedTimeMinutes > 0;
 
-    return { 
-      deptId: isIgnored ? 'bevande_ignored' : finalDeptId, 
-      maxCapacity: isIgnored ? 1 : maxCapacity, 
-      isIgnored, 
-      fixedTimeMinutes 
+    return {
+      deptId: isIgnored ? 'bevande_ignored' : finalDeptId,
+      maxCapacity: isIgnored ? 1 : maxCapacity,
+      isIgnored,
+      fixedTimeMinutes,
     };
   };
 
@@ -134,12 +167,12 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
     const getPoolSlot = (timeStr: string, deptKey: string, defaultCap: number = 10) => {
       if (!poolsState[timeStr]) poolsState[timeStr] = {};
       if (!poolsState[timeStr][deptKey]) {
-        const dept = departments.find(d => String(d.id) === String(deptKey));
-        const maxCap = dept ? (Number(dept.maxCapacity) || Number(dept.max_capacity) || defaultCap) : defaultCap;
+        const dept = departments.find((d) => String(d.id) === String(deptKey));
+        const maxCap = dept ? Number(dept.maxCapacity) || Number(dept.max_capacity) || defaultCap : defaultCap;
 
-        poolsState[timeStr][deptKey] = { 
+        poolsState[timeStr][deptKey] = {
           occupate: 0,
-          libere: maxCap 
+          libere: maxCap,
         };
       }
       return poolsState[timeStr][deptKey];
@@ -179,7 +212,7 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
     };
 
     const chronologicalOrders = [...currentOrders].reverse();
-    chronologicalOrders.forEach(order => {
+    chronologicalOrders.forEach((order) => {
       const orderItems = Array.isArray(order.items) ? order.items : [];
       orderItems.forEach((item: any) => {
         const { deptId, maxCapacity, isIgnored } = getItemDepartment(item);
@@ -194,7 +227,7 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
 
     if (extraCart && extraCart.length > 0 && extraPickupTime) {
       const cartByDept: Record<string, { qty: number; maxCap: number }> = {};
-      extraCart.forEach(item => {
+      extraCart.forEach((item) => {
         const { deptId, maxCapacity, isIgnored } = getItemDepartment(item);
         if (!isIgnored) {
           const key = String(deptId);
@@ -215,7 +248,7 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
 
   const canCartFitAtSlot = (currentOrders: any[], cartItems: CartItem[], targetSlot: string) => {
     const cartByDept: Record<string, { qty: number; maxCap: number }> = {};
-    cartItems.forEach(item => {
+    cartItems.forEach((item) => {
       const { deptId, maxCapacity, isIgnored } = getItemDepartment(item);
       if (!isIgnored) {
         const key = String(deptId);
@@ -259,11 +292,8 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
       let calendarExceptions: any[] = [];
 
       try {
-        const [resSettings, resCalendar] = await Promise.all([
-          fetch('/api/settings'),
-          fetch('/api/calendar')
-        ]);
-        
+        const [resSettings, resCalendar] = await Promise.all([fetch('/api/settings'), fetch('/api/calendar')]);
+
         const dataSettings = await resSettings.json();
         if (dataSettings.success && dataSettings.settings) {
           settingsMap = dataSettings.settings;
@@ -274,22 +304,26 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
           calendarExceptions = dataCalendar.exceptions;
         }
       } catch (e) {
-        console.error("❌ Errore caricamento settings o calendario:", e);
+        console.error('❌ Errore caricamento settings o calendario:', e);
       }
-      
+
       const now = new Date();
       // Data locale pulita "YYYY-MM-DD"
       const localDateOnly = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
       // 1. Cerca se c'è un'eccezione per la data odierna
-      const todayException = calendarExceptions.find(ex => {
+      const todayException = calendarExceptions.find((ex) => {
         if (!ex.date) return false;
         return ex.date.toString().split('T')[0] === localDateOnly;
       });
 
       let daySchedule = {
-        hasLunch: false, lunchOpen: '12:00', lunchClose: '15:00',
-        hasDinner: true, dinnerOpen: '18:00', dinnerClose: '23:30'
+        hasLunch: false,
+        lunchOpen: '12:00',
+        lunchClose: '15:00',
+        hasDinner: true,
+        dinnerOpen: '18:00',
+        dinnerClose: '23:30',
       };
 
       if (todayException) {
@@ -305,7 +339,7 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
           lunchClose: todayException.lunchClose || '15:00',
           hasDinner: todayException.hasDinner,
           dinnerOpen: todayException.dinnerOpen || '18:00',
-          dinnerClose: todayException.dinnerClose || '23:30'
+          dinnerClose: todayException.dinnerClose || '23:30',
         };
       } else {
         // Altrimenti usiamo il fallback settimanale standard
@@ -317,7 +351,7 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
               daySchedule = parsed;
             }
           } catch (err) {
-            console.error("Errore parsing schedule giornaliero", err);
+            console.error('Errore parsing schedule giornaliero', err);
           }
         }
       }
@@ -328,7 +362,7 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
       }
 
       const cartByDept: Record<string, number> = {};
-      cart.forEach(item => {
+      cart.forEach((item) => {
         const { deptId, isIgnored } = getItemDepartment(item);
         if (!isIgnored) {
           const key = String(deptId);
@@ -372,7 +406,7 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
       }
 
       const validSlots: string[] = [];
-      rawSlots.forEach(slotTime => {
+      rawSlots.forEach((slotTime) => {
         if (canCartFitAtSlot(orders, cart, slotTime)) {
           validSlots.push(slotTime);
         }
@@ -402,38 +436,50 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
       }
     }
 
-    setCart(prev => {
-      const existingIndex = prev.findIndex(item => {
-        return item.productId === newItemData.productId &&
-               item.notes === newItemData.notes &&
-               JSON.stringify(item.extras) === JSON.stringify(newItemData.extras);
+   setCart((prev) => {
+      const existingIndex = prev.findIndex((item) => {
+        return (
+          item.productId === newItemData.productId &&
+          item.notes === newItemData.notes &&
+          JSON.stringify(item.extras) === JSON.stringify(newItemData.extras)
+        );
       });
       if (existingIndex > -1) {
-        const updated = [...prev];
-        updated[existingIndex].quantity += newItemData.quantity;
-        return updated;
+        return prev.map((item, idx) =>
+          idx === existingIndex
+            ? { ...item, quantity: item.quantity + newItemData.quantity }
+            : item
+        );
       } else {
-        const id = `${newItemData.productId}-${Date.now()}`;
+        const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const id = `${newItemData.productId}-${uniqueSuffix}`;
         return [...prev, { ...newItemData, id }];
       }
     });
   };
 
   const removeFromCart = (id: string) => {
-    setCart(prev => prev.filter(item => item.id !== id));
+    setCart((prev) => prev.filter((item) => item.id !== id));
   };
 
   const updateQuantity = (id: string, delta: number) => {
-    setCart(prev => prev.map(item => {
-      if (item.id === id) {
-        const newQty = item.quantity + delta;
-        return newQty > 0 ? { ...item, quantity: newQty } : null;
-      }
-      return item;
-    }).filter(Boolean) as CartItem[]);
+    setCart((prev) =>
+      prev
+        .map((item) => {
+          if (item.id === id) {
+            const newQty = item.quantity + delta;
+            return newQty > 0 ? { ...item, quantity: newQty } : null;
+          }
+          return item;
+        })
+        .filter(Boolean) as CartItem[]
+    );
   };
 
-  const clearCart = () => setCart([]);
+  const clearCart = () => {
+    setCart([]);
+    setCheckoutMeta(DEFAULT_CHECKOUT_META);
+  };
 
   const totalPrice = cart.reduce((sum, item) => {
     const extrasTotal = item.extras.reduce((acc, ext) => acc + ext.price, 0);
@@ -459,44 +505,46 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
         }
       }
     } catch (e) {
-      console.error("Errore recupero configurazione costi per il totale:", e);
+      console.error('Errore recupero configurazione costi per il totale:', e);
     }
 
     return Number(subtotal.toFixed(2));
   };
 
   const sendOrder = async (
-    customerName: string, 
+    customerName: string,
     selectedPickupTime: string = 'ASAP',
-    orderMeta?: { orderType: string; tableNumber: string | null; deliveryAddress: string | null; covers?: number | null }
+    orderMeta?: {
+      orderType: string;
+      tableNumber: string | null;
+      deliveryAddress: string | null;
+      covers?: number | null;
+    }
   ) => {
-    console.log("🔍 [sendOrder] availablePickupSlots attuali:", availablePickupSlots);
+    console.log('🔍 [sendOrder] availablePickupSlots attuali:', availablePickupSlots);
     if (cart.length === 0) return null;
 
     if (!availablePickupSlots || availablePickupSlots.length === 0) {
-      const msg = "Il locale è attualmente chiuso o non ci sono slot disponibili.";
+      const msg = 'Il locale è attualmente chiuso o non ci sono slot disponibili.';
       setCartError(msg);
       return `ERRORE: ${msg}`;
     }
 
     let finalPickupTime = selectedPickupTime;
     if (selectedPickupTime === 'ASAP') {
-      finalPickupTime = availablePickupSlots.length > 0 ? availablePickupSlots[0] : "19:00";
+      finalPickupTime = availablePickupSlots.length > 0 ? availablePickupSlots[0] : '19:00';
     }
 
     // 🚀 1. CONTROLLO SPECIFICO PER LA CONSEGNA A DOMICILIO (Indirizzo e Distanza Max)
     if (orderMeta?.orderType === 'delivery') {
       if (!orderMeta.deliveryAddress || orderMeta.deliveryAddress.trim() === '') {
-        const errorMsg = "Inserisci un indirizzo di consegna valido per la consegna a domicilio.";
+        const errorMsg = 'Inserisci un indirizzo di consegna valido per la consegna a domicilio.';
         setCartError(errorMsg);
         return `ERRORE: ${errorMsg}`;
       }
 
       try {
-        const [resGeneral, resSettings] = await Promise.all([
-          fetch('/api/general'),
-          fetch('/api/settings')
-        ]);
+        const [resGeneral, resSettings] = await Promise.all([fetch('/api/general'), fetch('/api/settings')]);
 
         const generalData = await resGeneral.json();
         const settingsData = await resSettings.json();
@@ -509,7 +557,7 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
               maxDeliveryDistance = Number(config.maxDeliveryDistance);
             }
           } catch (e) {
-            console.error("Errore parsing order_types_config", e);
+            console.error('Errore parsing order_types_config', e);
           }
         }
         console.log('maxDeliveryDistance:', maxDeliveryDistance);
@@ -533,11 +581,11 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
           }
         }
       } catch (err) {
-        console.error("⚠️ Errore durante il controllo della distanza di consegna:", err);
+        console.error('⚠️ Errore durante il controllo della distanza di consegna:', err);
       }
     }
 
-    const ENABLE_EXTRA_CHECKS = true; 
+    const ENABLE_EXTRA_CHECKS = true;
 
     if (ENABLE_EXTRA_CHECKS) {
       try {
@@ -547,13 +595,13 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
 
         for (const item of cart) {
           const targetProductId = item.productId || item.id;
-          const productInMenu = menu.find(p => Number(p.id) === Number(targetProductId));
+          const productInMenu = menu.find((p) => Number(p.id) === Number(targetProductId));
 
           if (productInMenu && productInMenu.ingredientIds) {
             for (const ingId of productInMenu.ingredientIds) {
               const ingredientObj = freshIngredients.find((ing: any) => Number(ing.id) === Number(ingId));
               if (ingredientObj) {
-                const isAvailable = ingredientObj.inStock; 
+                const isAvailable = ingredientObj.inStock;
                 if (isAvailable === false || isAvailable === 0 || String(isAvailable) === 'false') {
                   const errorMessage = `Non è possibile ordinare "${item.name}": l'ingrediente "${ingredientObj.name}" è esaurito.`;
                   setCartError(errorMessage);
@@ -578,7 +626,7 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
           }
         }
       } catch (err) {
-        console.error("⚠️ Errore durante il controllo remoto delle scorte:", err);
+        console.error('⚠️ Errore durante il controllo remoto delle scorte:', err);
       }
 
       if (typeof canCartFitAtSlot === 'function' && !canCartFitAtSlot(orders, cart, finalPickupTime)) {
@@ -589,17 +637,13 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
     }
 
     const newOrderId = generateDailyOrderId();
-    
-    // Calcoliamo il totale effettivo con le tariffe prima di inviare
-    const effectiveTotal = await calculateFinalTotal(
-      orderMeta?.orderType || 'counter', 
-      orderMeta?.covers || 1
-    );
 
-    const formattedItems = cart.map(item => {
-      const extraText = item.extras && item.extras.length > 0 
-        ? ` (Extra: ${item.extras.map(e => e.name).join(', ')})` 
-        : '';
+    // Calcoliamo il totale effettivo con le tariffe prima di inviare
+    const effectiveTotal = await calculateFinalTotal(orderMeta?.orderType || 'counter', orderMeta?.covers || 1);
+
+    const formattedItems = cart.map((item) => {
+      const extraText =
+        item.extras && item.extras.length > 0 ? ` (Extra: ${item.extras.map((e) => e.name).join(', ')})` : '';
       const notesText = item.notes ? ` [Note: ${item.notes}]` : '';
       return `${item.quantity}x ${item.name}${extraText}${notesText}`;
     });
@@ -626,7 +670,7 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
       });
       const data = await response.json();
       if (!data.success) {
-        const errMsg = data.error || 'Impossibile salvare l\'ordine';
+        const errMsg = data.error || "Impossibile salvare l'ordine";
         setCartError(errMsg);
         return `ERRORE: ${errMsg}`;
       }
@@ -645,25 +689,42 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
       pickupTime: finalPickupTime,
       status: 'pending' as const,
       totalPrice: effectiveTotal,
-      orderType: (orderMeta?.orderType || 'counter') as "counter" | "table" | "delivery",
+      orderType: (orderMeta?.orderType || 'counter') as 'counter' | 'table' | 'delivery',
       tableNumber: orderMeta?.tableNumber ? Number(orderMeta.tableNumber) : null,
       deliveryAddress: orderMeta?.deliveryAddress || null,
       covers: orderMeta?.covers ? Number(orderMeta.covers) : null,
     };
 
-    setOrders(prevOrders => {
+    setOrders((prevOrders) => {
       const poolsState = computePoolsSlotsState(prevOrders, cart, finalPickupTime);
-      console.log("📊 [POOLS SLOTS STATE]:", poolsState);
+      console.log('📊 [POOLS SLOTS STATE]:', poolsState);
       return [localOrderForKds, ...prevOrders];
     });
 
     clearCart();
-    setCartError(null); 
+    setCartError(null);
     return newOrderId;
   };
 
   return (
-    <CartContext.Provider value={{ cart, addToCart, cartError, setCartError, removeFromCart, updateQuantity, clearCart, totalPrice, calculateFinalTotal, sendOrder, availablePickupSlots, getItemDepartment }}>
+    <CartContext.Provider
+      value={{
+        cart,
+        addToCart,
+        cartError,
+        setCartError,
+        removeFromCart,
+        updateQuantity,
+        clearCart,
+        totalPrice,
+        calculateFinalTotal,
+        sendOrder,
+        availablePickupSlots,
+        getItemDepartment,
+        checkoutMeta,
+        setCheckoutMeta,
+      }}
+    >
       {children}
     </CartContext.Provider>
   );
@@ -671,8 +732,8 @@ const getItemDepartment = (item: any): { deptId: string | number; maxCapacity: n
 
 const calculateDistance = async (address1: string, address2: string): Promise<number> => {
   try {
-    console.log("🤖 [AI Distance] Chiedo all'AI la distanza tra:", address1, "e", address2);
-    
+    console.log("🤖 [AI Distance] Chiedo all'AI la distanza tra:", address1, 'e', address2);
+
     const response = await fetch('/api/calculate-distance-ai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -685,11 +746,11 @@ const calculateDistance = async (address1: string, address2: string): Promise<nu
       console.log(`✅ [AI Distance] Distanza stimata dall'AI: ${data.distance} km`);
       return data.distance;
     } else {
-      console.warn("⚠️ [AI Distance] Errore dal server:", data.error);
+      console.warn('⚠️ [AI Distance] Errore dal server:', data.error);
       return 0; // Fallback in caso di errore
     }
   } catch (error) {
-    console.error("❌ Errore di rete nel calcolo distanza con AI:", error);
+    console.error('❌ Errore di rete nel calcolo distanza con AI:', error);
     return 0;
   }
 };
@@ -697,7 +758,7 @@ const calculateDistance = async (address1: string, address2: string): Promise<nu
 export const useCart = () => {
   const context = useContext(CartContext);
   if (!context) {
-    throw new Error('useCart deve essere usato all\'interno di un CartProvider');
+    throw new Error("useCart deve essere usato all'interno di un CartProvider");
   }
   return context;
 };

@@ -2,7 +2,7 @@
 'use client';
 
 import { useOpenTabs } from '@/src/hooks/useOpenTabs';
-import styles from '@/src/components/client/ClientHome.module.css';
+import styles from './OpenTabPage.module.css';
 import ConfirmModal from '@/src/components/ConfirmModal';
 import OpenTabSidebar from '@/src/components/gestore/opentab/OpenTabSidebar';
 import OpenTabDetail from '@/src/components/gestore/opentab/OpenTabDetail';
@@ -26,7 +26,7 @@ export default function OpenTabPage() {
   if (loading) return <div className={styles.loadingMessage}>Caricamento Open Tab in corso... 📂</div>;
 
   return (
-    <main className={`${styles.container} ${styles.openTabPageContainer}`}>
+    <main className="container">
       <h1 className={styles.openTabHeaderTitle}>📂 Open Tab - Gestione Conti Tavoli</h1>
 
       <div className={styles.openTabGrid}>

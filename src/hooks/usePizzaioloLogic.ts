@@ -4,13 +4,24 @@ import { useAuth } from '../context/AuthContext';
 import { usePizzeria } from '../context/PizzeriaContext';
 import { useOrders } from '../context/OrderContext';
 
+const EXCLUDED_DELAY_STATUSES = ['completed', 'ready', 'delivering'];
+
 export function usePizzaioloLogic() {
   const { user } = useAuth();
   const { menu, categories, departments } = usePizzeria();
   const { orders, completedOrders, advanceOrderStatus, fetchOrders } = useOrders();
-  
+
   const [showHistory, setShowHistory] = useState(false);
   const [selectedDepartmentFilter, setSelectedDepartmentFilter] = useState<string | number>('all');
+  const [isDelayingOrders, setIsDelayingOrders] = useState(false);
+  const [delayFeedback, setDelayFeedback] = useState<string | null>(null);
+
+  const [delayModal, setDelayModal] = useState<{
+    isOpen: boolean;
+    minutes: number;
+    eligibleCount: number;
+  }>({ isOpen: false, minutes: 15, eligibleCount: 0 });
+
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     orderId: string | null;
@@ -21,7 +32,8 @@ export function usePizzaioloLogic() {
 
   const playAlertSound = useCallback(() => {
     try {
-      const AudioContextWindow = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioContextWindow =
+        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioContextWindow) return;
       const ctx = new AudioContextWindow();
       const osc = ctx.createOscillator();
@@ -36,12 +48,12 @@ export function usePizzaioloLogic() {
       osc.start();
       osc.stop(ctx.currentTime + 0.4);
     } catch (e) {
-      console.error("Errore riproduzione audio:", e);
+      console.error('Errore riproduzione audio:', e);
     }
   }, []);
 
   useEffect(() => {
-    const currentPending = orders.filter(o => o.status === 'pending').length;
+    const currentPending = orders.filter((o) => o.status === 'pending').length;
     if (currentPending > prevPendingCount.current) {
       playAlertSound();
     }
@@ -57,42 +69,82 @@ export function usePizzaioloLogic() {
     return () => clearInterval(interval);
   }, [fetchOrders]);
 
-  const handleDelayAllOrders = async () => {
-    if (!confirm("Sei sicuro di voler posticipare di 15 minuti il ritiro di tutti gli ordini attivi?")) return;
+  // Apre il modal di conferma conteggiando solo gli ordini non 'completed', 'ready' o 'delivering'
+  const handleDelayAllOrders = () => {
+    const eligibleOrders = orders.filter(
+      (order) => !EXCLUDED_DELAY_STATUSES.includes(String(order.status || '').toLowerCase())
+    );
+    setDelayFeedback(null);
+    setDelayModal({
+      isOpen: true,
+      minutes: 15,
+      eligibleCount: eligibleOrders.length,
+    });
+  };
+
+  const closeDelayModal = () => {
+    if (isDelayingOrders) return;
+    setDelayModal((prev) => ({ ...prev, isOpen: false }));
+  };
+
+  const handleConfirmDelayAllOrders = async () => {
+    if (isDelayingOrders) return;
+
+    const eligibleIds = orders
+      .filter((order) => !EXCLUDED_DELAY_STATUSES.includes(String(order.status || '').toLowerCase()))
+      .map((order) => order.id);
+
+    if (eligibleIds.length === 0) {
+      setDelayFeedback('Nessun ordine idoneo da posticipare (gli ordini pronti o completati vengono esclusi).');
+      return;
+    }
+
+    setIsDelayingOrders(true);
+    setDelayFeedback(null);
+
     try {
       const res = await fetch('/api/orders/delay-all', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ minutes: 15 })
+        body: JSON.stringify({
+          minutes: delayModal.minutes,
+          excludeStatuses: EXCLUDED_DELAY_STATUSES,
+          orderIds: eligibleIds,
+        }),
       });
       const data = await res.json();
+
       if (data.success) {
-        alert(data.message);
-        if (typeof fetchOrders === 'function') fetchOrders();
+        if (typeof fetchOrders === 'function') {
+          await fetchOrders();
+        }
+        setDelayModal((prev) => ({ ...prev, isOpen: false }));
       } else {
-        alert("Errore durante il posticipo degli ordini.");
+        setDelayFeedback(data.error || 'Errore durante il posticipo degli ordini.');
       }
     } catch (err) {
-      console.error("Errore di rete:", err);
+      console.error('Errore di rete:', err);
+      setDelayFeedback('Errore di rete durante il posticipo degli ordini.');
+    } finally {
+      setIsDelayingOrders(false);
     }
   };
 
   const handleAdvanceClick = (id: string, currentStatus: string) => {
-    const order = orders.find(o => o.id === id);
+    const order = orders.find((o) => o.id === id);
 
     if (currentStatus === 'pending') {
       advanceOrderStatus(id, 'preparing');
     } else if (currentStatus === 'preparing') {
       setConfirmModal({ isOpen: true, orderId: id, targetStatus: 'baking' });
     } else if (currentStatus === 'baking') {
-      // 🛠️ Cast sicuro tramite unknown per evitare conflitti di tipo con TypeScript
       const typedOrder = order as unknown as { deliveryAddress?: string; tableNumber?: string | number };
       const deliveryAddr = typedOrder?.deliveryAddress;
       const tableNum = typedOrder?.tableNumber;
 
       const hasDestination = Boolean(
-        (deliveryAddr && typeof deliveryAddr === 'string' && deliveryAddr.trim() !== '') || 
-        (tableNum !== null && tableNum !== undefined && String(tableNum).trim() !== '')
+        (deliveryAddr && typeof deliveryAddr === 'string' && deliveryAddr.trim() !== '') ||
+          (tableNum !== null && tableNum !== undefined && String(tableNum).trim() !== '')
       );
 
       if (hasDestination) {
@@ -104,7 +156,7 @@ export function usePizzaioloLogic() {
       advanceOrderStatus(id, 'completed');
     }
   };
-   
+
   const handleConfirmAction = () => {
     if (confirmModal.orderId && confirmModal.targetStatus) {
       advanceOrderStatus(confirmModal.orderId, confirmModal.targetStatus);
@@ -134,10 +186,16 @@ export function usePizzaioloLogic() {
   };
 
   const sortedOrders = useMemo(() => {
-    let list = orders.filter(order => order.status !== 'ready' && order.status !== 'delivering' && order.status !== 'completed');
+    let list = orders.filter(
+      (order) => order.status !== 'ready' && order.status !== 'delivering' && order.status !== 'completed'
+    );
 
     if (selectedDepartmentFilter !== 'all') {
-      list = list.filter(order => order.items && order.items.some((item: Record<string, any>) => itemBelongsToDepartment(item, selectedDepartmentFilter)));
+      list = list.filter(
+        (order) =>
+          order.items &&
+          order.items.some((item: Record<string, any>) => itemBelongsToDepartment(item, selectedDepartmentFilter))
+      );
     }
     return list.sort((a, b) => {
       const isPriorityA = a.status === 'preparing' || a.status === 'baking';
@@ -161,10 +219,15 @@ export function usePizzaioloLogic() {
     setSelectedDepartmentFilter,
     confirmModal,
     setConfirmModal,
+    delayModal,
+    closeDelayModal,
+    isDelayingOrders,
+    delayFeedback,
+    handleConfirmDelayAllOrders,
     sortedOrders,
     handleDelayAllOrders,
     handleAdvanceClick,
     handleConfirmAction,
-    advanceOrderStatus
+    advanceOrderStatus,
   };
 }

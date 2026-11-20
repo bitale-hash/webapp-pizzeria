@@ -1,5 +1,5 @@
- //admin/page.tsx
- 'use client';
+// admin/page.tsx
+'use client';
  
 import { useAuth } from '../../context/AuthContext';
 import { usePizzeria } from '../../context/PizzeriaContext';
@@ -16,8 +16,8 @@ export default function AdminPage() {
   if (user?.role !== 'admin') {
     return (
       <main>
-        <div className={styles.container}>
-          <h1 className={styles.title}>Accesso Negato</h1>
+        <div className="container">
+          <h1 className="title">Accesso Negato</h1>
           <p>Questa sezione è riservata esclusivamente all'Amministratore.</p>
         </div>
       </main>
@@ -26,19 +26,20 @@ export default function AdminPage() {
 
   return (
     <main>
-      <div className={styles.container} style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem' }}>
-        <h1 className={styles.title} style={{ marginBottom: '1.5rem' }}>🛠️ Pannello Amministrazione & Magazzino</h1>
+      <div className={`container ${styles.pageContainer}`}>
+        <h1 className={`title ${styles.pageTitle}`}>
+          🛠️ Pannello Amministrazione & Magazzino
+        </h1>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',  gap: '1.5rem', marginBottom: '2rem' }}>
-          
+        {/* Griglia a 3 colonne perfettamente allineate */}
+        <div className={styles.adminGrid}>
           <CategoryManager />
-
           <ProductManager />
-          
           <IngredientManager />
         </div>
 
-        <h2 className={styles.h2}>
+        {/* Menù Attuale sotto */}
+        <h2 className={`title ${styles.menuTitle}`}>
           Menù Attuale ({pizzeriaData.menu.length} Prodotti)
         </h2>
         

@@ -1,0 +1,253 @@
+/* ProductCustomization.module.css */
+
+.modalOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(2, 6, 23, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 1rem;
+  backdrop-filter: blur(4px);
+}
+
+.customModalCard {
+  background-color: #1e293b;
+  color: #f8fafc;
+  padding: 1.5rem;
+  border-radius: 12px;
+  max-width: 480px;
+  width: 95%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+  border: 1px solid #334155;
+  overflow-y: auto;
+}
+
+.customModalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid #334155;
+  padding-bottom: 0.75rem;
+}
+
+.customModalTitle {
+  margin: 0;
+  font-size: 1.25rem;
+  color: #f97316;
+}
+
+.customModalBasePrice {
+  margin: 0.25rem 0 0 0;
+  font-size: 0.875rem;
+  color: #94a3b8;
+}
+
+.customCloseButton {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s;
+}
+
+.customCloseButton:hover {
+  color: #fff;
+}
+
+.customSection {
+  margin-bottom: 1rem;
+}
+
+.customLabel {
+  display: block;
+  font-size: 0.85rem;
+  color: #cbd5e1;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
+.customTextarea {
+  width: 100%;
+  background-color: #020617;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+  color: #f8fafc;
+  font-size: 0.875rem;
+  outline: none;
+  resize: vertical;
+  min-height: 60px;
+  box-sizing: border-box;
+  transition: border-color 0.2s;
+}
+
+.customTextarea:focus {
+  border-color: #f97316;
+}
+
+/* Lista Extra (CustomizationExtrasList) */
+.customExtrasScrollContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 120px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.customExtraItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.55rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.customExtraNormal {
+  background-color: #020617;
+}
+
+.customExtraNormal:hover {
+  border-color: #475569;
+}
+
+.customExtraSelected {
+  background-color: rgba(249, 115, 22, 0.12);
+  border-color: #f97316;
+}
+
+.customExtraNameText {
+  color: #f8fafc;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.customBulletIndicator {
+  display: inline-block;
+  width: 14px;
+  text-align: center;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: #f97316;
+}
+
+.customExtraPriceText {
+  color: #f97316;
+  font-weight: bold;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+/* Controlli Quantità (QuantitySelector) */
+.customQuantityControls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.customQtyBtn {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background-color: #334155;
+  color: #fff;
+  border: none;
+  font-size: 1.2rem;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s;
+}
+
+.customQtyBtn:hover {
+  background-color: #475569;
+}
+
+.customQtyNumber {
+  font-size: 1.1rem;
+  font-weight: bold;
+  color: #fff;
+  min-width: 24px;
+  text-align: center;
+}
+
+/* Pulsanti d'azione */
+.customActionButtonsRow {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.customSecondaryButton {
+  background-color: #334155;
+  color: #fff;
+  border: none;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  font-weight: bold;
+  flex: 1;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.customSecondaryButton:hover {
+  background-color: #475569;
+}
+
+.customPrimaryButton {
+  background-color: #f97316;
+  color: #fff;
+  border: none;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  font-weight: bold;
+  flex: 2;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  transition: background-color 0.2s;
+}
+
+.customPrimaryButton:hover {
+  background-color: #ea580c;
+}
+
+.customQuantityBox {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.customQuantityLabel {
+  font-size: 0.9rem;
+  color: #cbd5e1;
+  font-weight: 600;
+}

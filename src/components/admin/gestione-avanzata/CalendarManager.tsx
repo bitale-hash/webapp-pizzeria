@@ -1,8 +1,9 @@
+// components/gestore/Panoramica/CalendarManager.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
-import styles from './panoramica.module.css';
-import DayModal from './sub-components/DayModal'; // Importa il modale separato
+import styles from './CalendarManager.module.css'; // 👈 Aggiornato al modulo specifico
+import DayModal from './sub-components/DayModal';
 
 interface CalendarException {
   id?: number;
@@ -185,37 +186,32 @@ export default function CalendarManager() {
   }
 
   return (
-    
-      <div className={styles.ingredientsSection}>
-        <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionHeading} style={{ textTransform: 'capitalize' }}>
-            📅 {monthName}
-          </h2>
-          <div className={styles.periodSelectorContainer}>
-            <button onClick={prevMonth} className={styles.categoryTabBtn}>▲ Mese Precedente</button>
-            <button onClick={nextMonth} className={styles.categoryTabBtn}>Mese Successivo ▼</button>
-          </div>
+    <div className={styles.ingredientsSection}>
+      <div className={styles.sectionHeader}>
+        <h2 className={`${styles.sectionHeading} ${styles.capitalizeHeading}`}>
+          📅 {monthName}
+        </h2>
+        <div className={styles.periodSelectorContainer}>
+          <button type="button" onClick={prevMonth} className={styles.categoryTabBtn}>▲ Mese Precedente</button>
+          <button type="button" onClick={nextMonth} className={styles.categoryTabBtn}>Mese Successivo ▼</button>
         </div>
-
-        <div className={styles.calendarWeekHeader}>
-          <div>lu</div><div>ma</div><div>me</div><div>gi</div><div>ve</div><div>sa</div><div>do</div>
-        </div>
-
-        <div className={styles.calendarGrid}>
-          {calendarCells}
-        </div>
-
-        {/* Modale estratto nel componente dedicato */}
-        {selectedDayModal && (
-          <DayModal
-            selectedDayModal={selectedDayModal}
-            setSelectedDayModal={setSelectedDayModal}
-            onSave={handleSaveModal}
-          />
-        )}
       </div>
 
-     
-    
+      <div className={styles.calendarWeekHeader}>
+        <div>lu</div><div>ma</div><div>me</div><div>gi</div><div>ve</div><div>sa</div><div>do</div>
+      </div>
+
+      <div className={styles.calendarGrid}>
+        {calendarCells}
+      </div>
+
+      {selectedDayModal && (
+        <DayModal
+          selectedDayModal={selectedDayModal}
+          setSelectedDayModal={setSelectedDayModal}
+          onSave={handleSaveModal}
+        />
+      )}
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 // src/components/gestore/opentab/OpenTabDetail.tsx
 import React from 'react';
 import { OpenTabOrder } from '@/src/hooks/useOpenTabs';
-import styles from '@/src/components/client/ClientHome.module.css';
+import styles from './opentab.module.css';
 
 interface OpenTabDetailProps {
   selectedOrder: OpenTabOrder | null;
@@ -78,7 +78,7 @@ export default function OpenTabDetail({
         <div className={styles.openTabSubmitContainer}>
           <button
             type="button"
-            onClick={onOpenConfirm}
+            onClick={ onOpenConfirm }
             className={styles.openTabSubmitButton}
           >
             💳 Incassa Selezionati (Paga Parziale)

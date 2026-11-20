@@ -1,0 +1,174 @@
+.consumptionSection {
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  min-height: 912px;
+}
+
+.sectionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #334155;
+  padding-bottom: 0.75rem;
+}
+
+.sectionTitle {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.badgeCount {
+  background-color: #0f172a;
+  color: #38bdf8;
+  font-size: 0.8rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 9999px;
+  font-weight: 700;
+  border: 1px solid #334155;
+  white-space: nowrap;
+}
+
+.noDataText {
+  color: #94a3b8;
+  text-align: center;
+  padding: 1.5rem 0;
+  margin: 0;
+  font-style: italic;
+}
+
+.loadingContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  color: #94a3b8;
+  min-height: 180px;
+}
+
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid #334155;
+  border-top-color: #38bdf8;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.messageBoxError {
+  background-color: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+  padding: 0.85rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.consumptionListContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 740px;
+  max-height: 912px;
+  overflow-y: auto;
+  padding-right: 0.3rem;
+}
+
+.consumptionRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  background-color: #0f172a;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid #334155;
+  border-left: 4px solid #38bdf8;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.ingredientInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 140px;
+}
+
+.ingredientMainText {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: #f8fafc;
+}
+
+.ingredientPrice {
+  color: #94a3b8;
+  font-weight: 400;
+  font-size: 0.82rem;
+}
+
+.consumptionDetailsRow {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-left: auto;
+}
+
+.textRight {
+  text-align: right;
+}
+
+.unitLabel {
+  color: #94a3b8;
+  font-size: 0.75rem;
+}
+
+.revenueText {
+  font-weight: 700;
+  color: #34d399;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 600px) {
+  .consumptionSection {
+    min-height: auto;
+  }
+
+  .consumptionListContainer {
+    min-height: auto;
+    max-height: 520px;
+  }
+
+  .consumptionRow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .consumptionDetailsRow {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+    padding-top: 0.5rem;
+    border-top: 1px dashed #334155;
+  }
+
+  .textRight {
+    text-align: left;
+  }
+}

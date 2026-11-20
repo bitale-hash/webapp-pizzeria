@@ -1,10 +1,5 @@
-.container {
-  background: #f8fafc;
-  color: #1e293b;
-  font-family: system-ui, -apple-system, sans-serif;
-}
-
-/* PRESENTATION SECTION */
+/* chi-siamo.module.css */
+ 
 .presentationSection {
   max-width: 1200px;
   margin: 0 auto;
@@ -85,23 +80,6 @@
   background-image: linear-gradient(rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.85)), var(--booking-bg);
 }
 
-.bookingContainer {
-  max-width: 800px;
-  margin: 0 auto;
-}
-
-.bookingTitle {
-  font-size: 2.5rem;
-  font-weight: 800;
-  margin-bottom: 1rem;
-}
-
-.bookingDescription {
-  font-size: 1.2rem;
-  margin-bottom: 2.5rem;
-  opacity: 0.9;
-}
-
 .bookingButton {
   background: #25d366;
   color: #fff;
@@ -130,22 +108,6 @@
   grid-template-columns: 1.2fr 1fr;
   gap: 2.5rem;
   margin-bottom: 3rem;
-}
-
-.cardBox {
-  background: #fff;
-  padding: 2.5rem;
-  border-radius: 16px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-}
-
-.cardTitle {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #0f172a;
-  margin-bottom: 1.5rem;
-  border-bottom: 2px solid #f1f5f9;
-  padding-bottom: 0.75rem;
 }
 
 .hoursList {

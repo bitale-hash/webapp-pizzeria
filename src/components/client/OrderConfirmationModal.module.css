@@ -1,0 +1,145 @@
+/* OrderConfirmationModal.module.css */
+
+.modalOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(2, 6, 23, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 1rem;
+  backdrop-filter: blur(4px);
+}
+
+.customModalCard {
+  background-color: #1e293b;
+  color: #f8fafc;
+  padding: 1.5rem;
+  border-radius: 12px;
+  max-width: 460px;
+  width: 95%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+  border: 1px solid #334155;
+  overflow-y: auto;
+}
+
+.customModalTitle {
+  margin: 0;
+  font-size: 1.25rem;
+  color: #f97316;
+}
+
+.confirmationTitle {
+  text-align: center;
+  margin-bottom: 0.2rem;
+}
+
+.successIcon {
+  font-size: 3rem;
+  margin-bottom: 0.2rem;
+  text-align: center;
+}
+
+.orderNumber {
+  color: #38bdf8;
+  font-weight: 600;
+  font-size: 0.95rem;
+  margin-bottom: 1.2rem;
+  text-align: center;
+}
+
+.timeRangeBox {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+  text-align: left;
+}
+
+.timeIcon {
+  font-size: 1.8rem;
+}
+
+.timeLabel {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 0;
+}
+
+.timeValue {
+  font-size: 0.95rem;
+  color: #f1f5f9;
+  margin: 0.2rem 0 0 0;
+  line-height: 1.4;
+}
+
+.orderDetails {
+  background: #0f172a;
+  border-radius: 12px;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+  text-align: left;
+}
+
+.orderDetails h4 {
+  margin: 0 0 0.8rem 0;
+  font-size: 0.9rem;
+  color: #cbd5e1;
+  border-bottom: 1px solid #1e293b;
+  padding-bottom: 0.5rem;
+}
+
+.itemsList {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.8rem 0;
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.itemsList li {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  margin-bottom: 0.4rem;
+  color: #cbd5e1;
+}
+
+.totalRow {
+  display: flex;
+  justify-content: space-between;
+  font-weight: bold;
+  font-size: 0.95rem;
+  border-top: 1px solid #334155;
+  padding-top: 0.6rem;
+  color: #38bdf8;
+}
+
+.productButton {
+  background-color: #f97316;
+  color: #fff;
+  border: none;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  font-weight: bold;
+  width: 100%;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.productButton:hover {
+  background-color: #ea580c;
+}

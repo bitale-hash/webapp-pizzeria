@@ -1,3 +1,5 @@
+
+//context/GeneralContext.tsx
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
@@ -106,25 +108,32 @@ export const GeneralProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (newData.facebook !== undefined) formData.append('facebook', newData.facebook);
       if (newData.instagram !== undefined) formData.append('instagram', newData.instagram);
       if (newData.whatsapp !== undefined) formData.append('whatsapp', newData.whatsapp);
-      
+
       if (newData.openingHours !== undefined) {
         formData.append('openingHours', JSON.stringify(newData.openingHours));
       }
 
-      // Aggiungiamo i file binari reali (esattamente come fai per i prodotti!)
+      // Aggiungiamo i file binari reali oppure il flag di rimozione se il campo è stato svuotato
       if (newData.presentationImageFile) {
         formData.append('presentationImage', newData.presentationImageFile);
+      } else if (newData.presentationImage === '') {
+        formData.append('removePresentationImage', 'true');
       }
+
       if (newData.bookingBgImageFile) {
         formData.append('bookingBgImage', newData.bookingBgImageFile);
+      } else if (newData.bookingBgImage === '') {
+        formData.append('removeBookingBgImage', 'true');
       }
+
       if (newData.footerLogoFile) {
         formData.append('footerLogo', newData.footerLogoFile);
+      } else if (newData.footerLogo === '') {
+        formData.append('removeFooterLogo', 'true');
       }
 
       const response = await fetch('/api/general', {
         method: 'POST',
-       
         // Nota: nessun 'Content-Type' impostato manualmente, ci pensa il browser con il FormData
         body: formData,
       });
@@ -136,10 +145,10 @@ export const GeneralProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
 
       // Aggiorniamo lo stato locale con i dati restituiti dal server
-      setGeneralData(prev => ({
+      setGeneralData((prev) => ({
         ...prev,
         ...newData,
-        ...(result.data || {})
+        ...(result.data || {}),
       }));
     } catch (error) {
       console.error('Errore nel salvataggio sul database:', error);

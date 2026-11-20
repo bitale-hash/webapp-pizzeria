@@ -1,0 +1,127 @@
+/* CheckoutSchedule.module.css */
+
+/* PickupScheduleSection */
+.fixedTimeBanner {
+  background-color: rgba(249, 115, 22, 0.1);
+  border: 1px solid #f97316;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  text-align: center;
+  margin: 0.5rem 0;
+}
+
+.fixedTimeText {
+  margin: 0;
+  color: #f97316;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.pickupSlotContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+.pickupSlotLabel {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #f97316;
+}
+
+.slotSelect {
+  width: 100%;
+  background-color: #020617;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 0.55rem 0.75rem;
+  color: #ffffff;
+  font-size: 0.9rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.slotSelect:focus {
+  border-color: #f97316;
+}
+
+/* OrderTypeSelector */
+.loadingText {
+  color: #94a3b8;
+  font-size: 0.9rem;
+}
+
+.selectorBox {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  background-color: #1e293b;
+  border-radius: 8px;
+  border: 1px solid #334155;
+}
+
+.selectorTitle {
+  color: #f8fafc;
+  font-weight: bold;
+  font-size: 0.95rem;
+}
+
+.optionsList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.optionLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  color: #f1f5f9;
+}
+
+.radioInput {
+  accent-color: #f97316;
+  cursor: pointer;
+}
+
+.optionTitle {
+  font-weight: 500;
+}
+
+.optionDesc {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  margin: 0;
+}
+
+.dynamicFieldGroup {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.dynamicFieldLabel {
+  font-size: 0.85rem;
+  color: #cbd5e1;
+  font-weight: bold;
+}
+
+.dynamicFieldInput {
+  padding: 0.5rem 0.65rem;
+  background-color: #0f172a;
+  border: 1px solid #475569;
+  color: #ffffff;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.dynamicFieldInput:focus {
+  border-color: #f97316;
+}
