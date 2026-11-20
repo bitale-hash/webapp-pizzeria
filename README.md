@@ -25,42 +25,44 @@
 
 
 
-## 🚀 FUNZIONALITA' PRINCIPALI (FEATURES)
+## ✨ FUNZIONALITA' PRINCIPALI (Features)
 
-La piattaforma è un ecosistema gestionale completo e avanzato per ristoranti e pizzerie, strutturato in moduli specializzati per ogni ruolo operativo:
+La piattaforma è un ecosistema gestionale completo per ristoranti e pizzerie, strutturato in moduli specializzati per ogni ruolo operativo:
 
 ### 👥 1. Sistema Multi-Ruolo & Sviluppo
-- **Profili Dedicati:** Accesso profilato e sicuro per *Cliente*, *Pizzaiolo*, *Corriere (Rider)*, *Cameriere*, *Gestore* e *Admin*.
-- **Dev Bar Integrata:** Barra di controllo rapido per il cambio istantaneo dei ruoli e dei contesti di navigazione durante i test di sviluppo.
-- **Controlli di Convalida Globale:** Sistemi di sicurezza e validazione integrati attivati automaticamente a ogni invio ordine (da qualsiasi profilo).
+* **Profili Dedicati:** Accesso profilato per Cliente, Pizzaiolo, Corriere (Rider), Cameriere, Gestore e Admin.
+* **Dev Bar Integrata:** Barra di controllo rapido per il cambio istantaneo dei ruoli e dei contesti di navigazione durante i test e lo sviluppo.
+* **Controlli di Convalida Globale:** Sistemi di sicurezza e validazione integrati attivati automaticamente a ogni invio ordine da qualsiasi profilo.
 
 ### 🛒 2. Area Clienti, Carrello & Vetrina
-- **Gestione Carrello Intelligente:** Calcolo automatico e dinamico degli orari di ritiro disponibili al momento dell'ordine (accessibile da profilo cliente, gestore o cameriere).
-- **Pagina "I Miei Ordini":** Sezione dedicata nel profilo cliente per monitorare in tempo reale lo stato degli ordini effettuati.
-- **Pagina "Chi Siamo":** Vetrina pubblica personalizzabile direttamente dal pannello di controllo dell'amministratore.
+* **Gestione Carrello Intelligente:** Calcolo automatico e dinamico degli orari di ritiro disponibili al momento dell'ordine (accessibile da profilo cliente, gestore o cameriere).
+* **Pagina "I Miei Ordini":** Sezione dedicata nel profilo cliente per monitorare in tempo reale lo stato degli ordini effettuati.
+* **Pagina "Chi Siamo":** Vetrina pubblica personalizzabile direttamente dal pannello di controllo dell'amministratore.
 
-### 🍳 3. KDS Cucina & Reparti di Produzione (Admin / Pizzaiolo)
-- **Reparti di Produzione Configurabili (Admin):** Creazione e gestione dei reparti associando parametri di tempo e capacità al ciclo di produzione (es. *10 pizze ogni quarto d'ora*).
-- **Flusso Ordini in Tempo Real:** Gestione visiva delle comande con transizioni di stato (*In Attesa* ➔ *In Preparazione* ➔ *Nel Forno* ➔ *Pronto*).
-- **Smistamento Automatico:** Filtraggio e assegnazione automatica degli ordini agli schermi KDS dei reparti competenti.
+### 🍳 3. KDS Cucina & Reparti di Produzione ( Pizzaiolo/ Admin)
+* **Reparti di Produzione Configurabili:** Creazione e gestione dei reparti associando parametri di tempo e capacità al ciclo di produzione (es. 10 pizze ogni quarto d'ora).
+* **Flusso Ordini in Tempo Reale:** Gestione visiva delle comande con transizioni di stato (`In Attesa` ➔ `In Preparazione` ➔ `Nel Forno` ➔ `Pronto`).
+* **Smistamento Automatico:** Filtraggio e assegnazione automatica degli ordini agli schermi KDS dei reparti competenti.
 
 ### 📍 4. Sala e Consegne (Camerieri & Corrieri)
-- **Dashboard Sala (Camerieri):** Gestione dei tavoli e inserimento di nuove ordinazioni. Gli ordini inseriti dal cameriere vengono registrati come **non pagati**, a differenza di quelli online (Client) o da cassa (Gestore) che risultano **già pagati**.
-- **Dashboard Rider (Corrieri):** Selezione multipla di ordini pronti da consegnare e attivazione della **navigazione automatica**: un sistema intelligente calcola il percorso ottimale per consegnare tutti gli ordini in sequenza e gestire il rientro alla pizzeria.
+* **Dashboard Sala (Camerieri):** Gestione dei tavoli e inserimento di nuove ordinazioni. Gli ordini inseriti dal cameriere vengono registrati come non pagati, a differenza di quelli online (Cliente) o da cassa (Gestore) che risultano già pagati.
+* **Dashboard Rider (Corrieri):** Selezione multipla degli ordini pronti da consegnare e attivazione della navigazione automatica con calcolo del percorso ottimale per le consegne in sequenza e il rientro in pizzeria.
 
-### 📊 5. Dashboard Amministrativa & Gestione Menu (Admin)
-- **Ordinamento Dinamico del Menu:** Possibilità di riordinare liberamente categorie e prodotti (spostandoli in alto o in basso) per definire l'alberatura del menu attuale.
-- **Anagrafica Ingredienti & Allergeni:** Assegnazione di prezzi agli ingredienti, segnalazione di allergeni e calcolo della spesa sostenuta, i cui dati economici vengono trasmessi e visualizzati nel profilo del gestore.
+### 📊 5. Dashboard Amministrativa & Gestione Avanzata (Admin)
+* **CRUD Categorie, Prodotti e Ingredienti:** Creazione, modifica, visualizzazione ed eliminazione completa di categorie del menu, prodotti e ingredienti.
+* **Gestione Avanzata Consolidata:** Modulo unificato che raggruppa **Riepilogo Finanziario & Margini** (`FinancialSummary`), **Top Prodotti Più Venduti** (`SalesTopList`), **Calendario Orari & Chiusure Straordinarie** (`CalendarManager`) e **Gestione Ingredienti per Categoria** (`CategoryIngredientManager`).
+* **Ordinamento Dinamico del Menu:** Riordino libero di categorie e prodotti per definire la struttura del menu in tempo reale.
+* **Anagrafica Ingredienti & Allergeni:** Assegnazione dei prezzi al kg agli ingredienti, segnalazione di allergeni e calcolo automatico dei costi di produzione.
 
-### ⚙️ 6. Configurazioni di Sistema & Logistica (Admin & Gestore)
-- **Tipi di Ritiro e Servizio:** Abilitazione o disabilitazione modulare dei canali di vendita (ritiro alla cassa, servizio al tavolo, asporto e consegna a domicilio).
-- **Calendario Chiusure Straordinarie (Gestore):** Gestione visiva del calendario per pianificare giorni di chiusura, ferie o variazioni straordinarie dell'attività.
+### ⚙️ 6. Configurazioni di Sistema & Calendario (Admin)
+* **Tipi di Ritiro e Servizio:** Abilitazione o disabilitazione modulare dei canali di vendita (ritiro alla cassa, servizio al tavolo, asporto e consegna a domicilio).
+* **Calendario Orari & Chiusure Straordinarie:** Gestione visiva del calendario settimanale e pianificazione di giorni di chiusura, ferie o aperture straordinarie dell'attività.
 
-### 💰 7. Gestione Operativa, Cassa, Magazzino & Finanze (Gestore)
-- **Open Tab:** Pagina dedicata alla gestione dei conti aperti e dei **pagamenti parziali**.
-- **Controllo Scorte e Blocco Automatico:** Segnalazione di un ingrediente come esaurito con blocco automatico e in tempo reale di tutti i prodotti del menu che lo contengono.
-- **Consumi Differenziati per Categoria:** Assegnazione di grammature e consumi specifici in base alla categoria (es. una porzione di patatine da 100g per le pizze e da 70g per i panini).
-- **Report e Analisi Finanziarie:** Calcolo avanzato del consumo degli ingredienti, della spesa totale, dell'incasso totale e dell'utile netto di esercizio.
+### 💰 7. Gestione Operativa, Cassa, Gestione Ingredienti & Finanze (Gestore & Admin)
+* **Open Tab:** Gestione dei conti aperti al tavolo e dei pagamenti parziali.
+* **Gestione Ingredienti & Consumo:** Monitoraggio dettagliato del consumo ingredienti (base + extra), con grammature differenziate per categoria (es. grammatura dedicata per pizze rispetto a panini o fritti).
+* **Controllo Scorte e Blocco Automatico:** Segnalazione di un ingrediente come esaurito con blocco automatico e immediato di tutti i prodotti del menu che lo contengono.
+* **Report e Analisi Finanziarie:** Calcolo in tempo reale di incassi, costi stimati degli ingredienti e utile netto.
 
 
 
