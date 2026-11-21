@@ -4,19 +4,7 @@
 import { useState, useEffect } from 'react';
 import styles from './CalendarManager.module.css'; // 👈 Aggiornato al modulo specifico
 import DayModal from './sub-components/DayModal';
-
-interface CalendarException {
-  id?: number;
-  date: string;
-  isClosed: boolean;
-  hasLunch: boolean;
-  lunchOpen?: string | null;
-  lunchClose?: string | null;
-  hasDinner: boolean;
-  dinnerOpen?: string | null;
-  dinnerClose?: string | null;
-  reason?: string | null;
-}
+import { getDayData, type CalendarException } from '../../../util/calendarUtils';
 
 export default function CalendarManager() {
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -49,54 +37,6 @@ export default function CalendarManager() {
 
   const nextMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
   const prevMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
-
-  const getDayData = (dateString: string, dayOfWeekIndex: number): CalendarException => {
-    const found = exceptions.find((ex) => ex.date === dateString);
-    if (found) return found;
-
-    const daysMap = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-    const dayKey = daysMap[dayOfWeekIndex];
-
-    let standardConfig = {
-      hasLunch: true,
-      lunchOpen: '12:00',
-      lunchClose: '15:00',
-      hasDinner: true,
-      dinnerOpen: '19:00',
-      dinnerClose: '23:00',
-    };
-
-    const rawSchedule = settings[`schedule_${dayKey}`];
-    if (rawSchedule) {
-      try {
-        const parsed = JSON.parse(rawSchedule);
-        standardConfig = {
-          hasLunch: parsed.hasLunch ?? true,
-          lunchOpen: parsed.lunchOpen || '12:00',
-          lunchClose: parsed.lunchClose || '15:00',
-          hasDinner: parsed.hasDinner ?? true,
-          dinnerOpen: parsed.dinnerOpen || '19:00',
-          dinnerClose: parsed.dinnerClose || '23:00',
-        };
-      } catch (e) {
-        console.error(`Errore parsing JSON per schedule_${dayKey}:`, e);
-      }
-    }
-
-    const isClosedStandard = !standardConfig.hasLunch && !standardConfig.hasDinner;
-
-    return {
-      date: dateString,
-      isClosed: isClosedStandard,
-      hasLunch: standardConfig.hasLunch,
-      lunchOpen: standardConfig.lunchOpen,
-      lunchClose: standardConfig.lunchClose,
-      hasDinner: standardConfig.hasDinner,
-      dinnerOpen: standardConfig.dinnerOpen,
-      dinnerClose: standardConfig.dinnerClose,
-      reason: '',
-    };
-  };
 
   const handleSaveModal = async (finalData: CalendarException) => {
     try {
@@ -144,7 +84,7 @@ export default function CalendarManager() {
     let jsDay = currentLoopDate.getDay() - 1;
     if (jsDay === -1) jsDay = 6;
 
-    const dayData = getDayData(dateString, jsDay);
+    const dayData = getDayData(dateString, jsDay, exceptions, settings);
     const isEffectivelyClosed = dayData.isClosed || (!dayData.hasLunch && !dayData.hasDinner);
 
     calendarCells.push(

@@ -215,6 +215,13 @@ export default function Navbar() {
               >
                 Gestione Avanzata
               </button>
+              <button 
+                type="button"
+                className={styles.navLinkBtn}
+                onClick={() => router.push('/admin/PromoEFedelta')}
+              >
+                Promo & Fedeltà
+              </button>
             </>
           )}
         </div>

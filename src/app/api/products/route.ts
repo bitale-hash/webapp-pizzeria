@@ -1,3 +1,4 @@
+//  src/app/api/products/route.ts
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../lib/prisma'; // Oppure usa il percorso relativo corretto es. '../../../lib/prisma'
 import { writeFile } from 'fs/promises';

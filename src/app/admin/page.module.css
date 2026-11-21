@@ -9,8 +9,8 @@
 
 @media (max-width: 768px) {
   .formGrid {
-    grid-template-columns: 1fr;
-  }
+  grid-template-columns: 1fr;
+}
 }
 
 .buttonDanger {
@@ -90,6 +90,7 @@
 .buttonToggle:hover {
   background-color: #334155;
 }
+
 .pageContainer {
   max-width: 1600px;
   margin: 0 auto;
@@ -118,4 +119,4 @@
   margin-bottom: 1rem;
   color: #f8fafc;
   font-weight: bold;
-}
+} 
