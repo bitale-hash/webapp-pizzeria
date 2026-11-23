@@ -1,11 +1,10 @@
-// src/app/page.tsx
 'use client';
 
 import { useMenuLogic } from '@/src/hooks/useMenuLogic';
 import { useGuestCheckout } from '@/src/hooks/useGuestCheckout';
-import MenuHeader from '../components/UserNotLoggedIn/MenuHeader';
-import MenuCategories from '../components/UserNotLoggedIn/MenuCategories';
-import ProductModal from '../components/UserNotLoggedIn/ProductModal';
+import MenuHeader from '../components/client/MenuHeader';
+import CategoryAccordion from '@/src/components/client/CategoryAccordion';
+import ProductCustomizationModal from '@/src/components/client/ProductCustomizationModal';
 import CartModal from '../components/client/CartModal';
 
 import styles from './MenuPage.module.css';
@@ -13,7 +12,6 @@ import styles from './MenuPage.module.css';
 export default function UserNotLoggedInPage() {
   const {
     user,
-    menu,
     categories,
     loading,
     openCategories,
@@ -31,6 +29,8 @@ export default function UserNotLoggedInPage() {
     pickupTime,
     setPickupTime,
     availablePickupSlots,
+    ingredientsMap,
+    productsByCategory,
     isProductAvailable,
     toggleCategory,
     handleProductClick,
@@ -40,7 +40,7 @@ export default function UserNotLoggedInPage() {
     removeFromCart,
     totalPrice,
     clearCart,
-    totalCartItemsCount
+    totalCartItemsCount,
   } = useMenuLogic();
 
   const { handleSendOrderForGuest } = useGuestCheckout(
@@ -58,28 +58,41 @@ export default function UserNotLoggedInPage() {
 
   return (
     <main className="container">
-      <MenuHeader 
-        totalCartItemsCount={totalCartItemsCount} 
-        onOpenCart={() => setIsCartOpen(true)} 
+      <MenuHeader
+        title="Il Nostro Menu"
+        subtitle="Scegli tra le nostre specialità e componi il tuo carrello"
+        totalCartItemsCount={totalCartItemsCount}
+        onOpenCart={() => setIsCartOpen(true)}
       />
 
-      <MenuCategories
-        categories={categories}
-        menu={menu}
-        openCategories={openCategories}
-        toggleCategory={toggleCategory}
-        isProductAvailable={isProductAvailable}
-        handleProductClick={handleProductClick}
-      />
+      <div className={styles.categoriesContainer}>
+        {categories.map((category) => {
+          const isOpen = openCategories[category.id];
+          const categoryProducts = productsByCategory[category.slug] || [];
+
+          return (
+            <CategoryAccordion
+              key={category.id}
+              category={category}
+              isOpen={isOpen}
+              categoryProducts={categoryProducts}
+              ingredientsMap={ingredientsMap}
+              isProductAvailable={isProductAvailable}
+              onToggleCategory={toggleCategory}
+              onProductClick={handleProductClick}
+            />
+          );
+        })}
+      </div>
 
       {selectedProduct && (
-        <ProductModal 
-          product={selectedProduct}
+        <ProductCustomizationModal
+          selectedProduct={selectedProduct}
           notes={notes}
           setNotes={setNotes}
           availableExtras={availableExtras}
           selectedExtras={selectedExtras}
-          onToggleExtra={handleToggleExtra}
+          handleToggleExtra={handleToggleExtra}
           quantity={quantity}
           setQuantity={setQuantity}
           onClose={() => setSelectedProduct(null)}
@@ -94,11 +107,11 @@ export default function UserNotLoggedInPage() {
         updateQuantity={updateQuantity}
         removeFromCart={removeFromCart}
         totalPrice={totalPrice}
-        pickupTime={pickupTime}  
+        pickupTime={pickupTime}
         setPickupTime={setPickupTime}
-        availablePickupSlots={availablePickupSlots}  
+        availablePickupSlots={availablePickupSlots}
         user={user}
-        sendOrder={handleSendOrderForGuest} 
+        sendOrder={handleSendOrderForGuest}
       />
     </main>
   );

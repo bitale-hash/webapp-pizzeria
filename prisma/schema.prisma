@@ -161,3 +161,37 @@ model calendar_exception {
   reason      String?  // Motivazione (es. "Festività", "Ferie")
   updatedAt   DateTime @updatedAt
 }
+
+model ProductDiscount {
+  id              Int       @id @default(autoincrement())
+  name            String
+  discountPercent Int       @map("discount_percent")
+  targetType      String    @map("target_type") // "ALL" | "CATEGORY" | "PRODUCT"
+  targetIds       String[]  @default([]) @map("target_ids")
+  daysOfWeek      Int[]     @default([]) @map("days_of_week")
+  validTo         DateTime? @map("valid_to")
+  bannerText      String?   @map("banner_text")
+  isActive        Boolean   @default(true) @map("is_active")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@map("product_discounts")
+}
+
+model CouponTemplate {
+  id             Int      @id @default(autoincrement())
+  title          String
+  description    String?
+  discountAmount Decimal  @map("discount_amount") @db.Decimal(6, 2)
+  minOrderAmount Decimal  @default(0) @map("min_order_amount") @db.Decimal(6, 2)
+  validityDays   Int      @default(14) @map("validity_days")
+  source         String   // "REWARD_STORE" | "RE_ENGAGEMENT" | "PROMO"
+  pointsCost     Int?     @map("points_cost")
+  inactiveDays   Int?     @map("inactive_days")
+  cooldownDays   Int?     @map("cooldown_days")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("coupon_templates")
+}

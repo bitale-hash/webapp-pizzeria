@@ -1,6 +1,7 @@
+//src/components/admin/promo-e-fedelta/CouponTemplatesManager.tsx
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import styles from "./sconti.module.css";
 import { CouponSource, CouponTemplate } from "../../../types/promo";
 
@@ -31,6 +32,10 @@ export function CouponTemplatesManager({
   const [cooldownDays, setCooldownDays] = useState<number>(90);
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    setTemplates(initialTemplates);
+  }, [initialTemplates]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
@@ -39,9 +44,9 @@ export function CouponTemplatesManager({
       const created = await onCreate({
         title: title.trim(),
         description: description.trim() || null,
-        discountAmount,
-        minOrderAmount,
-        validityDays,
+        discountAmount: Number.isFinite(discountAmount) && discountAmount > 0 ? discountAmount : 5,
+        minOrderAmount: Number.isFinite(minOrderAmount) && minOrderAmount >= 0 ? minOrderAmount : 0,
+        validityDays: Number.isFinite(validityDays) && validityDays > 0 ? validityDays : 14,
         source,
         pointsCost: source === "REWARD_STORE" ? pointsCost : null,
         inactiveDays: source === "RE_ENGAGEMENT" ? inactiveDays : null,
@@ -53,6 +58,27 @@ export function CouponTemplatesManager({
       setDescription("");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleToggleItem = async (c: CouponTemplate) => {
+    const prevList = templates;
+    const next = !c.isActive;
+    setTemplates((prev) => prev.map((x) => (x.id === c.id ? { ...x, isActive: next } : x)));
+    try {
+      await onToggle(c.id, next);
+    } catch {
+      setTemplates(prevList);
+    }
+  };
+
+  const handleDeleteItem = async (id: string) => {
+    const prevList = templates;
+    setTemplates((prev) => prev.filter((x) => x.id !== id));
+    try {
+      await onDelete(id);
+    } catch {
+      setTemplates(prevList);
     }
   };
 
@@ -142,8 +168,11 @@ export function CouponTemplatesManager({
                   step={0.5}
                   className="input"
                   style={{ width: "90px" }}
-                  value={discountAmount}
-                  onChange={(e) => setDiscountAmount(Number(e.target.value))}
+                  value={Number.isNaN(discountAmount) ? "" : discountAmount}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setDiscountAmount(Number.isNaN(val) ? 0 : val);
+                  }}
                 />
               </div>
             </div>
@@ -157,8 +186,11 @@ export function CouponTemplatesManager({
                   step={1}
                   className="input"
                   style={{ maxWidth: "140px" }}
-                  value={minOrderAmount}
-                  onChange={(e) => setMinOrderAmount(Number(e.target.value))}
+                  value={Number.isNaN(minOrderAmount) ? "" : minOrderAmount}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setMinOrderAmount(Number.isNaN(val) ? 0 : val);
+                  }}
                 />
               </div>
 
@@ -169,8 +201,11 @@ export function CouponTemplatesManager({
                   min={1}
                   className="input"
                   style={{ maxWidth: "140px" }}
-                  value={validityDays}
-                  onChange={(e) => setValidityDays(Number(e.target.value))}
+                  value={Number.isNaN(validityDays) ? "" : validityDays}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setValidityDays(Number.isNaN(val) ? 0 : val);
+                  }}
                 />
               </div>
             </div>
@@ -184,8 +219,11 @@ export function CouponTemplatesManager({
                   step={10}
                   className="input"
                   style={{ maxWidth: "160px" }}
-                  value={pointsCost}
-                  onChange={(e) => setPointsCost(Number(e.target.value))}
+                  value={Number.isNaN(pointsCost) ? "" : pointsCost}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setPointsCost(Number.isNaN(val) ? 0 : val);
+                  }}
                 />
               </div>
             )}
@@ -199,8 +237,11 @@ export function CouponTemplatesManager({
                     min={7}
                     className="input"
                     style={{ maxWidth: "140px" }}
-                    value={inactiveDays}
-                    onChange={(e) => setInactiveDays(Number(e.target.value))}
+                    value={Number.isNaN(inactiveDays) ? "" : inactiveDays}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setInactiveDays(Number.isNaN(val) ? 0 : val);
+                    }}
                   />
                 </div>
                 <div>
@@ -210,8 +251,11 @@ export function CouponTemplatesManager({
                     min={30}
                     className="input"
                     style={{ maxWidth: "140px" }}
-                    value={cooldownDays}
-                    onChange={(e) => setCooldownDays(Number(e.target.value))}
+                    value={Number.isNaN(cooldownDays) ? "" : cooldownDays}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setCooldownDays(Number.isNaN(val) ? 0 : val);
+                    }}
                   />
                 </div>
               </div>
@@ -223,7 +267,6 @@ export function CouponTemplatesManager({
           </form>
         </section>
 
-        {/* Colonna destra: tutti i coupon creati */}
         <aside className="card">
           <div className="flex-between">
             <h3 className="cardTitle" style={{ marginBottom: 0 }}>
@@ -281,23 +324,14 @@ export function CouponTemplatesManager({
                     <button
                       type="button"
                       className="buttonToggle"
-                      onClick={async () => {
-                        const next = !c.isActive;
-                        setTemplates((prev) =>
-                          prev.map((x) => (x.id === c.id ? { ...x, isActive: next } : x))
-                        );
-                        await onToggle(c.id, next);
-                      }}
+                      onClick={() => handleToggleItem(c)}
                     >
                       {c.isActive ? "Disattiva" : "Attiva"}
                     </button>
                     <button
                       type="button"
                       className="buttonDanger"
-                      onClick={async () => {
-                        setTemplates((prev) => prev.filter((x) => x.id !== c.id));
-                        await onDelete(c.id);
-                      }}
+                      onClick={() => handleDeleteItem(c.id)}
                     >
                       Elimina
                     </button>

@@ -1,4 +1,4 @@
-//  src/components/admin/promo-e-fedelta/ProductDiscountsManager.tsx
+//src/components/admin/promo-e-fedelta/ProductDiscountsManager.tsx
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -79,6 +79,10 @@ export function ProductDiscountsManager({
   const [bannerText, setBannerText] = useState("");
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    setItems(initialDiscounts);
+  }, [initialDiscounts]);
+
   const toggleDay = (dayId: number) => {
     setDaysOfWeek((prev) =>
       prev.includes(dayId) ? prev.filter((d) => d !== dayId) : [...prev, dayId].sort()
@@ -123,7 +127,7 @@ export function ProductDiscountsManager({
     try {
       const created = await onCreate({
         name: name.trim(),
-        discountPercent,
+        discountPercent: Number.isFinite(discountPercent) && discountPercent > 0 ? discountPercent : 15,
         targetType,
         targetIds: targetType === "ALL" ? [] : targetIds,
         daysOfWeek,
@@ -142,6 +146,27 @@ export function ProductDiscountsManager({
       setSearchQuery("");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleToggleItem = async (d: ProductDiscount) => {
+    const prevItems = items;
+    const next = !d.isActive;
+    setItems((prev) => prev.map((x) => (x.id === d.id ? { ...x, isActive: next } : x)));
+    try {
+      await onToggle(d.id, next);
+    } catch {
+      setItems(prevItems);
+    }
+  };
+
+  const handleDeleteItem = async (id: string) => {
+    const prevItems = items;
+    setItems((prev) => prev.filter((x) => x.id !== id));
+    try {
+      await onDelete(id);
+    } catch {
+      setItems(prevItems);
     }
   };
 
@@ -212,8 +237,11 @@ export function ProductDiscountsManager({
                   max={90}
                   className="input"
                   style={{ width: "88px" }}
-                  value={discountPercent}
-                  onChange={(e) => setDiscountPercent(Number(e.target.value))}
+                  value={Number.isNaN(discountPercent) ? "" : discountPercent}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setDiscountPercent(Number.isNaN(val) ? 0 : val);
+                  }}
                 />
               </div>
             </div>
@@ -411,23 +439,14 @@ export function ProductDiscountsManager({
                     <button
                       type="button"
                       className="buttonToggle"
-                      onClick={async () => {
-                        const next = !d.isActive;
-                        setItems((prev) =>
-                          prev.map((x) => (x.id === d.id ? { ...x, isActive: next } : x))
-                        );
-                        await onToggle(d.id, next);
-                      }}
+                      onClick={() => handleToggleItem(d)}
                     >
                       {d.isActive ? "Disattiva" : "Attiva"}
                     </button>
                     <button
                       type="button"
                       className="buttonDanger"
-                      onClick={async () => {
-                        setItems((prev) => prev.filter((x) => x.id !== d.id));
-                        await onDelete(d.id);
-                      }}
+                      onClick={() => handleDeleteItem(d.id)}
                     >
                       Elimina
                     </button>
