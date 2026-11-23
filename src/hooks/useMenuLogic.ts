@@ -1,49 +1,112 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePizzeria, MenuItem } from '../context/PizzeriaContext';
 import { useCart } from '../context/CartContext';
+import {
+  calculateProductDiscount,
+  type ActiveProductDiscount,
+  type AppliedDiscountResult,
+} from '../lib/discounts';
 
 export function useMenuLogic() {
   const { user } = useAuth();
   const { menu, categories, ingredients, isProductAvailable } = usePizzeria();
-  const { cart, addToCart, updateQuantity, removeFromCart, totalPrice, sendOrder, availablePickupSlots, clearCart } = useCart();
-  
+  const {
+    cart,
+    addToCart,
+    updateQuantity,
+    removeFromCart,
+    totalPrice,
+    sendOrder,
+    availablePickupSlots,
+    clearCart,
+  } = useCart();
+
   const [loading, setLoading] = useState<boolean>(true);
   const [openCategories, setOpenCategories] = useState<{ [key: number]: boolean }>({});
+  const [productDiscounts, setProductDiscounts] = useState<ActiveProductDiscount[]>([]);
 
   const [selectedProduct, setSelectedProduct] = useState<MenuItem | null>(null);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
   const [quantity, setQuantity] = useState<number>(1);
   const [notes, setNotes] = useState<string>('');
   const [selectedExtras, setSelectedExtras] = useState<{ id: number; name: string; price: number }[]>([]);
-  
-  const [pickupTime, setPickupTime] = useState<string>('ASAP'); 
+
+  const [pickupTime, setPickupTime] = useState<string>('ASAP');
+
+  // Carica gli sconti prodotto attivi dal DB
+  useEffect(() => {
+    let active = true;
+    async function loadDiscounts() {
+      try {
+        const res = await fetch('/api/product-discounts');
+        if (!res.ok) return;
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : data.discounts || data.data || [];
+        if (active) {
+          setProductDiscounts(list);
+        }
+      } catch (err) {
+        console.error('Errore caricamento sconti prodotto:', err);
+      }
+    }
+    loadDiscounts();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Mappa slug -> categoryId per risolvere correttamente il target CATEGORY anche se manca product.categoryId
+  const categorySlugToId = useMemo(() => {
+    const map = new Map<string, number>();
+    categories.forEach((cat) => {
+      map.set(cat.slug, cat.id);
+    });
+    return map;
+  }, [categories]);
+
+  const getProductPricing = useCallback(
+    (product: MenuItem): AppliedDiscountResult => {
+      const resolvedCategoryId =
+        (product as any).categoryId ?? (product.category ? categorySlugToId.get(product.category) : null);
+
+      return calculateProductDiscount(
+        {
+          id: product.id,
+          price: product.price,
+          categoryId: resolvedCategoryId,
+        },
+        productDiscounts
+      );
+    },
+    [productDiscounts, categorySlugToId]
+  );
 
   // Mappa degli extra dinamica basata sugli ingredienti
   const availableExtras = useMemo(() => {
     return ingredients.map((ing: any) => ({
       id: ing.id,
       name: ing.name + (ing.isSpecial ? ' ⚠️' : ''),
-      price: Number(ing.price)
+      price: Number(ing.price),
     }));
   }, [ingredients]);
- 
+
   // Map per la ricerca rapida degli ingredienti
   const ingredientsMap = useMemo(() => {
-    const map = new Map<number, typeof ingredients[0]>();
-    ingredients.forEach(ing => map.set(ing.id, ing));
+    const map = new Map<number, (typeof ingredients)[0]>();
+    ingredients.forEach((ing) => map.set(ing.id, ing));
     return map;
   }, [ingredients]);
 
   // Prodotti divisi per categoria con controllo stock
   const productsByCategory = useMemo(() => {
     const map: { [key: string]: MenuItem[] } = {};
-    categories.forEach(cat => {
-      map[cat.slug] = menu.filter(prod => {
+    categories.forEach((cat) => {
+      map[cat.slug] = menu.filter((prod) => {
         if (prod.category !== cat.slug) return false;
         if (!prod.ingredientIds || prod.ingredientIds.length === 0) return true;
 
-        const allIngredientsInStock = prod.ingredientIds.every(ingId => {
+        const allIngredientsInStock = prod.ingredientIds.every((ingId) => {
           const ing = ingredientsMap.get(ingId);
           if (!ing) return true;
           const inStockValue = (ing as any).in_stock ?? (ing as any).inStock ?? true;
@@ -79,7 +142,7 @@ export function useMenuLogic() {
   }, [categories]);
 
   const toggleCategory = (catId: number) => {
-    setOpenCategories(prev => ({ ...prev, [catId]: !prev[catId] }));
+    setOpenCategories((prev) => ({ ...prev, [catId]: !prev[catId] }));
   };
 
   const handleProductClick = (product: MenuItem, isNonCustomizable?: boolean) => {
@@ -88,19 +151,24 @@ export function useMenuLogic() {
     setSelectedExtras([]);
 
     const category = categories.find(
-      cat => cat.slug === product.category || cat.id === (product as any).categoryId
+      (cat) => cat.slug === product.category || cat.id === (product as any).categoryId
     );
 
-    // Se la categoria non ha ingredienti o è una bevanda, aggiungi direttamente
-    const isDrink = product.category === 'bevande' || product.category === 'bibite' || product.category === 'bevanda';
+    const isDrink =
+      product.category === 'bevande' ||
+      product.category === 'bibite' ||
+      product.category === 'bevanda';
+
     if (isNonCustomizable || isDrink || !category || !category.hasIngredients) {
+      const pricing = getProductPricing(product);
       addToCart({
         productId: product.id,
         name: product.name,
-        price: Number(product.price),
+        price: pricing.finalPrice,
         quantity: 1,
         notes: '',
-        extras: []
+        extras: [],
+        categoryId: (product as any).categoryId ?? category?.id,
       });
     } else {
       setSelectedProduct(product);
@@ -108,23 +176,25 @@ export function useMenuLogic() {
   };
 
   const handleToggleExtra = (extra: { id: number; name: string; price: number }) => {
-    setSelectedExtras(prev => {
-      const exists = prev.some(e => e.id === extra.id);
-      return exists ? prev.filter(e => e.id !== extra.id) : [...prev, extra];
+    setSelectedExtras((prev) => {
+      const exists = prev.some((e) => e.id === extra.id);
+      return exists ? prev.filter((e) => e.id !== extra.id) : [...prev, extra];
     });
   };
 
   const handleConfirmAddToCart = () => {
     if (!selectedProduct) return;
-    
+
+    const pricing = getProductPricing(selectedProduct);
+
     addToCart({
       productId: selectedProduct.id,
       name: selectedProduct.name,
-      price: Number(selectedProduct.price),
+      price: pricing.finalPrice,
       quantity: quantity,
       notes,
-      extras: selectedExtras,   
-      categoryId: selectedProduct.categoryId
+      extras: selectedExtras,
+      categoryId: selectedProduct.categoryId,
     });
 
     setSelectedProduct(null);
@@ -139,6 +209,8 @@ export function useMenuLogic() {
     ingredients,
     loading,
     openCategories,
+    productDiscounts,
+    getProductPricing,
     selectedProduct,
     setSelectedProduct,
     isCartOpen,
@@ -166,6 +238,6 @@ export function useMenuLogic() {
     totalPrice,
     sendOrder,
     clearCart,
-    totalCartItemsCount
+    totalCartItemsCount,
   };
 }

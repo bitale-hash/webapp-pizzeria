@@ -1,6 +1,6 @@
 //src/app/api/product-discounts/route.ts
 import { NextResponse } from "next/server";
-import { prisma } from "../../../lib/prisma";  
+import { prisma } from "../../../lib/prisma";
 
 function serializeDiscount(d: any) {
   return {
@@ -10,9 +10,6 @@ function serializeDiscount(d: any) {
     targetType: d.targetType,
     targetIds: Array.isArray(d.targetIds) ? d.targetIds : [],
     daysOfWeek: Array.isArray(d.daysOfWeek) ? d.daysOfWeek : [],
-    timeFrom: d.timeFrom ?? null,
-    timeTo: d.timeTo ?? null,
-    validFrom: d.validFrom ? new Date(d.validFrom).toISOString().slice(0, 10) : null,
     validTo: d.validTo ? new Date(d.validTo).toISOString().slice(0, 10) : null,
     bannerText: d.bannerText ?? null,
     isActive: Boolean(d.isActive),
@@ -55,17 +52,19 @@ export async function POST(request: Request) {
       );
     }
 
+    const parsedValidTo = body.validTo ? new Date(body.validTo) : null;
+    const validTo = parsedValidTo && !Number.isNaN(parsedValidTo.getTime()) ? parsedValidTo : null;
+
     const created = await prisma.productDiscount.create({
       data: {
         name,
         discountPercent: Math.round(discountPercent),
         targetType,
         targetIds,
-        daysOfWeek: Array.isArray(body.daysOfWeek) ? body.daysOfWeek.map(Number) : [],
-        timeFrom: body.timeFrom ?? null,
-        timeTo: body.timeTo ?? null,
-        validFrom: body.validFrom ? new Date(body.validFrom) : null,
-        validTo: body.validTo ? new Date(body.validTo) : null,
+        daysOfWeek: Array.isArray(body.daysOfWeek)
+          ? body.daysOfWeek.map(Number).filter((n: number) => Number.isInteger(n))
+          : [],
+        validTo,
         bannerText: body.bannerText ? String(body.bannerText).trim() : null,
         isActive: body.isActive !== undefined ? Boolean(body.isActive) : true,
       },

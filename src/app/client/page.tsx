@@ -1,6 +1,6 @@
 // src/app/client/page.tsx
 'use client';
-
+  
 import { useMenuLogic } from '@/src/hooks/useMenuLogic';
 import styles from '../MenuPage.module.css';
 import MenuHeader from '@/src/components/client/MenuHeader';
@@ -14,6 +14,7 @@ export default function ClientHomePage() {
     categories,
     loading,
     openCategories,
+    getProductPricing,
     selectedProduct,
     setSelectedProduct,
     isCartOpen,
@@ -39,7 +40,7 @@ export default function ClientHomePage() {
     totalPrice,
     sendOrder,
     availablePickupSlots,
-    totalCartItemsCount
+    totalCartItemsCount,
   } = useMenuLogic();
 
   if (loading) {
@@ -48,20 +49,24 @@ export default function ClientHomePage() {
 
   return (
     <main className="container">
-      <MenuHeader 
+      <MenuHeader
         title={user ? `Benvenuto, ${user.name}!` : 'Il Nostro Menu'}
-        subtitle={user ? 'Scegli tra le nostre specialità e componi il tuo ordine' : 'Esplora le nostre specialità. Accedi come cliente per ordinare!'}
+        subtitle={
+          user
+            ? 'Scegli tra le nostre specialità e componi il tuo ordine'
+            : 'Esplora le nostre specialità. Accedi come cliente per ordinare!'
+        }
         totalCartItemsCount={totalCartItemsCount}
         onOpenCart={() => setIsCartOpen(true)}
       />
 
       <div className={styles.categoriesContainer}>
-        {categories.map(category => {
+        {categories.map((category) => {
           const isOpen = openCategories[category.id];
           const categoryProducts = productsByCategory[category.slug] || [];
 
           return (
-            <CategoryAccordion 
+            <CategoryAccordion
               key={category.id}
               category={category}
               isOpen={isOpen}
@@ -71,6 +76,7 @@ export default function ClientHomePage() {
               onToggleCategory={toggleCategory}
               onProductClick={handleProductClick}
               productButtonText="🛒 Aggiungi"
+              getProductPricing={getProductPricing}
             />
           );
         })}
@@ -79,6 +85,7 @@ export default function ClientHomePage() {
       {selectedProduct && (
         <ProductCustomizationModal
           selectedProduct={selectedProduct}
+          pricing={getProductPricing(selectedProduct)}
           notes={notes}
           setNotes={setNotes}
           availableExtras={availableExtras}

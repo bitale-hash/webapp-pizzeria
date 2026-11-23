@@ -1,3 +1,4 @@
+//src/app/page.tsx
 'use client';
 
 import { useMenuLogic } from '@/src/hooks/useMenuLogic';
@@ -15,6 +16,7 @@ export default function UserNotLoggedInPage() {
     categories,
     loading,
     openCategories,
+    getProductPricing,
     selectedProduct,
     setSelectedProduct,
     isCartOpen,
@@ -80,6 +82,7 @@ export default function UserNotLoggedInPage() {
               isProductAvailable={isProductAvailable}
               onToggleCategory={toggleCategory}
               onProductClick={handleProductClick}
+              getProductPricing={getProductPricing}
             />
           );
         })}
@@ -88,6 +91,7 @@ export default function UserNotLoggedInPage() {
       {selectedProduct && (
         <ProductCustomizationModal
           selectedProduct={selectedProduct}
+          pricing={getProductPricing(selectedProduct)}
           notes={notes}
           setNotes={setNotes}
           availableExtras={availableExtras}

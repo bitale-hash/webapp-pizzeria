@@ -15,6 +15,7 @@ export default function GestoreMenuPage() {
     categories,
     loading,
     openCategories,
+    getProductPricing,
     selectedProduct,
     setSelectedProduct,
     isCartOpen,
@@ -40,7 +41,7 @@ export default function GestoreMenuPage() {
     totalPrice,
     sendOrder,
     availablePickupSlots,
-    totalCartItemsCount
+    totalCartItemsCount,
   } = useMenuLogic();
 
   if (loading) {
@@ -49,7 +50,7 @@ export default function GestoreMenuPage() {
 
   return (
     <main className="container">
-      <MenuHeader 
+      <MenuHeader
         title="🖥️ Punto Cassa - Nuova Ordinazione"
         subtitle="Seleziona i prodotti per il cliente al banco e invia l'ordine in cucina"
         totalCartItemsCount={totalCartItemsCount}
@@ -58,12 +59,12 @@ export default function GestoreMenuPage() {
       />
 
       <div className={styles.categoriesContainer}>
-        {categories.map(category => {
+        {categories.map((category) => {
           const isOpen = openCategories[category.id];
           const categoryProducts = productsByCategory[category.slug] || [];
 
           return (
-            <CategoryAccordion 
+            <CategoryAccordion
               key={category.id}
               category={category}
               isOpen={isOpen}
@@ -73,14 +74,16 @@ export default function GestoreMenuPage() {
               onToggleCategory={toggleCategory}
               onProductClick={handleProductClick}
               productButtonText="🛒 Aggiungi all'ordine"
+              getProductPricing={getProductPricing}
             />
           );
         })}
       </div>
 
       {selectedProduct && (
-        <ProductCustomizationModal 
+        <ProductCustomizationModal
           selectedProduct={selectedProduct}
+          pricing={getProductPricing(selectedProduct)}
           notes={notes}
           setNotes={setNotes}
           availableExtras={availableExtras}
@@ -93,7 +96,7 @@ export default function GestoreMenuPage() {
         />
       )}
 
-      <CartModal 
+      <CartModal
         isOpen={isCartOpen}
         onClose={() => setIsCartOpen(false)}
         cart={cart}

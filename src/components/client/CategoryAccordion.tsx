@@ -1,7 +1,6 @@
-// components/client/CategoryAccordion.tsx
 import React from 'react';
 import { MenuItem, Ingredient } from '../../context/PizzeriaContext';
-import ProductCard from './ProductCard'; 
+import ProductCard, { ProductPricingInfo } from './ProductCard';
 import styles from './CategoryAccordion.module.css';
 
 interface CategoryAccordionProps {
@@ -17,6 +16,7 @@ interface CategoryAccordionProps {
   onToggleCategory: (catId: number) => void;
   onProductClick: (product: MenuItem) => void;
   productButtonText?: string;
+  getProductPricing?: (product: MenuItem) => ProductPricingInfo;
 }
 
 export default function CategoryAccordion({
@@ -27,42 +27,50 @@ export default function CategoryAccordion({
   isProductAvailable,
   onToggleCategory,
   onProductClick,
-  productButtonText
+  productButtonText,
+  getProductPricing,
 }: CategoryAccordionProps) {
-    
   return (
     <div className={styles.categoryCard}>
-      <div 
+      <div
         onClick={() => onToggleCategory(category.id)}
         className={styles.categoryHeader}
       >
         <h2 className={styles.categoryTitle}>
-          {category.name} <span className={styles.categoryCount}>({categoryProducts.length})</span>
+          {category.name}{' '}
+          <span className={styles.categoryCount}>({categoryProducts.length})</span>
         </h2>
-        <span className={styles.categoryToggleText}>{isOpen ? 'Chiudi ▲' : 'Apri ▼'}</span>
+        <span className={styles.categoryToggleText}>
+          {isOpen ? 'Chiudi ▲' : 'Apri ▼'}
+        </span>
       </div>
 
       {isOpen && (
         <div className={styles.categoryBody}>
           {categoryProducts.length === 0 ? (
-            <p className={styles.emptyCategoryMessage}>Nessun prodotto in questa categoria.</p>
+            <p className={styles.emptyCategoryMessage}>
+              Nessun prodotto in questa categoria.
+            </p>
           ) : (
             <div className={styles.productsGrid}>
-              {categoryProducts.map(product => {
+              {categoryProducts.map((product) => {
                 const available = isProductAvailable(product);
-                
-                const productIngredients = product.ingredientIds 
-                  ? product.ingredientIds.map(id => ingredientsMap.get(id)).filter((ing): ing is Ingredient => Boolean(ing))
+
+                const productIngredients = product.ingredientIds
+                  ? product.ingredientIds
+                      .map((id) => ingredientsMap.get(id))
+                      .filter((ing): ing is Ingredient => Boolean(ing))
                   : [];
 
                 return (
-                  <ProductCard 
+                  <ProductCard
                     key={product.id}
                     product={product}
                     available={available}
                     productIngredients={productIngredients}
                     onProductClick={onProductClick}
                     buttonText={productButtonText}
+                    pricing={getProductPricing ? getProductPricing(product) : undefined}
                   />
                 );
               })}

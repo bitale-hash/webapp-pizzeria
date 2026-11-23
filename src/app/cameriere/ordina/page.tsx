@@ -15,6 +15,7 @@ export default function CameriereOrderPage() {
     categories,
     loading,
     openCategories,
+    getProductPricing,
     selectedProduct,
     setSelectedProduct,
     isCartOpen,
@@ -78,6 +79,7 @@ export default function CameriereOrderPage() {
               onToggleCategory={toggleCategory}
               onProductClick={handleProductClick}
               productButtonText="➕ Aggiungi al Tavolo"
+              getProductPricing={getProductPricing}
             />
           );
         })}
@@ -86,6 +88,7 @@ export default function CameriereOrderPage() {
       {selectedProduct && (
         <ProductCustomizationModal
           selectedProduct={selectedProduct}
+          pricing={getProductPricing(selectedProduct)}
           notes={notes}
           setNotes={setNotes}
           availableExtras={availableExtras}
