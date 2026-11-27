@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { UserRole } from '../types';
 import styles from './Navbar.module.css';
+import LoginRegistrationBar from './LoginRegistrationBar';
 
 export default function Navbar() {
   const { user, login } = useAuth();
@@ -69,7 +70,10 @@ export default function Navbar() {
         </div>
       </nav>
 
-      {/* 2° RIGA: Navbar Dinamica in base al ruolo */}
+      {/* 2° RIGA: Barra Login / Registrazione / Stato Sessione */}
+      <LoginRegistrationBar />
+
+      {/* 3° RIGA: Navbar Dinamica in base al ruolo */}
       <div className={styles.mainNav}>
         {/* Lato Sinistro: Logo e Link dinamici */}
         <div className={styles.navLeftGroup}>
@@ -100,13 +104,22 @@ export default function Navbar() {
                 Chi siamo
               </button>
               {user?.role === 'cliente' && (
-                <button 
-                  type="button"
-                  className={styles.navLinkBtn}
-                  onClick={() => router.push('/client/my-orders')}
-                >
-                  I Miei Ordini
-                </button>
+                <>
+                  <button 
+                    type="button"
+                    className={styles.navLinkBtn}
+                    onClick={() => router.push('/client/my-orders')}
+                  >
+                    I Miei Ordini
+                  </button>
+                  <button 
+                    type="button"
+                    className={styles.navLinkBtn}
+                    onClick={() => router.push('/client/profilo')}
+                  >
+                    Il Mio Profilo
+                  </button>
+                </>
               )}
             </>
           )}

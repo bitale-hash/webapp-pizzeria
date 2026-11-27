@@ -7,6 +7,7 @@ import styles from './Cart.module.css';
 import OrderConfirmationModal from './OrderConfirmationModal';
 import CartErrorBanner from './sub-components/CartErrorBanner';
 import CartItemList from './sub-components/CartItemList';
+import CartCouponBox, { type AppliedCoupon } from './sub-components/CartCouponBox';
 import CartFooter from './sub-components/CartFooter';
 
 interface ExtraItem {
@@ -53,6 +54,7 @@ interface OrderMeta {
   tableNumber: string | null;
   deliveryAddress: string | null;
   covers: number | null;
+  couponCode?: string | null;
 }
 
 interface ConfirmedOrderData {
@@ -60,6 +62,11 @@ interface ConfirmedOrderData {
   customerName: string;
   pickupTime: string;
   totalPrice: number;
+  grossTotal?: number;
+  discountAmount?: number;
+  couponCode?: string | null;
+  tableServiceFee?: number;
+  deliveryFee?: number;
   orderType: string;
   tableNumber: string | null;
   deliveryAddress: string | null;
@@ -102,6 +109,11 @@ export default function CartModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderType, setOrderType] = useState('counter');
   const [calendarExceptions, setCalendarExceptions] = useState<CalendarException[]>([]);
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
+  const [orderFees, setOrderFees] = useState({
+    tableServiceFee: 1.5,
+    deliveryFee: 2.5,
+  });
 
   const [additionalInfo, setAdditionalInfo] = useState({
     tableNumber: '',
@@ -124,6 +136,7 @@ export default function CartModal({
         deliveryAddress: checkoutMeta.deliveryAddress || '',
         covers: checkoutMeta.covers || '1',
       });
+      setAppliedCoupon(null);
 
       fetch('/api/calendar')
         .then((res) => res.json())
@@ -133,6 +146,23 @@ export default function CartModal({
           }
         })
         .catch((err) => console.error('Errore caricamento eccezioni calendario:', err));
+
+      fetch('/api/settings')
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.success && data.settings?.order_types_config) {
+            try {
+              const parsed = JSON.parse(data.settings.order_types_config);
+              setOrderFees({
+                tableServiceFee: Number(parsed.tableServiceFee) || 0,
+                deliveryFee: Number(parsed.deliveryFee) || 0,
+              });
+            } catch (e) {
+              console.error('Errore parsing order_types_config:', e);
+            }
+          }
+        })
+        .catch((err) => console.error('Errore caricamento tariffe ordine:', err));
     }
   }, [isOpen, checkoutMeta]);
 
@@ -140,7 +170,7 @@ export default function CartModal({
     const updateDisplayTotal = async () => {
       const coversNum = parseInt(additionalInfo.covers, 10) || 1;
       const computed = await calculateFinalTotal(orderType, coversNum);
-      setDisplayTotal(computed);
+      setDisplayTotal(Number(Math.max(0, computed).toFixed(2)));
     };
     updateDisplayTotal();
   }, [totalPrice, orderType, additionalInfo.covers, calculateFinalTotal]);
@@ -156,6 +186,14 @@ export default function CartModal({
     hasOnlyFixedTime && cart.length > 0 ? getItemDepartment(cart[0]).fixedTimeMinutes || 1 : 1;
 
   if (!isOpen) return null;
+
+  const grossTotal = Number(Math.max(0, displayTotal).toFixed(2));
+  const discountAmount = appliedCoupon
+    ? Number(
+        Math.min(grossTotal, Math.max(0, Number(appliedCoupon.discountAmount || 0))).toFixed(2)
+      )
+    : 0;
+  const finalPayableTotal = Number(Math.max(0, grossTotal - discountAmount).toFixed(2));
 
   const validateCalendarAndSchedule = (timeStr: string) => {
     const now = new Date();
@@ -263,6 +301,7 @@ export default function CartModal({
         tableNumber: orderType === 'table' ? additionalInfo.tableNumber : null,
         deliveryAddress: orderType === 'delivery' ? additionalInfo.deliveryAddress : null,
         covers: orderType === 'table' ? parseInt(additionalInfo.covers, 10) || 1 : null,
+        couponCode: appliedCoupon?.code ?? null,
       };
 
       const customerName = user.name || 'Cliente';
@@ -275,11 +314,17 @@ export default function CartModal({
         return;
       }
 
+      setAppliedCoupon(null);
       setConfirmedOrder({
         id: result,
         customerName,
         pickupTime: finalSlot,
-        totalPrice: displayTotal,
+        totalPrice: finalPayableTotal,
+        grossTotal,
+        discountAmount,
+        couponCode: appliedCoupon?.code ?? null,
+        tableServiceFee: orderFees.tableServiceFee,
+        deliveryFee: orderFees.deliveryFee,
         orderType,
         tableNumber: orderMeta.tableNumber,
         deliveryAddress: orderMeta.deliveryAddress,
@@ -311,22 +356,36 @@ export default function CartModal({
           />
 
           {cart.length > 0 && (
-            <CartFooter
-              displayTotal={displayTotal}
-              orderType={orderType}
-              setOrderType={setOrderType}
-              additionalInfo={additionalInfo}
-              handleInfoChange={handleInfoChange}
-              hasOnlyFixedTime={hasOnlyFixedTime}
-              fixedMinutes={fixedMinutes}
-              pickupTime={pickupTime}
-              setPickupTime={setPickupTime}
-              availablePickupSlots={availablePickupSlots}
-              user={user}
-              isSubmitting={isSubmitting}
-              onClose={onClose}
-              onSubmitOrder={handleOrderSubmit}
-            />
+            <>
+              <CartCouponBox
+                orderSubtotal={totalPrice}
+                appliedCoupon={appliedCoupon}
+                onApplyCoupon={setAppliedCoupon}
+                disabled={isSubmitting}
+              />
+
+              <CartFooter
+                displayTotal={finalPayableTotal}
+                grossTotal={grossTotal}
+                discountAmount={discountAmount}
+                appliedCouponCode={appliedCoupon?.code ?? null}
+                tableServiceFee={orderFees.tableServiceFee}
+                deliveryFee={orderFees.deliveryFee}
+                orderType={orderType}
+                setOrderType={setOrderType}
+                additionalInfo={additionalInfo}
+                handleInfoChange={handleInfoChange}
+                hasOnlyFixedTime={hasOnlyFixedTime}
+                fixedMinutes={fixedMinutes}
+                pickupTime={pickupTime}
+                setPickupTime={setPickupTime}
+                availablePickupSlots={availablePickupSlots}
+                user={user}
+                isSubmitting={isSubmitting}
+                onClose={onClose}
+                onSubmitOrder={handleOrderSubmit}
+              />
+            </>
           )}
         </div>
       </div>

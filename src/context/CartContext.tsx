@@ -44,6 +44,7 @@ interface CartContextType {
       tableNumber: string | null;
       deliveryAddress: string | null;
       covers?: number | null;
+      couponCode?: string | null;
     }
   ) => Promise<string | number | null | undefined>;
   availablePickupSlots: string[];
@@ -436,7 +437,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
-   setCart((prev) => {
+    setCart((prev) => {
       const existingIndex = prev.findIndex((item) => {
         return (
           item.productId === newItemData.productId &&
@@ -519,6 +520,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       tableNumber: string | null;
       deliveryAddress: string | null;
       covers?: number | null;
+      couponCode?: string | null;
     }
   ) => {
     console.log('🔍 [sendOrder] availablePickupSlots attuali:', availablePickupSlots);
@@ -660,6 +662,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       tableNumber: orderMeta?.tableNumber ? Number(orderMeta.tableNumber) : null,
       deliveryAddress: orderMeta?.deliveryAddress || null,
       covers: orderMeta?.covers ? Number(orderMeta.covers) : null,
+      couponCode: orderMeta?.couponCode || null,
     };
 
     try {

@@ -1,3 +1,4 @@
+// src/app/api/coupon-templates/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/prisma";
 
@@ -15,6 +16,12 @@ function serializeTemplate(c: any) {
     cooldownDays: c.cooldownDays ?? null,
     isActive: Boolean(c.isActive),
   };
+}
+
+function generatePromoCode(index: number): string {
+  const randomPart = Math.random().toString(36).substring(2, 7).toUpperCase();
+  const suffix = String(index + 1).padStart(2, "0");
+  return `PROMO-${randomPart}-${suffix}`;
 }
 
 export async function GET() {
@@ -53,42 +60,81 @@ export async function POST(request: Request) {
         ? source
         : "REWARD_STORE";
 
-    const created = await prisma.couponTemplate.create({
-      data: {
-        title,
-        description: body.description ? String(body.description).trim() : null,
-        discountAmount,
-        minOrderAmount: Number.isFinite(Number(body.minOrderAmount))
-          ? Math.max(0, Number(body.minOrderAmount))
-          : 0,
-        validityDays: Number.isFinite(Number(body.validityDays))
-          ? Math.max(1, Math.round(Number(body.validityDays)))
-          : 14,
-        source: validSource,
-        pointsCost:
-          validSource === "REWARD_STORE"
-            ? Number.isFinite(Number(body.pointsCost))
-              ? Math.round(Number(body.pointsCost))
-              : 250
-            : null,
-        inactiveDays:
-          validSource === "RE_ENGAGEMENT"
-            ? Number.isFinite(Number(body.inactiveDays))
-              ? Math.round(Number(body.inactiveDays))
-              : 30
-            : null,
-        cooldownDays:
-          validSource === "RE_ENGAGEMENT"
-            ? Number.isFinite(Number(body.cooldownDays))
-              ? Math.round(Number(body.cooldownDays))
-              : 90
-            : null,
-        isActive: body.isActive !== undefined ? Boolean(body.isActive) : true,
-      },
+    const isActive = body.isActive !== undefined ? Boolean(body.isActive) : true;
+    const validityDays = Number.isFinite(Number(body.validityDays))
+      ? Math.max(1, Math.round(Number(body.validityDays)))
+      : 14;
+
+    const { created, assignedCount } = await prisma.$transaction(async (tx) => {
+      const template = await tx.couponTemplate.create({
+        data: {
+          title,
+          description: body.description ? String(body.description).trim() : null,
+          discountAmount,
+          minOrderAmount: Number.isFinite(Number(body.minOrderAmount))
+            ? Math.max(0, Number(body.minOrderAmount))
+            : 0,
+          validityDays,
+          source: validSource,
+          pointsCost:
+            validSource === "REWARD_STORE"
+              ? Number.isFinite(Number(body.pointsCost))
+                ? Math.round(Number(body.pointsCost))
+                : 250
+              : null,
+          inactiveDays:
+            validSource === "RE_ENGAGEMENT"
+              ? Number.isFinite(Number(body.inactiveDays))
+                ? Math.round(Number(body.inactiveDays))
+                : 30
+              : null,
+          cooldownDays:
+            validSource === "RE_ENGAGEMENT"
+              ? Number.isFinite(Number(body.cooldownDays))
+                ? Math.round(Number(body.cooldownDays))
+                : 90
+              : null,
+          isActive,
+        },
+      });
+
+      let count = 0;
+
+      if (template.source === "PROMO" && template.isActive) {
+        const clients = await tx.user.findMany({
+          where: { role: "cliente" },
+          select: { id: true },
+        });
+
+        if (clients.length > 0) {
+          const expiresAt = new Date(
+            Date.now() + Math.max(1, template.validityDays) * 24 * 60 * 60 * 1000
+          );
+
+          await tx.userCoupon.createMany({
+            data: clients.map((client, index) => ({
+              userId: client.id,
+              couponTemplateId: template.id,
+              code: generatePromoCode(index),
+              discountAmount: template.discountAmount,
+              minOrderAmount: template.minOrderAmount,
+              expiresAt,
+            })),
+          });
+
+          count = clients.length;
+        }
+      }
+
+      return { created: template, assignedCount: count };
     });
 
     return NextResponse.json(
-      { success: true, data: serializeTemplate(created) },
+      {
+        success: true,
+        data: serializeTemplate(created),
+        assignedCount,
+      },
       { status: 201 }
     );
   } catch (error: any) {

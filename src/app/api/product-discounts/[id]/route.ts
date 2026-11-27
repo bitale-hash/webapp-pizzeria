@@ -1,4 +1,4 @@
-//src/app/api/product-discounts/%5Bid%5D/route.ts
+// src/app/api/product-discounts/[id]/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 
@@ -8,14 +8,14 @@ export async function PATCH(
 ) {
   try {
     const { id } = await context.params;
-    const numericId = Number(id);
-    if (!Number.isInteger(numericId) || numericId <= 0) {
+    const discountId = id?.trim();
+    if (!discountId) {
       return NextResponse.json({ success: false, error: "ID non valido" }, { status: 400 });
     }
 
     const body = await request.json();
     const updated = await prisma.productDiscount.update({
-      where: { id: numericId },
+      where: { id: discountId },
       data: {
         ...(typeof body.isActive === "boolean" ? { isActive: body.isActive } : {}),
         ...(typeof body.name === "string" ? { name: body.name.trim() } : {}),
@@ -37,13 +37,13 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const numericId = Number(id);
-    if (!Number.isInteger(numericId) || numericId <= 0) {
+    const discountId = id?.trim();
+    if (!discountId) {
       return NextResponse.json({ success: false, error: "ID non valido" }, { status: 400 });
     }
 
     await prisma.productDiscount.delete({
-      where: { id: numericId },
+      where: { id: discountId },
     });
 
     return NextResponse.json({ success: true });

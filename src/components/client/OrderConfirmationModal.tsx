@@ -35,6 +35,13 @@ interface OrderConfirmationModalProps {
     customerName: string;
     pickupTime: string;
     totalPrice: number;
+    grossTotal?: number;
+    discountAmount?: number;
+    couponCode?: string | null;
+    orderType?: string;
+    covers?: number | null;
+    tableServiceFee?: number;
+    deliveryFee?: number;
     items: OrderItem[];
   } | null;
 }
@@ -44,6 +51,21 @@ export default function OrderConfirmationModal({ isOpen, onClose, orderData }: O
   const { getItemDepartment } = useCart();
 
   if (!isOpen || !orderData) return null;
+
+  const safeDiscount = Math.max(0, Number(orderData.discountAmount ?? 0));
+  const safeNetTotal = Math.max(0, Number(orderData.totalPrice ?? 0));
+  const safeGrossTotal =
+    orderData.grossTotal !== undefined
+      ? Math.max(0, Number(orderData.grossTotal))
+      : Number((safeNetTotal + safeDiscount).toFixed(2));
+
+  const coversCount = Math.max(0, Number(orderData.covers ?? 0));
+  const safeTableFee = Math.max(0, Number(orderData.tableServiceFee ?? 0));
+  const totalTableFee = Number((safeTableFee * coversCount).toFixed(2));
+  const safeDeliveryFee = Math.max(0, Number(orderData.deliveryFee ?? 0));
+
+  const showTableFeeRow = orderData.orderType === 'table' && totalTableFee > 0;
+  const showDeliveryFeeRow = orderData.orderType === 'delivery' && safeDeliveryFee > 0;
 
   // 🕒 Calcolo dinamico del messaggio di conferma basato sulle regole del Database
   const calculateTimeRange = (timeStr: string, items: OrderItem[] = []) => {
@@ -109,9 +131,41 @@ export default function OrderConfirmationModal({ isOpen, onClose, orderData }: O
               );
             })}
           </ul>
+
+          {showTableFeeRow && (
+            <div className={styles.totalRow}>
+              <span>
+                Coperto ({coversCount} {coversCount === 1 ? 'persona' : 'persone'})
+              </span>
+              <span>€{totalTableFee.toFixed(2)}</span>
+            </div>
+          )}
+
+          {showDeliveryFeeRow && (
+            <div className={styles.totalRow}>
+              <span>Spese di consegna</span>
+              <span>€{safeDeliveryFee.toFixed(2)}</span>
+            </div>
+          )}
+
+          {safeDiscount > 0 && (
+            <>
+              <div className={styles.totalRow}>
+                <span>Parziale</span>
+                <span>€{safeGrossTotal.toFixed(2)}</span>
+              </div>
+              <div className={styles.totalRow}>
+                <span>
+                  Sconto coupon{orderData.couponCode ? ` (${orderData.couponCode})` : ''}
+                </span>
+                <span>-€{safeDiscount.toFixed(2)}</span>
+              </div>
+            </>
+          )}
+
           <div className={styles.totalRow}>
             <span>Totale Complessivo</span>
-            <span>€{orderData.totalPrice.toFixed(2)}</span>
+            <span>€{safeNetTotal.toFixed(2)}</span>
           </div>
         </div>
 

@@ -1,3 +1,4 @@
+// src/app/api/coupon-templates/[id]/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 
@@ -17,20 +18,27 @@ function serializeTemplate(c: any) {
   };
 }
 
+function parseTemplateId(rawId: string): string | null {
+  if (typeof rawId !== "string") return null;
+  const trimmed = rawId.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await context.params;
-    const numericId = Number(id);
-    if (!Number.isInteger(numericId) || numericId <= 0) {
+    const templateId = parseTemplateId(id);
+
+    if (!templateId) {
       return NextResponse.json({ success: false, error: "ID non valido" }, { status: 400 });
     }
 
     const body = await request.json();
     const updated = await prisma.couponTemplate.update({
-      where: { id: numericId },
+      where: { id: templateId },
       data: {
         ...(typeof body.isActive === "boolean" ? { isActive: body.isActive } : {}),
         ...(typeof body.title === "string" ? { title: body.title.trim() } : {}),
@@ -42,6 +50,12 @@ export async function PATCH(
       data: serializeTemplate(updated),
     });
   } catch (error: any) {
+    if (error?.code === "P2025") {
+      return NextResponse.json(
+        { success: false, error: "Template coupon non trovato" },
+        { status: 404 }
+      );
+    }
     return NextResponse.json(
       { success: false, error: error?.message || "Errore nell'aggiornamento del coupon" },
       { status: 500 }
@@ -55,17 +69,24 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const numericId = Number(id);
-    if (!Number.isInteger(numericId) || numericId <= 0) {
+    const templateId = parseTemplateId(id);
+
+    if (!templateId) {
       return NextResponse.json({ success: false, error: "ID non valido" }, { status: 400 });
     }
 
     await prisma.couponTemplate.delete({
-      where: { id: numericId },
+      where: { id: templateId },
     });
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
+    if (error?.code === "P2025") {
+      return NextResponse.json(
+        { success: false, error: "Template coupon non trovato" },
+        { status: 404 }
+      );
+    }
     return NextResponse.json(
       { success: false, error: error?.message || "Errore nell'eliminazione del coupon" },
       { status: 500 }

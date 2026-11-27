@@ -1,6 +1,12 @@
-// Ruoli del sistema RBAC
- 
-export type UserRole = 'cliente' | 'gestore' | 'pizzaiolo' | 'admin' | 'corriere' | 'cameriere';
+import { UserCoupon } from "./promo";
+
+export type UserRole =
+  | "cliente"
+  | "gestore"
+  | "pizzaiolo"
+  | "admin"
+  | "corriere"
+  | "cameriere";
 
 // Ingrediente (gestito dal Gestore o Admin)
 export interface Ingredient {
@@ -28,10 +34,15 @@ export interface CartItem {
   customIngredients?: Ingredient[]; // Modifiche agli ingredienti
   notes?: string; // Es. "senza cipolla"
 }
- 
+
 // Stati dell'ordine standardizzati in tutto il sistema
-export type OrderStatus = 'pending' | 'preparing' | 'baking' | 'ready' | 'delivering' | 'completed';
- 
+export type OrderStatus =
+  | "pending"
+  | "preparing"
+  | "baking"
+  | "ready"
+  | "delivering"
+  | "completed";
 
 // Modello dell'Ordine
 export interface Order {
@@ -48,4 +59,16 @@ export interface Order {
   tableNumber?: number | null;
   deliveryAddress?: string | null;
   covers?: number | null;
+}
+
+export interface ClientProfile {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole | string;
+  phone: string | null;
+  points: number;
+  lastOrderAt: string | null;
+  createdAt: string;
+  coupons: UserCoupon[];
 }

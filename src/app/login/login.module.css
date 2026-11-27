@@ -1,0 +1,157 @@
+.wrapper {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 3.5rem;
+  width: 100%;
+}
+
+.panel {
+  background-color: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 1.25rem;
+  padding: 2rem 1.75rem;
+  box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.55);
+}
+
+.heading {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: #f8fafc;
+  text-align: center;
+  margin-bottom: 0.4rem;
+}
+
+.description {
+  color: #94a3b8;
+  font-size: 0.9rem;
+  text-align: center;
+  line-height: 1.45;
+  margin-bottom: 1.75rem;
+}
+
+.providerList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.providerBtn {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.75rem 1.15rem;
+  border-radius: 9999px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.providerBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.providerBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.googleBtn {
+  background-color: #1e293b;
+  color: #ffffff;
+  border: 1px solid #334155;
+}
+
+.googleBtn:hover:not(:disabled) {
+  background-color: #273549;
+  border-color: #475569;
+}
+
+.emailBtn {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+}
+
+.emailBtn:hover:not(:disabled) {
+  background-color: #ffffff;
+}
+
+.phoneBtn {
+  background-color: #e2e8f0;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+}
+
+.phoneBtn:hover:not(:disabled) {
+  background-color: #f8fafc;
+}
+
+.backLink {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 1.1rem;
+  padding: 0;
+}
+
+.backLink:hover {
+  color: #f97316;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.fieldError {
+  color: #f87171;
+  font-size: 0.78rem;
+  margin-top: 0.3rem;
+}
+
+.errorBox {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.65rem;
+  background-color: rgba(220, 38, 38, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+  font-size: 0.85rem;
+}
+
+.otpBanner {
+  margin-bottom: 1rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.65rem;
+  background-color: rgba(249, 115, 22, 0.14);
+  border: 1px solid rgba(249, 115, 22, 0.4);
+  color: #fdba74;
+  font-size: 0.82rem;
+}
+
+.switchModeRow {
+  margin-top: 0.85rem;
+  text-align: center;
+  font-size: 0.82rem;
+  color: #94a3b8;
+}
+
+.inlineActionBtn {
+  background: none;
+  border: none;
+  color: #f97316;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  font-size: inherit;
+}

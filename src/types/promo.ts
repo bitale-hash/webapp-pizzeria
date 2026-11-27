@@ -1,4 +1,6 @@
-//  src/types/promo.ts
+
+//types/promo.ts
+
 export type ProductTargetType = "ALL" | "CATEGORY" | "PRODUCT";
 
 export interface ProductDiscount {
@@ -6,7 +8,7 @@ export interface ProductDiscount {
   name: string;
   discountPercent: number; // sempre in % (es. 15)
   targetType: ProductTargetType;
-  targetIds?: string[]; // 👈 IDs selezionati quando targetType è CATEGORY o PRODUCT
+  targetIds?: string[]; // IDs selezionati quando targetType è CATEGORY o PRODUCT
   daysOfWeek: number[]; // 1=Lun ... 7=Dom (vuoto = tutti i giorni)
   timeFrom?: string | null;
   timeTo?: string | null;
@@ -24,12 +26,12 @@ export interface CouponTemplate {
   description?: string | null;
   discountAmount: number; // sempre in € (es. 5)
   minOrderAmount: number; // spesa minima (0 = nessuna)
-  validityDays: number;   // giorni di durata dal momento in cui l'utente lo ottiene
+  validityDays: number; // giorni di durata dal momento in cui l'utente lo ottiene
   source: CouponSource;
   // Campi condizionali in base a `source`
-  pointsCost?: number | null;     // usato se source === "REWARD_STORE"
-  inactiveDays?: number | null;   // usato se source === "RE_ENGAGEMENT"
-  cooldownDays?: number | null;   // usato se source === "RE_ENGAGEMENT"
+  pointsCost?: number | null; // usato se source === "REWARD_STORE"
+  inactiveDays?: number | null; // usato se source === "RE_ENGAGEMENT"
+  cooldownDays?: number | null; // usato se source === "RE_ENGAGEMENT"
   isActive: boolean;
 }
 
@@ -38,3 +40,25 @@ export interface SelectOption {
   label: string;
   price?: number;
 }
+
+export interface UserCouponTemplateSummary {
+  id: string;
+  title: string;
+  description?: string | null;
+  source: CouponSource;
+}
+
+export interface UserCoupon {
+  id: string;
+  userId: string;
+  couponTemplateId: string;
+  code: string;
+  discountAmount: number;
+  minOrderAmount: number;
+  expiresAt?: string | null;
+  usedAt?: string | null;
+  usedOrderId?: string | null;
+  createdAt: string;
+  couponTemplate?: UserCouponTemplateSummary;
+}
+ 

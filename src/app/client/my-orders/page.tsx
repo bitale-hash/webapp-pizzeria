@@ -1,5 +1,6 @@
 // app/client/my-orders/page.tsx
 import { prisma } from '../../../lib/prisma';
+import { getSessionUserId } from '../../../../src/lib/auth';
 import styles from './MyOrdersPage.module.css';
 import OrderCard, { type ReorderItemData, type ReorderOrderMeta } from '../../../components/client/my-orders/OrderCard';
 import type { ReorderExtraPayload } from '../../../components/client/my-orders/ReorderButton';
@@ -65,7 +66,27 @@ function parseExtrasList(rawExtras: unknown): ReorderExtraPayload[] {
 }
 
 export default async function MyOrdersPage() {
+  const currentUserId = await getSessionUserId();
+
+  if (!currentUserId) {
+    return (
+      <div className="container">
+        <div className={styles.headerFlex}>
+          <div>
+            <h1 className={styles.title}>📦 I Miei Ordini</h1>
+            <p className={styles.subtitle}>Visualizza lo storico e lo stato dei tuoi ordini in tempo reale.</p>
+          </div>
+        </div>
+
+        <div className={`${styles.categoryCard} ${styles.emptyCardContainer}`}>
+          <p className={styles.cartEmptyText}>Devi effettuare l&apos;accesso per visualizzare i tuoi ordini.</p>
+        </div>
+      </div>
+    );
+  }
+
   const rawOrders = await prisma.order.findMany({
+    where: { userId: currentUserId },
     orderBy: { createdAt: 'desc' },
     include: {
       items: {
