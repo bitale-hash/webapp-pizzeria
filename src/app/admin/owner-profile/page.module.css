@@ -1,0 +1,205 @@
+.pageWrapper {
+  display: flex;
+  flex-direction: column;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.topHeader {
+  align-items: center;
+}
+
+.pageTitle {
+  margin-bottom: 0.25rem;
+}
+
+.statusConfigured {
+  color: #4ade80;
+}
+
+.statusUnconfigured {
+  color: #f97316;
+}
+
+.backLink {
+  text-decoration: none;
+}
+
+.errorBox {
+  border-color: #dc2626;
+  background-color: rgba(220, 38, 38, 0.08);
+  margin-bottom: 1.25rem;
+}
+
+.errorText {
+  color: #f87171;
+  font-weight: 600;
+  margin: 0;
+}
+
+.successBox {
+  border-color: #16a34a;
+  background-color: rgba(74, 222, 128, 0.08);
+  margin-bottom: 1.25rem;
+}
+
+.successText {
+  color: #4ade80;
+  font-weight: 600;
+  margin: 0;
+}
+
+.summarySection {
+  margin-bottom: 1.75rem;
+}
+
+.summaryHeader {
+  margin-bottom: 1rem;
+}
+
+.noMargin {
+  margin: 0;
+}
+
+.summaryGrid {
+  margin-bottom: 0;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.summaryValue {
+  font-size: 1.05rem;
+  word-break: break-word;
+}
+
+.formSection {
+  width: 94%;
+  padding: 2rem;
+}
+
+.formGrid {
+  gap: 1.5rem;
+}
+
+.groupBox {
+  background-color: rgba(2, 6, 23, 0.45);
+  border: 1px solid #1e293b;
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.groupTitle {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #f97316;
+  margin: 0;
+}
+
+.groupBox :global(.input) {
+  width: 94%;
+  max-width: 94%;
+}
+
+/* 2 colonne uguali (2x2 in Titolare & Attività e Partita IVA / Codice Fiscale) */
+.twoCol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 2rem;
+}
+
+/* 3 colonne uguali per Email, PEC e Codice SDI */
+.threeCol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem 2rem;
+}
+
+/* Sede Fiscale: Indirizzo a sinistra, Città al centro, CAP + Provincia a destra */
+.addressAndCityRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(220px, 0.95fr);
+  gap: 1.25rem 2rem;
+  align-items: start;
+}
+
+.capProvincePair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.actionsRow {
+  margin-top: 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #1e293b;
+}
+
+.submitBtn {
+  width: auto;
+  min-width: 210px;
+}
+
+.resetBtn {
+  padding: 0.625rem 1.1rem;
+  font-size: 0.875rem;
+}
+
+.modalTitle {
+  margin-bottom: 0.75rem;
+}
+
+.modalDescription {
+  margin-bottom: 1.25rem;
+}
+
+.modalBtn {
+  flex: 1;
+  padding: 0.6rem;
+}
+
+@media (max-width: 960px) {
+  .threeCol,
+  .addressAndCityRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .formSection {
+    padding: 1.25rem;
+  }
+
+  .twoCol,
+  .threeCol,
+  .addressAndCityRow,
+  .capProvincePair {
+    grid-template-columns: 1fr;
+  }
+
+  .submitBtn {
+    width: 94%;
+  }
+}
+
+.addressAndCityRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(240px, 0.9fr);
+  gap: 1.25rem 2rem;
+  align-items: start;
+}
+
+.capProvincePair {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.capProvincePair > div {
+  flex: 0 1 95px;
+  min-width: 85px;
+}

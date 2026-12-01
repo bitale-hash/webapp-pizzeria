@@ -1,40 +1,57 @@
 // src/app/api/coupons/validate/route.ts
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "../../../../lib/prisma";
 import { getSessionUserId } from "../../../../lib/auth";
 
+const validateCouponSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(1, "Inserisci un codice coupon")
+    .max(64, "Codice coupon non valido")
+    .transform((val) => val.toUpperCase()),
+  orderSubtotal: z.coerce
+    .number()
+    .finite("Totale ordine non valido per applicare il coupon")
+    .positive("Totale ordine non valido per applicare il coupon")
+    .max(100000, "Totale ordine fuori limite"),
+});
+
 export async function POST(request: Request) {
   try {
-    const body = await request.json().catch(() => ({}));
     const sessionUserId = await getSessionUserId();
-    const userId =
-      (typeof body.userId === "string" && body.userId.trim()) ||
-      (typeof sessionUserId === "string" && sessionUserId.trim()) ||
-      null;
-
-    const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
-    const orderSubtotal = Number(body.orderSubtotal ?? 0);
-
-    if (!userId) {
+    if (!sessionUserId || typeof sessionUserId !== "string" || !sessionUserId.trim()) {
       return NextResponse.json(
         { success: false, error: "Utente non autenticato" },
         { status: 401 }
       );
     }
 
-    if (!code) {
+    const userId = sessionUserId.trim();
+
+    const rawBody = await request.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== "object") {
       return NextResponse.json(
-        { success: false, error: "Inserisci un codice coupon" },
+        { success: false, error: "Corpo della richiesta non valido" },
         { status: 400 }
       );
     }
 
-    if (!Number.isFinite(orderSubtotal) || orderSubtotal <= 0) {
+    const parsed = validateCouponSchema.safeParse(rawBody);
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: "Totale ordine non valido per applicare il coupon" },
+        {
+          success: false,
+          error:
+            parsed.error.issues[0]?.message ||
+            "Dati non validi per la validazione del coupon",
+        },
         { status: 400 }
       );
     }
+
+    const { code, orderSubtotal } = parsed.data;
 
     const coupon = await prisma.userCoupon.findFirst({
       where: {
@@ -48,7 +65,10 @@ export async function POST(request: Request) {
 
     if (!coupon) {
       return NextResponse.json(
-        { success: false, error: "Coupon non trovato o non associato al tuo account" },
+        {
+          success: false,
+          error: "Coupon non trovato o non associato al tuo account",
+        },
         { status: 404 }
       );
     }
@@ -95,10 +115,13 @@ export async function POST(request: Request) {
         expiresAt: coupon.expiresAt,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("❌ ERRORE POST /api/coupons/validate:", error);
     return NextResponse.json(
-      { success: false, error: error?.message || "Errore durante la validazione del coupon" },
+      {
+        success: false,
+        error: "Errore durante la validazione del coupon",
+      },
       { status: 500 }
     );
   }

@@ -1,25 +1,52 @@
-//api/stats/financial-summary/route.ts
+//api/stats/ingredient-consumption/route.ts
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { prisma } from '../../../../lib/prisma';
+import { requireApiRole } from '../../../../lib/auth';
 
 export const dynamic = 'force-dynamic';
 
+const periodSchema = z
+  .enum(['1month', '3months', '6months', 'year'])
+  .optional()
+  .default('1month');
+
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const period = searchParams.get('period') || '1month';
+    const { errorResponse } = await requireApiRole(['admin','gestore']);
+    if (errorResponse) return errorResponse;
 
-    const now = new Date('2026-10-19T17:13:00Z');
-    let startDate = new Date(now);
+    const { searchParams } = new URL(request.url);
+    const rawPeriod = searchParams.get('period') ?? undefined;
+    const parsedPeriod = periodSchema.safeParse(rawPeriod);
+
+    if (!parsedPeriod.success) {
+      return NextResponse.json(
+        { success: false, error: 'Periodo non valido' },
+        { status: 400 }
+      );
+    }
+
+    const period = parsedPeriod.data;
+    const now = new Date();
+    const romeDateStr = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Rome',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now);
+
+    const [y, m, d] = romeDateStr.split('-').map(Number);
+    const startDate = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
 
     if (period === '1month') {
-      startDate.setMonth(now.getMonth() - 1);
+      startDate.setUTCMonth(startDate.getUTCMonth() - 1);
     } else if (period === '3months') {
-      startDate.setMonth(now.getMonth() - 3);
+      startDate.setUTCMonth(startDate.getUTCMonth() - 3);
     } else if (period === '6months') {
-      startDate.setMonth(now.getMonth() - 6);
+      startDate.setUTCMonth(startDate.getUTCMonth() - 6);
     } else if (period === 'year') {
-      startDate.setFullYear(now.getFullYear() - 1);
+      startDate.setUTCFullYear(startDate.getUTCFullYear() - 1);
     }
 
     const consumptions: any[] = await prisma.$queryRaw`
@@ -52,7 +79,7 @@ export async function GET(request: Request) {
         CROSS JOIN LATERAL unnest(string_to_array(oi.selected_extras, ',')) AS extra_name
         JOIN ingredients i ON TRIM(LOWER(i.name)) = TRIM(LOWER(extra_name))
         JOIN category_ingredients ci ON p.category_id = ci.category_id AND i.id = ci.ingredient_id
-        WHERE o.status = 'ready' 
+        WHERE o.status = 'completed' 
           AND o.created_at >= ${startDate}
           AND oi.selected_extras IS NOT NULL 
           AND TRIM(oi.selected_extras) != ''
@@ -71,8 +98,11 @@ export async function GET(request: Request) {
       success: true,
       consumptions,
     });
-  } catch (error: any) {
-    console.error("Errore API ingredient-consumption:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error) {
+    console.error('Errore API ingredient-consumption:', error);
+    return NextResponse.json(
+      { success: false, error: 'Errore nel recupero del consumo ingredienti' },
+      { status: 500 }
+    );
   }
 }

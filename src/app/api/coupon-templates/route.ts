@@ -1,6 +1,86 @@
 // src/app/api/coupon-templates/route.ts
 import { NextResponse } from "next/server";
+import crypto from "crypto";
+import { z } from "zod";
 import { prisma } from "../../../lib/prisma";
+import { requireApiRole } from "../../../lib/auth";
+
+const createCouponTemplateSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, "Il titolo del coupon è obbligatorio")
+      .max(150, "Il titolo è troppo lungo"),
+    description: z
+      .string()
+      .trim()
+      .max(500, "La descrizione è troppo lunga")
+      .nullable()
+      .optional()
+      .transform((val) => (val && val.length > 0 ? val : null)),
+    discountAmount: z.coerce
+      .number()
+      .finite("Valore sconto non valido")
+      .positive("Il valore dello sconto deve essere maggiore di zero")
+      .max(10000, "Valore sconto fuori limite"),
+    minOrderAmount: z.coerce
+      .number()
+      .finite("Importo minimo non valido")
+      .min(0, "L'importo minimo non può essere negativo")
+      .max(100000, "Importo minimo fuori limite")
+      .optional()
+      .default(0),
+    validityDays: z.coerce
+      .number()
+      .int("I giorni di validità devono essere interi")
+      .min(1, "La validità deve essere di almeno 1 giorno")
+      .max(3650, "Validità troppo lunga")
+      .optional()
+      .default(14),
+    source: z
+      .enum(["REWARD_STORE", "RE_ENGAGEMENT", "PROMO"])
+      .optional()
+      .default("REWARD_STORE"),
+    pointsCost: z.coerce
+      .number()
+      .int("Il costo in punti deve essere intero")
+      .min(1, "Il costo in punti deve essere almeno 1")
+      .max(1000000)
+      .nullable()
+      .optional(),
+    inactiveDays: z.coerce
+      .number()
+      .int("I giorni di inattività devono essere interi")
+      .min(1, "I giorni di inattività devono essere almeno 1")
+      .max(3650)
+      .nullable()
+      .optional(),
+    cooldownDays: z.coerce
+      .number()
+      .int("I giorni di cooldown devono essere interi")
+      .min(0, "I giorni di cooldown non possono essere negativi")
+      .max(3650)
+      .nullable()
+      .optional(),
+    isActive: z.boolean().optional().default(true),
+  })
+  .superRefine((data, ctx) => {
+    if (data.source === "REWARD_STORE" && data.pointsCost !== undefined && data.pointsCost !== null && data.pointsCost < 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["pointsCost"],
+        message: "Il costo in punti deve essere almeno 1",
+      });
+    }
+    if (data.source === "RE_ENGAGEMENT" && data.inactiveDays !== undefined && data.inactiveDays !== null && data.inactiveDays < 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["inactiveDays"],
+        message: "I giorni di inattività devono essere almeno 1",
+      });
+    }
+  });
 
 function serializeTemplate(c: any) {
   return {
@@ -19,23 +99,28 @@ function serializeTemplate(c: any) {
 }
 
 function generatePromoCode(index: number): string {
-  const randomPart = Math.random().toString(36).substring(2, 7).toUpperCase();
+  const randomPart = crypto.randomBytes(4).toString("hex").toUpperCase();
   const suffix = String(index + 1).padStart(2, "0");
   return `PROMO-${randomPart}-${suffix}`;
 }
 
 export async function GET() {
   try {
+    const { errorResponse } = await requireApiRole(["admin"]);
+    if (errorResponse) return errorResponse;
+
     const list = await prisma.couponTemplate.findMany({
       orderBy: { createdAt: "desc" },
     });
+
     return NextResponse.json({
       success: true,
       data: list.map(serializeTemplate),
     });
-  } catch (error: any) {
+  } catch (error) {
+    console.error("Errore GET /api/coupon-templates:", error);
     return NextResponse.json(
-      { success: false, error: error?.message || "Errore nel caricamento dei coupon" },
+      { success: false, error: "Errore nel caricamento dei coupon" },
       { status: 500 }
     );
   }
@@ -43,57 +128,53 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const title = String(body.title ?? "").trim();
-    const discountAmount = Number(body.discountAmount);
-    const source = body.source as "REWARD_STORE" | "RE_ENGAGEMENT" | "PROMO";
+    const { errorResponse } = await requireApiRole(["admin"]);
+    if (errorResponse) return errorResponse;
 
-    if (!title || !Number.isFinite(discountAmount) || discountAmount <= 0) {
+    const rawBody = await request.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== "object") {
       return NextResponse.json(
-        { success: false, error: "Titolo o valore del coupon non validi" },
+        { success: false, error: "Corpo della richiesta non valido" },
         { status: 400 }
       );
     }
 
-    const validSource: "REWARD_STORE" | "RE_ENGAGEMENT" | "PROMO" =
-      source === "REWARD_STORE" || source === "RE_ENGAGEMENT" || source === "PROMO"
-        ? source
-        : "REWARD_STORE";
+    const parsed = createCouponTemplateSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || "Dati coupon non validi",
+        },
+        { status: 400 }
+      );
+    }
 
-    const isActive = body.isActive !== undefined ? Boolean(body.isActive) : true;
-    const validityDays = Number.isFinite(Number(body.validityDays))
-      ? Math.max(1, Math.round(Number(body.validityDays)))
-      : 14;
+    const {
+      title,
+      description,
+      discountAmount,
+      minOrderAmount,
+      validityDays,
+      source,
+      pointsCost,
+      inactiveDays,
+      cooldownDays,
+      isActive,
+    } = parsed.data;
 
     const { created, assignedCount } = await prisma.$transaction(async (tx) => {
       const template = await tx.couponTemplate.create({
         data: {
           title,
-          description: body.description ? String(body.description).trim() : null,
+          description,
           discountAmount,
-          minOrderAmount: Number.isFinite(Number(body.minOrderAmount))
-            ? Math.max(0, Number(body.minOrderAmount))
-            : 0,
+          minOrderAmount,
           validityDays,
-          source: validSource,
-          pointsCost:
-            validSource === "REWARD_STORE"
-              ? Number.isFinite(Number(body.pointsCost))
-                ? Math.round(Number(body.pointsCost))
-                : 250
-              : null,
-          inactiveDays:
-            validSource === "RE_ENGAGEMENT"
-              ? Number.isFinite(Number(body.inactiveDays))
-                ? Math.round(Number(body.inactiveDays))
-                : 30
-              : null,
-          cooldownDays:
-            validSource === "RE_ENGAGEMENT"
-              ? Number.isFinite(Number(body.cooldownDays))
-                ? Math.round(Number(body.cooldownDays))
-                : 90
-              : null,
+          source,
+          pointsCost: source === "REWARD_STORE" ? (pointsCost ?? 250) : null,
+          inactiveDays: source === "RE_ENGAGEMENT" ? (inactiveDays ?? 30) : null,
+          cooldownDays: source === "RE_ENGAGEMENT" ? (cooldownDays ?? 90) : null,
           isActive,
         },
       });
@@ -120,6 +201,7 @@ export async function POST(request: Request) {
               minOrderAmount: template.minOrderAmount,
               expiresAt,
             })),
+            skipDuplicates: true,
           });
 
           count = clients.length;
@@ -138,8 +220,21 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error: any) {
+    if (error?.code === "P2002") {
+      return NextResponse.json(
+        { success: false, error: "Esiste già un coupon con questi dati" },
+        { status: 409 }
+      );
+    }
+    if (error?.code === "P2003") {
+      return NextResponse.json(
+        { success: false, error: "Riferimento non valido durante la creazione del coupon" },
+        { status: 400 }
+      );
+    }
+    console.error("Errore POST /api/coupon-templates:", error);
     return NextResponse.json(
-      { success: false, error: error?.message || "Errore nella creazione del coupon" },
+      { success: false, error: "Errore nella creazione del coupon" },
       { status: 500 }
     );
   }

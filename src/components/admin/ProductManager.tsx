@@ -15,7 +15,7 @@ export default function ProductManager() {
   const [newProductImageFile, setNewProductImageFile] = useState<File | null>(null);
   const [selectedIngredientIds, setSelectedIngredientIds] = useState<number[]>([]);
   const [newProductCategory, setNewProductCategory] = useState('');
-
+  const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
   const selectedCategoryObj = categories.find(cat => cat.slug === newProductCategory);
   const categoryHasIngredients = selectedCategoryObj ? Boolean(selectedCategoryObj.hasIngredients) : false;
 
@@ -103,14 +103,22 @@ export default function ProductManager() {
         <label className="label">
           Foto Prodotto (opzionale):
         </label>
-        <input 
+        <input
           ref={fileInputRef}
-          type="file" 
+          type="file"
           accept="image/png, image/jpeg, image/jpg, image/webp"
-          onChange={e => {
-            if (e.target.files && e.target.files[0]) {
-              setNewProductImageFile(e.target.files[0]);
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+
+            if (file.size > MAX_IMAGE_SIZE_BYTES) {
+              alert("L'immagine selezionata supera i 5 MB. Scegline una più leggera.");
+              e.target.value = '';
+              setNewProductImageFile(null);
+              return;
             }
+
+            setNewProductImageFile(file);
           }}
           className={styles.fileInput}
         />

@@ -1,27 +1,249 @@
+//api/product/[id]/route
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { prisma } from '../../../../lib/prisma';
+import { uploadFileToStorage } from '../../../../lib/storage';
+import { requireApiRole } from '../../../../lib/auth';
 
-// DELETE: Elimina un prodotto dal database
-export async function DELETE(
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+
+const productIdSchema = z.coerce
+  .number()
+  .int('ID prodotto non valido')
+  .positive('ID prodotto non valido');
+
+const patchProductSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Il nome del prodotto è obbligatorio')
+    .max(150, 'Il nome del prodotto è troppo lungo')
+    .optional(),
+  description: z
+    .string()
+    .trim()
+    .max(1000, 'La descrizione è troppo lunga')
+    .optional(),
+  price: z.coerce
+    .number()
+    .finite('Prezzo non valido')
+    .min(0, 'Il prezzo non può essere negativo')
+    .max(100000, 'Prezzo fuori limite')
+    .optional(),
+  categorySlug: z.string().trim().min(1).max(120).optional().nullable(),
+  removeImage: z.boolean().optional().default(false),
+});
+
+// PATCH: Modifica un prodotto esistente
+export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const resolvedParams = await params;
-    const id = parseInt(resolvedParams.id);
+    const { errorResponse } = await requireApiRole(['admin']);
+    if (errorResponse) return errorResponse;
 
-    // Prima rimuoviamo le relazioni nella tabella ponte per sicurezza (opzionale se c'è cascade, ma sicuro)
-    await prisma.productIngredient.deleteMany({
-      where: { productId: id },
-    });
+    const { id: rawId } = await params;
+    const parsedId = productIdSchema.safeParse(rawId);
+    if (!parsedId.success) {
+      return NextResponse.json(
+        { success: false, error: parsedId.error.issues[0]?.message || 'ID prodotto non valido' },
+        { status: 400 }
+      );
+    }
 
-    // Poi eliminiamo il prodotto
-    await prisma.product.delete({
+    const id = parsedId.data;
+
+    const existingProduct = await prisma.product.findUnique({
       where: { id },
     });
 
-    return NextResponse.json({ success: true, message: 'Prodotto eliminato con successo' });
+    if (!existingProduct) {
+      return NextResponse.json(
+        { success: false, error: 'Prodotto non trovato' },
+        { status: 404 }
+      );
+    }
+
+    const formData = await request.formData().catch(() => null);
+    if (!formData) {
+      return NextResponse.json(
+        { success: false, error: 'Formato dati non valido' },
+        { status: 400 }
+      );
+    }
+
+    const rawName = formData.get('name');
+    const rawDescription = formData.get('description');
+    const rawPrice = formData.get('price');
+    const rawCategorySlug = formData.get('categorySlug');
+    const imageEntry = formData.get('image');
+    const removeImage = formData.get('removeImage') === 'true';
+
+    const parsedFields = patchProductSchema.safeParse({
+      name: typeof rawName === 'string' ? rawName : undefined,
+      description: typeof rawDescription === 'string' ? rawDescription : undefined,
+      price: typeof rawPrice === 'string' && rawPrice.trim() !== '' ? rawPrice : undefined,
+      categorySlug:
+        typeof rawCategorySlug === 'string' && rawCategorySlug.trim() !== ''
+          ? rawCategorySlug
+          : undefined,
+      removeImage,
+    });
+
+    if (!parsedFields.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: parsedFields.error.issues[0]?.message || 'Dati prodotto non validi',
+        },
+        { status: 400 }
+      );
+    }
+
+    const name = parsedFields.data.name ?? existingProduct.name;
+    const description =
+      parsedFields.data.description !== undefined
+        ? parsedFields.data.description
+        : (existingProduct.description ?? '');
+    const price =
+      parsedFields.data.price !== undefined
+        ? parsedFields.data.price
+        : Number(existingProduct.price);
+    const categorySlug = parsedFields.data.categorySlug;
+
+    let imageUrl: string | null = existingProduct.image_url;
+
+    if (imageEntry instanceof File && imageEntry.size > 0) {
+      if (!ALLOWED_IMAGE_TYPES.has(imageEntry.type)) {
+        return NextResponse.json(
+          { success: false, error: 'Formato immagine non supportato' },
+          { status: 400 }
+        );
+      }
+      if (imageEntry.size > MAX_IMAGE_BYTES) {
+        return NextResponse.json(
+          { success: false, error: 'Immagine troppo grande (massimo 5 MB)' },
+          { status: 400 }
+        );
+      }
+      imageUrl = await uploadFileToStorage(imageEntry, 'prodotti');
+    } else if (parsedFields.data.removeImage) {
+      imageUrl = null;
+    }
+
+    let categoryId = existingProduct.categoryId;
+    if (categorySlug) {
+      const category = await prisma.category.findUnique({ where: { slug: categorySlug } });
+      if (!category) {
+        return NextResponse.json(
+          { success: false, error: 'Categoria non trovata' },
+          { status: 404 }
+        );
+      }
+      categoryId = category.id;
+    }
+
+    const updatedProduct = await prisma.product.update({
+      where: { id },
+      data: {
+        name,
+        description,
+        price,
+        image_url: imageUrl,
+        categoryId,
+      },
+      include: {
+        category: true,
+        ingredients: {
+          include: { ingredient: true },
+        },
+      },
+    });
+
+    return NextResponse.json({ success: true, data: updatedProduct });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    if (error?.code === 'P2025') {
+      return NextResponse.json(
+        { success: false, error: 'Prodotto non trovato' },
+        { status: 404 }
+      );
+    }
+    if (error?.code === 'P2002') {
+      return NextResponse.json(
+        { success: false, error: 'Conflitto sui dati del prodotto' },
+        { status: 409 }
+      );
+    }
+    console.error('Errore PATCH /api/product/[id]:', error);
+    return NextResponse.json(
+      { success: false, error: "Errore nell'aggiornamento del prodotto" },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE: Elimina un prodotto dal database
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { errorResponse } = await requireApiRole(['admin']);
+    if (errorResponse) return errorResponse;
+
+    const resolvedParams = await params;
+    const parsedId = productIdSchema.safeParse(resolvedParams.id);
+    if (!parsedId.success) {
+      return NextResponse.json(
+        { success: false, error: parsedId.error.issues[0]?.message || 'ID prodotto non valido' },
+        { status: 400 }
+      );
+    }
+
+    const id = parsedId.data;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.productIngredient.deleteMany({
+        where: { productId: id },
+      });
+
+      await tx.product.delete({
+        where: { id },
+      });
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: 'Prodotto eliminato con successo',
+    });
+  } catch (error: any) {
+    if (error?.code === 'P2025') {
+      return NextResponse.json(
+        { success: false, error: 'Prodotto non trovato' },
+        { status: 404 }
+      );
+    }
+    if (error?.code === 'P2003') {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Impossibile eliminare il prodotto: esistono riferimenti collegati',
+        },
+        { status: 409 }
+      );
+    }
+    console.error('Errore DELETE /api/product/[id]:', error);
+    return NextResponse.json(
+      { success: false, error: "Errore nell'eliminazione del prodotto" },
+      { status: 500 }
+    );
   }
 }

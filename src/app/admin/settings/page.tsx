@@ -234,7 +234,7 @@ export default function AdminSettingsPage() {
 
   return (
     <div className="container">
-      <h1 className="title" style={{ marginBottom: '0.5rem' }}>⚙️ Impostazioni Generali</h1>
+      <h1 className="title" style={{ marginBottom: '0.5rem' }}>⚙️ Impostazioni Aperture/chiusure settimanali, tipi di ritiro e pulizia DB (settings) </h1>
       <p className="subtitle" style={{ marginBottom: '2rem' }}>
         Configura i turni di apertura, i reparti, le regole di pulizia e le opzioni di ritiro degli ordini.
       </p>

@@ -1,7 +1,8 @@
 // src/app/api/profile/route.ts
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "../../../lib/prisma";
-import { getSessionUserId } from "../../../lib/auth";
+import { getSessionUserId, requireApiRole } from "../../../lib/auth";
 import {
   normalizeEmail,
   normalizePhone,
@@ -34,63 +35,86 @@ const profileSelect = {
   },
 };
 
-function normalizeId(raw: unknown): string | null {
-  if (typeof raw !== "string" && typeof raw !== "number") return null;
-  const trimmed = String(raw).trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
+const patchProfileSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .optional()
+    .superRefine((val, ctx) => {
+      if (val === undefined) return;
+      const check = validateName(val);
+      if (!check.valid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: check.error || "Nome non valido",
+        });
+      }
+    }),
+  phone: z
+    .union([z.string(), z.null()])
+    .optional()
+    .superRefine((val, ctx) => {
+      if (val === undefined) return;
+      const normalized = normalizePhone(val ?? "");
+      const check = validatePhone(normalized, false);
+      if (!check.valid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: check.error || "Numero di telefono non valido",
+        });
+      }
+    }),
+  email: z
+    .string()
+    .trim()
+    .optional()
+    .superRefine((val, ctx) => {
+      if (val === undefined) return;
+      const normalized = normalizeEmail(val);
+      const check = validateEmail(normalized);
+      if (!check.valid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: check.error || "Email non valida",
+        });
+      }
+    }),
+});
 
-async function resolveTargetUser(request: Request) {
-  // 1. Fonte principale: cookie di sessione firmato ("pizzeria_session")
+async function requireAuthenticatedProfileUser() {
+  const { errorResponse } = await requireApiRole(["cliente", "admin"]);
+  if (errorResponse) {
+    return { ok: false as const, response: errorResponse };
+  }
+
   const rawSessionId = await getSessionUserId();
-  const sessionUserId = normalizeId(rawSessionId);
-  if (sessionUserId) {
-    return prisma.user.findUnique({
-      where: { id: sessionUserId },
-      select: profileSelect,
-    });
+  const sessionUserId =
+    typeof rawSessionId === "string" && rawSessionId.trim().length > 0
+      ? rawSessionId.trim()
+      : null;
+
+  if (!sessionUserId) {
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        { success: false, error: "Non autenticato" },
+        { status: 401 }
+      ),
+    };
   }
 
-  // 2. [SVILUPPO] Fallback via query/header/cookie test
-  const { searchParams } = new URL(request.url);
-  const queryUserId = searchParams.get("userId");
-  const headerUserId = request.headers.get("x-user-id");
-  const cookieHeader = request.headers.get("cookie") || "";
-
-  const cookieMatch = cookieHeader.match(/(?:userId|session_user_id)=([^;]+)/i);
-  const rawId = normalizeId(
-    queryUserId || headerUserId || (cookieMatch ? decodeURIComponent(cookieMatch[1]) : null)
-  );
-
-  if (rawId) {
-    return prisma.user.findUnique({
-      where: { id: rawId },
-      select: profileSelect,
-    });
-  }
-
-  // 3. [SVILUPPO] Fallback se non c'è alcuna sessione attiva: primo utente "cliente"
-  return prisma.user.findFirst({
-    where: { role: "cliente" },
-    orderBy: { createdAt: "asc" },
-    select: profileSelect,
-  });
+  return { ok: true as const, userId: sessionUserId };
 }
 
-function serializeProfile(user: NonNullable<Awaited<ReturnType<typeof resolveTargetUser>>>) {
-  return {
-    ...user,
-    coupons: user.coupons.map((c) => ({
-      ...c,
-      discountAmount: Number(c.discountAmount),
-      minOrderAmount: Number(c.minOrderAmount),
-    })),
-  };
-}
-
-export async function GET(request: Request) {
+export async function GET() {
   try {
-    const user = await resolveTargetUser(request);
+    const auth = await requireAuthenticatedProfileUser();
+    if (!auth.ok) return auth.response;
+
+    const user = await prisma.user.findUnique({
+      where: { id: auth.userId },
+      select: profileSelect,
+    });
 
     if (!user) {
       return NextResponse.json(
@@ -123,13 +147,19 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       data: {
-        ...serializeProfile(user),
+        ...user,
+        coupons: user.coupons.map((c) => ({
+          ...c,
+          discountAmount: Number(c.discountAmount),
+          minOrderAmount: Number(c.minOrderAmount),
+        })),
         rewardStoreTemplates,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
+    console.error("Errore GET /api/profile:", error);
     return NextResponse.json(
-      { success: false, error: error?.message || "Errore nel recupero del profilo" },
+      { success: false, error: "Errore nel recupero del profilo" },
       { status: 500 }
     );
   }
@@ -137,17 +167,25 @@ export async function GET(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const body = await request.json();
-    const sessionUserId = normalizeId(await getSessionUserId());
-    const currentUser = await resolveTargetUser(request);
+    const auth = await requireAuthenticatedProfileUser();
+    if (!auth.ok) return auth.response;
 
-    // [SVILUPPO] Se c'è sessionUserId usiamo quello; in sviluppo resta il fallback da body/currentUser
-    const targetId = sessionUserId ?? normalizeId(body?.userId) ?? currentUser?.id ?? null;
-
-    if (!targetId) {
+    const rawBody = await request.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== "object") {
       return NextResponse.json(
-        { success: false, error: "Utente non trovato per l'aggiornamento" },
-        { status: 404 }
+        { success: false, error: "Corpo della richiesta non valido" },
+        { status: 400 }
+      );
+    }
+
+    const parsedBody = patchProfileSchema.safeParse(rawBody);
+    if (!parsedBody.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: parsedBody.error.issues[0]?.message || "Dati profilo non validi",
+        },
+        { status: 400 }
       );
     }
 
@@ -157,40 +195,17 @@ export async function PATCH(request: Request) {
       email?: string;
     } = {};
 
-    if (typeof body.name === "string") {
-      const trimmedName = body.name.trim();
-      const nameCheck = validateName(trimmedName);
-      if (!nameCheck.valid) {
-        return NextResponse.json(
-          { success: false, error: nameCheck.error },
-          { status: 400 }
-        );
-      }
-      updateData.name = trimmedName;
+    if (parsedBody.data.name !== undefined) {
+      updateData.name = parsedBody.data.name.trim();
     }
 
-    if (body.phone !== undefined) {
-      const normalizedPhone = normalizePhone(String(body.phone ?? ""));
-      const phoneCheck = validatePhone(normalizedPhone, false);
-      if (!phoneCheck.valid) {
-        return NextResponse.json(
-          { success: false, error: phoneCheck.error },
-          { status: 400 }
-        );
-      }
+    if (parsedBody.data.phone !== undefined) {
+      const normalizedPhone = normalizePhone(parsedBody.data.phone ?? "");
       updateData.phone = normalizedPhone || null;
     }
 
-    if (typeof body.email === "string") {
-      const normalizedEmail = normalizeEmail(body.email);
-      const emailCheck = validateEmail(normalizedEmail);
-      if (!emailCheck.valid) {
-        return NextResponse.json(
-          { success: false, error: emailCheck.error },
-          { status: 400 }
-        );
-      }
-      updateData.email = normalizedEmail;
+    if (parsedBody.data.email !== undefined) {
+      updateData.email = normalizeEmail(parsedBody.data.email);
     }
 
     if (Object.keys(updateData).length === 0) {
@@ -200,8 +215,48 @@ export async function PATCH(request: Request) {
       );
     }
 
+    if (updateData.email !== undefined) {
+      const existingEmail = await prisma.user.findFirst({
+        where: {
+          email: { equals: updateData.email, mode: "insensitive" },
+          id: { not: auth.userId },
+        },
+        select: { id: true },
+      });
+      if (existingEmail) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Questa email è già associata a un altro account",
+            field: "email",
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    if (updateData.phone !== undefined && updateData.phone !== null) {
+      const existingPhone = await prisma.user.findFirst({
+        where: {
+          phone: updateData.phone,
+          id: { not: auth.userId },
+        },
+        select: { id: true },
+      });
+      if (existingPhone) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Questo numero di telefono è già associato a un altro account",
+            field: "phone",
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     const updated = await prisma.user.update({
-      where: { id: targetId },
+      where: { id: auth.userId },
       data: updateData,
       select: {
         id: true,
@@ -224,13 +279,29 @@ export async function PATCH(request: Request) {
       );
     }
     if (error?.code === "P2002") {
+      const target = String(error?.meta?.target ?? "").toLowerCase();
+      if (target.includes("phone")) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Questo numero di telefono è già associato a un altro account",
+            field: "phone",
+          },
+          { status: 409 }
+        );
+      }
       return NextResponse.json(
-        { success: false, error: "Questa email è già associata a un altro account" },
+        {
+          success: false,
+          error: "Questa email è già associata a un altro account",
+          field: "email",
+        },
         { status: 409 }
       );
     }
+    console.error("Errore PATCH /api/profile:", error);
     return NextResponse.json(
-      { success: false, error: error?.message || "Errore nell'aggiornamento del profilo" },
+      { success: false, error: "Errore nell'aggiornamento del profilo" },
       { status: 500 }
     );
   }

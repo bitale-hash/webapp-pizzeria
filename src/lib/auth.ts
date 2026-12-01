@@ -1,11 +1,42 @@
 // src/lib/auth.ts
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { prisma } from "./prisma";
+import { UserRole } from "../types";
 
 export const SESSION_COOKIE_NAME = "pizzeria_session";
 
-const SECRET =
-  process.env.AUTH_SECRET || "pizzeria-dev-secret-key-cambia-in-produzione";
+const DEV_FALLBACK_SECRET = "pizzeria-dev-secret-key-cambia-in-produzione";
+
+function getAuthSecret(): string {
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (secret) {
+    return secret;
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET mancante in ambiente di produzione.");
+  }
+
+  return DEV_FALLBACK_SECRET;
+}
+
+export const STAFF_ROLES: UserRole[] = [
+  "pizzaiolo",
+  "corriere",
+  "cameriere",
+  "gestore",
+];
+
+export const ALL_ROLES: UserRole[] = [
+  "cliente",
+  "cameriere",
+  "corriere",
+  "gestore",
+  "pizzaiolo",
+  "admin",
+];
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -25,10 +56,11 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 }
 
 export function signSessionUserId(userId: string | number): string {
+  const secret = getAuthSecret();
   const normalizedId = String(userId).trim();
   const payload = Buffer.from(normalizedId, "utf8").toString("base64url");
   const signature = crypto
-    .createHmac("sha256", SECRET)
+    .createHmac("sha256", secret)
     .update(payload)
     .digest("hex");
 
@@ -41,8 +73,9 @@ export function verifySessionToken(token: string | undefined): string | null {
   const [payload, signature] = token.split(".");
   if (!payload || !signature) return null;
 
+  const secret = getAuthSecret();
   const expectedSignature = crypto
-    .createHmac("sha256", SECRET)
+    .createHmac("sha256", secret)
     .update(payload)
     .digest("hex");
 
@@ -59,4 +92,71 @@ export async function getSessionUserId(): Promise<string | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   return verifySessionToken(token);
+}
+
+export async function getSessionUser() {
+  const userId = await getSessionUserId();
+  if (!userId) return null;
+
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      phone: true,
+      points: true,
+      createdAt: true,
+    },
+  });
+}
+
+export function isDevAuthBypassEnabled(): boolean {
+  return (
+    process.env.NODE_ENV === "development" &&
+    process.env.NEXT_PUBLIC_DEV_AUTH === "true"
+  );
+}
+
+export async function requireRole(allowedRoles: UserRole[]) {
+  const user = await getSessionUser();
+  if (!user || !allowedRoles.includes(user.role as UserRole)) {
+    return null;
+  }
+  return user;
+}
+
+/**
+ * Helper per route API: restituisce l'utente autorizzato oppure una NextResponse di errore (401/403).
+ */
+export async function requireApiRole(allowedRoles: UserRole[]) {
+  const user = await getSessionUser();
+
+  if (!user) {
+    if (isDevAuthBypassEnabled()) {
+      return { user: null, errorResponse: null, isDevBypass: true };
+    }
+    return {
+      user: null,
+      errorResponse: NextResponse.json(
+        { success: false, error: "Autenticazione richiesta." },
+        { status: 401 }
+      ),
+      isDevBypass: false,
+    };
+  }
+
+  if (!allowedRoles.includes(user.role as UserRole)) {
+    return {
+      user: null,
+      errorResponse: NextResponse.json(
+        { success: false, error: "Permessi insufficienti." },
+        { status: 403 }
+      ),
+      isDevBypass: false,
+    };
+  }
+
+  return { user, errorResponse: null, isDevBypass: false };
 }

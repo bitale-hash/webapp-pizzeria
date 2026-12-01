@@ -1,40 +1,70 @@
 //api/stats/financial-summary/route.ts
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { prisma } from '../../../../lib/prisma';
+import { requireApiRole } from '../../../../lib/auth';
 
 export const dynamic = 'force-dynamic';
 
+const periodSchema = z
+  .enum(['1month', '3months', '6months', 'year'])
+  .optional()
+  .default('1month');
+
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const period = searchParams.get('period') || '1month';
+    const { errorResponse } = await requireApiRole(['admin']);
+    if (errorResponse) return errorResponse;
 
-    // 🚀 Data odierna reale
+    const { searchParams } = new URL(request.url);
+    const rawPeriod = searchParams.get('period') ?? undefined;
+    const parsedPeriod = periodSchema.safeParse(rawPeriod);
+
+    if (!parsedPeriod.success) {
+      return NextResponse.json(
+        { success: false, error: 'Periodo non valido' },
+        { status: 400 }
+      );
+    }
+
+    const period = parsedPeriod.data;
+
+    // Data odierna reale
     const now = new Date();
-    let startDate = new Date(now);
+    const romeDateStr = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Rome',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now);
+
+    const [y, m, d] = romeDateStr.split('-').map(Number);
+    const startDate = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
 
     if (period === '1month') {
-      startDate.setMonth(now.getMonth() - 1);
+      startDate.setUTCMonth(startDate.getUTCMonth() - 1);
     } else if (period === '3months') {
-      startDate.setMonth(now.getMonth() - 3);
+      startDate.setUTCMonth(startDate.getUTCMonth() - 3);
     } else if (period === '6months') {
-      startDate.setMonth(now.getMonth() - 6);
+      startDate.setUTCMonth(startDate.getUTCMonth() - 6);
     } else if (period === 'year') {
-      startDate.setFullYear(now.getFullYear() - 1);
+      startDate.setUTCFullYear(startDate.getUTCFullYear() - 1);
     }
 
     // 1. Considera SOLO gli ordini con status 'completed'
     const orders = await prisma.order.findMany({
       where: {
         createdAt: { gte: startDate },
-        status: 'completed', // 👈 Solo completati e pagati
+        status: 'completed',
       },
       select: {
         totalPrice: true,
       },
     });
 
-    const totalRevenue = orders.reduce((acc, order) => acc + Number(order.totalPrice || 0), 0);
+    const totalRevenue = Number(
+      orders.reduce((acc, order) => acc + Number(order.totalPrice || 0), 0).toFixed(2)
+    );
     const totalOrders = orders.length;
 
     // 2. Query raw per i consumi basata solo sugli ordini 'completed'
@@ -80,12 +110,12 @@ export async function GET(request: Request) {
     `;
 
     let totalEstimatedCost = 0;
-    consumptionResults.forEach((row) => {
+    for (const row of consumptionResults) {
       const grams = Number(row.totale_grammi_consumati || 0);
       const pricePerKg = Number(row.price_per_kg || 0);
       const cost = (grams / 1000.0) * pricePerKg;
       totalEstimatedCost += cost;
-    });
+    }
 
     totalEstimatedCost = Number(totalEstimatedCost.toFixed(2));
     const netProfit = Number((totalRevenue - totalEstimatedCost).toFixed(2));
@@ -99,8 +129,11 @@ export async function GET(request: Request) {
         totalOrders,
       },
     });
-  } catch (error: any) {
-    console.error("Errore API financial summary:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error) {
+    console.error('Errore API financial summary:', error);
+    return NextResponse.json(
+      { success: false, error: 'Errore nel calcolo del riepilogo finanziario' },
+      { status: 500 }
+    );
   }
 }

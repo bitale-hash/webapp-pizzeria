@@ -1,4 +1,4 @@
-// components/gestore/Panoramica/sub-components/DayModal.tsx  
+// components/admin/gestione-avanzata/sub-components/DayModal.tsx  
 'use client';
 
 import React from 'react';

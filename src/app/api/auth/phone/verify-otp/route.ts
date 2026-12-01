@@ -1,6 +1,7 @@
 // src/app/api/auth/phone/verify-otp/route.ts
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import { z } from "zod";
 import { prisma } from "../../../../../lib/prisma";
 import {
   SESSION_COOKIE_NAME,
@@ -14,25 +15,46 @@ import {
 } from "../../../../../lib/validation";
 import { verifyOtpChallenge } from "../../../../../lib/otp";
 
+const verifyOtpSchema = z.object({
+  phone: z.string().trim().min(1, "Inserisci un numero di telefono.").max(40),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Inserisci il codice OTP a 6 cifre."),
+  challengeToken: z.string().min(1, "Sessione di verifica mancante.").max(2000),
+  name: z.string().trim().max(120).optional().default(""),
+});
+
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const phone = normalizePhone(String(body.phone ?? ""));
-    const code = String(body.code ?? "").trim();
-    const challengeToken = String(body.challengeToken ?? "");
-    const rawName = String(body.name ?? "").trim();
+    const rawBody = await request.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== "object") {
+      return NextResponse.json(
+        { success: false, error: "Corpo della richiesta non valido." },
+        { status: 400 }
+      );
+    }
+
+    const parsed = verifyOtpSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || "Dati di verifica non validi.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const phone = normalizePhone(parsed.data.phone);
+    const code = parsed.data.code;
+    const challengeToken = parsed.data.challengeToken;
+    const rawName = parsed.data.name;
 
     const phoneCheck = validatePhone(phone, true);
     if (!phoneCheck.valid) {
       return NextResponse.json(
         { success: false, error: phoneCheck.error },
-        { status: 400 }
-      );
-    }
-
-    if (!/^\d{6}$/.test(code)) {
-      return NextResponse.json(
-        { success: false, error: "Inserisci il codice OTP a 6 cifre." },
         { status: 400 }
       );
     }
@@ -73,7 +95,10 @@ export async function POST(request: Request) {
         );
       }
 
-      const syntheticEmail = `phone_${phone.replace(/\D/g, "")}@pizzeria.local`;
+      const digitsOnly = phone.replace(/\D/g, "");
+      const syntheticEmail = digitsOnly
+        ? `phone_${digitsOnly}@pizzeria.local`
+        : `phone_${crypto.randomBytes(6).toString("hex")}@pizzeria.local`;
       const randomSecret = crypto.randomBytes(16).toString("hex");
 
       user = await prisma.user.create({
@@ -98,26 +123,48 @@ export async function POST(request: Request) {
       });
     }
 
+    const isProduction = process.env.NODE_ENV === "production";
+    const maxAge = isProduction
+      ? 60 * 60 * 24 * 7
+      : 60 * 60 * 24 * 30;
+
     const response = NextResponse.json({ success: true, user });
 
     response.cookies.set(SESSION_COOKIE_NAME, signSessionUserId(user.id), {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 60 * 60 * 24 * 30, // 30 giorni
+      secure: isProduction,
+      maxAge,
     });
 
     return response;
   } catch (error: any) {
+    if (error?.code === "P2002") {
+      const target = String(error?.meta?.target ?? "").toLowerCase();
+      if (target.includes("phone")) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Questo numero di telefono è già associato a un altro account.",
+            field: "phone",
+          },
+          { status: 409 }
+        );
+      }
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Esiste già un account associato a questi dati.",
+          field: "email",
+        },
+        { status: 409 }
+      );
+    }
+    console.error("Errore POST /api/auth/phone/verify-otp:", error);
     return NextResponse.json(
-      { success: false, error: error?.message || "Errore verifica telefono" },
+      { success: false, error: "Errore verifica telefono" },
       { status: 500 }
     );
   }
 }
-
-/*⚠️ Cosa è solo per la fase di sviluppo
-In send-otp/route.ts, la restituzione di devCode serve solo in sviluppo per provare l'OTP in locale senza un gateway SMS reale; in produzione va rimosso e collegato un servizio SMS.
-
-maxAge a 30 giorni sui cookie di sessione è comodo in sviluppo. */

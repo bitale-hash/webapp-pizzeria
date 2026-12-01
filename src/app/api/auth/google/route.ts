@@ -10,6 +10,11 @@ import {
 import { normalizeEmail } from "../../../../lib/validation";
 
 async function verifyGoogleIdToken(idToken: string) {
+  const isProduction = process.env.NODE_ENV === "production";
+  if (isProduction && !process.env.GOOGLE_CLIENT_ID) {
+    return null;
+  }
+
   const res = await fetch(
     `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
   );
@@ -35,10 +40,28 @@ async function verifyGoogleIdToken(idToken: string) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json(
+        { success: false, error: "Corpo della richiesta non valido." },
+        { status: 400 }
+      );
+    }
+
+    const isProduction = process.env.NODE_ENV === "production";
     let profile: { email: string; name: string } | null = null;
 
     if (body.idToken) {
+      if (isProduction && !process.env.GOOGLE_CLIENT_ID) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Configura GOOGLE_CLIENT_ID per completare l'accesso con Google.",
+          },
+          { status: 500 }
+        );
+      }
+
       profile = await verifyGoogleIdToken(String(body.idToken));
       if (!profile) {
         return NextResponse.json(
@@ -46,7 +69,7 @@ export async function POST(request: Request) {
           { status: 401 }
         );
       }
-    } else if (process.env.NODE_ENV !== "production" && body.devQuickLogin) {
+    } else if (!isProduction && body.devQuickLogin) {
       // [SVILUPPO] Accesso rapido Google per test senza configurazione OAuth Google Cloud
       profile = {
         email: "cliente.google@test.it",
@@ -63,8 +86,8 @@ export async function POST(request: Request) {
       );
     }
 
-    let user = await prisma.user.findUnique({
-      where: { email: profile.email },
+    let user = await prisma.user.findFirst({
+      where: { email: { equals: profile.email, mode: "insensitive" } },
       select: {
         id: true,
         name: true,
@@ -100,25 +123,35 @@ export async function POST(request: Request) {
       });
     }
 
+    const maxAge = isProduction
+      ? 60 * 60 * 24 * 7
+      : 60 * 60 * 24 * 30;
+
     const response = NextResponse.json({ success: true, user });
 
     response.cookies.set(SESSION_COOKIE_NAME, signSessionUserId(user.id), {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 60 * 60 * 24 * 30, // 30 giorni
+      secure: isProduction,
+      maxAge,
     });
 
     return response;
   } catch (error: any) {
+    if (error?.code === "P2002") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Esiste già un account associato a questi dati.",
+          field: "email",
+        },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       { success: false, error: error?.message || "Errore accesso Google" },
       { status: 500 }
     );
   }
 }
-/*⚠️ Cosa è solo per la fase di sviluppo
-Il ramo devQuickLogin (quando non passi idToken e NODE_ENV !== "production") serve solo per testare il flusso in locale senza credenziali Google OAuth; in produzione va collegato Google Sign-In reale (GOOGLE_CLIENT_ID).
-
-maxAge a 30 giorni sul cookie di sessione è comodo durante lo sviluppo. */

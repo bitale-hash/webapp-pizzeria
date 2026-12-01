@@ -26,25 +26,94 @@ export interface AppliedDiscountResult {
   appliedDiscount: ActiveProductDiscount | null;
 }
 
+const ROME_WEEKDAY_TO_ISO: Record<string, number> = {
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+  Sun: 7,
+};
+
+function getRomeDateParts(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+  }).formatToParts(date);
+
+  const year = parts.find((p) => p.type === "year")?.value ?? "1970";
+  const month = parts.find((p) => p.type === "month")?.value ?? "01";
+  const day = parts.find((p) => p.type === "day")?.value ?? "01";
+  const weekdayShort = parts.find((p) => p.type === "weekday")?.value ?? "Mon";
+
+  return {
+    dateStr: `${year}-${month}-${day}`,
+    isoDay: ROME_WEEKDAY_TO_ISO[weekdayShort] ?? 1,
+  };
+}
+
+function getRomeEndOfDay(dateStr: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  // Calcola l'offset effettivo di Europe/Rome (es. +01:00 o +02:00) per quel giorno
+  const utcNoon = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  const romeParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(utcNoon);
+
+  const rYear = Number(romeParts.find((p) => p.type === "year")?.value);
+  const rMonth = Number(romeParts.find((p) => p.type === "month")?.value);
+  const rDay = Number(romeParts.find((p) => p.type === "day")?.value);
+  const rHour = Number(romeParts.find((p) => p.type === "hour")?.value);
+  const rMinute = Number(romeParts.find((p) => p.type === "minute")?.value);
+
+  const romeMinutes = rHour * 60 + rMinute;
+  const utcMinutes = 12 * 60;
+  let offsetMinutes = romeMinutes - utcMinutes;
+
+  const romeAsUtc = Date.UTC(rYear, rMonth - 1, rDay);
+  const targetAsUtc = Date.UTC(year, month - 1, day);
+  if (romeAsUtc > targetAsUtc) offsetMinutes += 24 * 60;
+  if (romeAsUtc < targetAsUtc) offsetMinutes -= 24 * 60;
+
+  // 23:59:59.999 in Europe/Rome convertito nel corrispondente istante UTC
+  const localEndMs = Date.UTC(year, month - 1, day, 23, 59, 59, 999);
+  return new Date(localEndMs - offsetMinutes * 60 * 1000);
+}
+
 function isDiscountValidNow(discount: ActiveProductDiscount, now: Date = new Date()): boolean {
   if (!discount.isActive) return false;
 
+  const romeNow = getRomeDateParts(now);
+
   if (discount.validTo) {
-    // Se arriva come "YYYY-MM-DD", confrontiamo a fine giornata locale
     const endOfDay =
       discount.validTo.length === 10
-        ? new Date(`${discount.validTo}T23:59:59.999`)
+        ? getRomeEndOfDay(discount.validTo)
         : new Date(discount.validTo);
 
-    if (!Number.isNaN(endOfDay.getTime()) && now > endOfDay) {
+    if (endOfDay && !Number.isNaN(endOfDay.getTime()) && now > endOfDay) {
       return false;
     }
   }
 
   if (Array.isArray(discount.daysOfWeek) && discount.daysOfWeek.length > 0) {
-    const jsDay = now.getDay(); // 0 = Dom, 1 = Lun ... 6 = Sab
-    const isoDay = jsDay === 0 ? 7 : jsDay; // 1 = Lun ... 7 = Dom
-    if (!discount.daysOfWeek.includes(isoDay)) {
+    if (!discount.daysOfWeek.includes(romeNow.isoDay)) {
       return false;
     }
   }
@@ -115,4 +184,4 @@ export function calculateProductDiscount(
     discountAmount,
     appliedDiscount: bestDiscount,
   };
-} 
+}

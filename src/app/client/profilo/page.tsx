@@ -3,6 +3,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import ChangePasswordCard from "../../../components/admin/dati-proprietario/ChangePasswordCard";
 import styles from "./page.module.css";
 import type { CouponTemplate, UserCoupon } from "../../../types/promo";
 import type { ClientProfile } from "../../../types/index";
@@ -338,6 +339,14 @@ export default function ClientProfilePage() {
                 {saving ? "Salvataggio..." : "Salva modifiche"}
               </button>
             </form>
+
+            <div className={styles.securityCardWrapper}>
+              <ChangePasswordCard
+                userEmail={profile.email}
+                heading="Sicurezza & Password"
+                description="Aggiorna la password del tuo account cliente."
+              />
+            </div>
           </section>
 
           <div className="flex-col gap-6">

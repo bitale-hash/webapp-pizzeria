@@ -1,10 +1,12 @@
+//AuthContext
+
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { UserRole } from '../types';
 
 export interface AuthUser {
-  id: number;
+  id: string;
   name: string;
   email?: string;
   phone?: string | null;
@@ -82,7 +84,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     setUser({
-      id: 0,
+      id: `dev-${role}`,
       name: mockNames[role],
       role,
     });

@@ -235,6 +235,20 @@ export default function Navbar() {
               >
                 Promo & Fedeltà
               </button>
+              <button 
+                type="button"
+                className={styles.navLinkBtn}
+                onClick={() => router.push('/admin/staff')}
+              >
+                Gestione Staff
+              </button>
+              <button 
+                type="button"
+                className={styles.navLinkBtn}
+                onClick={() => router.push('/admin/owner-profile')}
+              >
+                Dati Proprietario
+              </button>
             </>
           )}
         </div>

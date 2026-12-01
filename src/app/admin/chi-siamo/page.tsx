@@ -6,9 +6,11 @@ import { useGeneral } from '../../../context/GeneralContext';
 
 import PresentationCard from '../../../components/admin/chi-siamo/PresentationCard';
 import BookingCard from '../../../components/admin/chi-siamo/BookingCard';
-import InfoAndHoursCard from '../../../components/admin/chi-siamo/InfoAndHoursCard';
+import InfoCard from '../../../components/admin/chi-siamo/InfoCard';
 import SocialAndFooterCard from '../../../components/admin/chi-siamo/SocialAndFooterCard';
 import ConfirmModal from '../../../components/ConfirmModal';
+
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 export default function AdminChiSiamoPage() {
   const { user } = useAuth();
@@ -84,11 +86,11 @@ export default function AdminChiSiamoPage() {
   ) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 2 * 1024 * 1024) {
+      if (file.size > MAX_IMAGE_SIZE_BYTES) {
         setModalConfig({
           isOpen: true,
           title: 'File troppo grande',
-          message: "L'immagine selezionata supera i 2MB. Scegline una più leggera.",
+          message: "L'immagine selezionata supera i 5MB. Scegline una più leggera.",
           variant: 'danger',
         });
         return;
@@ -184,7 +186,7 @@ export default function AdminChiSiamoPage() {
           }
         />
 
-        <InfoAndHoursCard
+        <InfoCard
           restaurantName={restaurantName} setRestaurantName={setRestaurantName}
           address={address} setAddress={setAddress}
           phone={phone} setPhone={setPhone}

@@ -26,6 +26,16 @@ export interface CheckoutOrderMeta {
   covers: string;
 }
 
+interface DaySchedule {
+  isClosed?: boolean;
+  hasLunch: boolean;
+  lunchOpen: string;
+  lunchClose: string;
+  hasDinner: boolean;
+  dinnerOpen: string;
+  dinnerClose: string;
+}
+
 interface CartContextType {
   cart: CartItem[];
   addToCart: (item: Omit<CartItem, 'id'>) => void;
@@ -289,11 +299,19 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // 🚀 useEffect aggiornato per integrare le eccezioni del calendario nel calcolo degli slot
   useEffect(() => {
     const updateSlots = async () => {
+      if (cart.length === 0) {
+        setAvailablePickupSlots([]);
+        return;
+      }
+
       let settingsMap: Record<string, string> = {};
       let calendarExceptions: any[] = [];
 
       try {
-        const [resSettings, resCalendar] = await Promise.all([fetch('/api/settings'), fetch('/api/calendar')]);
+        const [resSettings, resCalendar] = await Promise.all([
+          fetch('/api/settings'),
+          fetch('/api/calendar'),
+        ]);
 
         const dataSettings = await resSettings.json();
         if (dataSettings.success && dataSettings.settings) {
@@ -309,55 +327,87 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       const now = new Date();
-      // Data locale pulita "YYYY-MM-DD"
-      const localDateOnly = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const romeParts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Europe/Rome',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        weekday: 'short',
+        hour12: false,
+      }).formatToParts(now);
 
-      // 1. Cerca se c'è un'eccezione per la data odierna
+      const getRomePart = (type: string) =>
+        romeParts.find((p) => p.type === type)?.value || '';
+
+      const romeYear = getRomePart('year');
+      const romeMonth = getRomePart('month');
+      const romeDay = getRomePart('day');
+      const romeHourRaw = getRomePart('hour');
+      const romeHour = Number(romeHourRaw === '24' ? '0' : romeHourRaw);
+      const romeMinute = Number(getRomePart('minute') || '0');
+
+      const localDateOnly = `${romeYear}-${romeMonth}-${romeDay}`;
+
+      const weekdayMap: Record<string, (typeof DAYS_MAPPING)[number]> = {
+        Sun: 'sunday',
+        Mon: 'monday',
+        Tue: 'tuesday',
+        Wed: 'wednesday',
+        Thu: 'thursday',
+        Fri: 'friday',
+        Sat: 'saturday',
+      };
+      const todayKey = weekdayMap[getRomePart('weekday')] || DAYS_MAPPING[now.getDay()];
+
       const todayException = calendarExceptions.find((ex) => {
         if (!ex.date) return false;
         return ex.date.toString().split('T')[0] === localDateOnly;
       });
 
-      let daySchedule = {
+      let daySchedule: DaySchedule = {
+        isClosed: true,
         hasLunch: false,
-        lunchOpen: '12:00',
-        lunchClose: '15:00',
-        hasDinner: true,
-        dinnerOpen: '18:00',
-        dinnerClose: '23:30',
+        lunchOpen: '',
+        lunchClose: '',
+        hasDinner: false,
+        dinnerOpen: '',
+        dinnerClose: '',
       };
 
       if (todayException) {
-        // Se c'è un'eccezione, usiamo quella
         if (todayException.isClosed) {
-          // Locale chiuso per eccezione (es. ferie)
           setAvailablePickupSlots([]);
           return;
         }
         daySchedule = {
-          hasLunch: todayException.hasLunch,
-          lunchOpen: todayException.lunchOpen || '12:00',
-          lunchClose: todayException.lunchClose || '15:00',
-          hasDinner: todayException.hasDinner,
-          dinnerOpen: todayException.dinnerOpen || '18:00',
-          dinnerClose: todayException.dinnerClose || '23:30',
+          isClosed: false,
+          hasLunch: Boolean(todayException.hasLunch),
+          lunchOpen: todayException.lunchOpen || '',
+          lunchClose: todayException.lunchClose || '',
+          hasDinner: Boolean(todayException.hasDinner),
+          dinnerOpen: todayException.dinnerOpen || '',
+          dinnerClose: todayException.dinnerClose || '',
         };
-      } else {
-        // Altrimenti usiamo il fallback settimanale standard
-        const todayKey = DAYS_MAPPING[now.getDay()];
-        if (settingsMap[`schedule_${todayKey}`]) {
-          try {
-            const parsed = JSON.parse(settingsMap[`schedule_${todayKey}`]);
-            if (parsed.hasLunch || parsed.hasDinner) {
-              daySchedule = parsed;
-            }
-          } catch (err) {
-            console.error('Errore parsing schedule giornaliero', err);
-          }
+      } else if (settingsMap[`schedule_${todayKey}`]) {
+        try {
+          const parsed = JSON.parse(settingsMap[`schedule_${todayKey}`]);
+          daySchedule = {
+            isClosed: Boolean(parsed.isClosed),
+            hasLunch: Boolean(parsed.hasLunch),
+            lunchOpen: parsed.lunchOpen || '',
+            lunchClose: parsed.lunchClose || '',
+            hasDinner: Boolean(parsed.hasDinner),
+            dinnerOpen: parsed.dinnerOpen || '',
+            dinnerClose: parsed.dinnerClose || '',
+          };
+        } catch (err) {
+          console.error('Errore parsing schedule giornaliero', err);
         }
       }
 
-      if (cart.length === 0) {
+      if (daySchedule.isClosed || (!daySchedule.hasLunch && !daySchedule.hasDinner)) {
         setAvailablePickupSlots([]);
         return;
       }
@@ -374,21 +424,21 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const maxItems = Math.max(...Object.values(cartByDept), 0);
       const timeToMake = maxItems > 0 ? maxItems * 2 : 15;
 
-      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+      const currentMinutes = romeHour * 60 + romeMinute;
       const minAllowedMinutes = currentMinutes + timeToMake;
+      const roundedMinStart = Math.ceil(minAllowedMinutes / 15) * 15;
 
       const rawSlots: string[] = [];
       const generateRangeSlots = (openTime: string, closeTime: string) => {
         if (!openTime || !closeTime) return;
         const [openH, openM] = openTime.split(':').map(Number);
         const [closeH, closeM] = closeTime.split(':').map(Number);
+        if ([openH, openM, closeH, closeM].some((n) => Number.isNaN(n))) return;
+
         const rangeStartMinutes = openH * 60 + openM;
         const rangeEndMinutes = closeH * 60 + closeM;
-        const startMinuteCalc = now.getMinutes() >= 45 ? 60 : Math.ceil(now.getMinutes() / 15) * 15;
-        let loopMinutes = now.getHours() * 60 + (startMinuteCalc === 60 ? 0 : startMinuteCalc);
+        const effectiveStartMinutes = Math.max(rangeStartMinutes, roundedMinStart);
 
-        if (startMinuteCalc === 60) loopMinutes += 60;
-        const effectiveStartMinutes = Math.max(rangeStartMinutes, loopMinutes, Math.ceil(minAllowedMinutes / 15) * 15);
         for (let m = effectiveStartMinutes; m <= rangeEndMinutes; m += 15) {
           const h = Math.floor(m / 60) % 24;
           const min = m % 60;
@@ -396,14 +446,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       };
 
-      if (daySchedule.hasLunch) generateRangeSlots(daySchedule.lunchOpen, daySchedule.lunchClose);
-      if (daySchedule.hasDinner) generateRangeSlots(daySchedule.dinnerOpen, daySchedule.dinnerClose);
-
-      if (rawSlots.length === 0) {
-        const fallbackMins = minAllowedMinutes + 15;
-        const fh = Math.floor(fallbackMins / 60) % 24;
-        const fm = fallbackMins % 60;
-        rawSlots.push(`${String(fh).padStart(2, '0')}:${String(fm - (fm % 15)).padStart(2, '0')}`);
+      if (daySchedule.hasLunch) {
+        generateRangeSlots(daySchedule.lunchOpen, daySchedule.lunchClose);
+      }
+      if (daySchedule.hasDinner) {
+        generateRangeSlots(daySchedule.dinnerOpen, daySchedule.dinnerClose);
       }
 
       const validSlots: string[] = [];
@@ -532,10 +579,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return `ERRORE: ${msg}`;
     }
 
-    let finalPickupTime = selectedPickupTime;
-    if (selectedPickupTime === 'ASAP') {
-      finalPickupTime = availablePickupSlots.length > 0 ? availablePickupSlots[0] : '19:00';
-    }
+    const finalPickupTime =
+      selectedPickupTime === 'ASAP' || !selectedPickupTime
+        ? availablePickupSlots[0]
+        : selectedPickupTime;
 
     // 🚀 1. CONTROLLO SPECIFICO PER LA CONSEGNA A DOMICILIO (Indirizzo e Distanza Max)
     if (orderMeta?.orderType === 'delivery') {

@@ -1,5 +1,6 @@
 import React from 'react';
 import AdminAssistant from '../../components/admin/AdminAssistant';
+import RoleGuard from '../../components/RoleGuard';
 import styles from './page.module.css';
 
 export default function AdminAreaLayout({
@@ -8,9 +9,11 @@ export default function AdminAreaLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className={styles.div}>
-      {children}
-      <AdminAssistant />
-    </div>
+    <RoleGuard allowedRoles={['admin']}>
+      <div className={styles.div}>
+        {children}
+        <AdminAssistant />
+      </div>
+    </RoleGuard>
   );
 }

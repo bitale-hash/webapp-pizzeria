@@ -1,6 +1,24 @@
 // src/app/api/coupon-templates/[id]/route.ts
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "../../../../lib/prisma";
+import { requireApiRole } from "../../../../lib/auth";
+
+const templateIdSchema = z
+  .string()
+  .trim()
+  .min(1, "ID non valido")
+  .max(120, "ID non valido");
+
+const patchTemplateSchema = z.object({
+  isActive: z.boolean().optional(),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Il titolo non può essere vuoto")
+    .max(150, "Il titolo è troppo lungo")
+    .optional(),
+});
 
 function serializeTemplate(c: any) {
   return {
@@ -18,31 +36,53 @@ function serializeTemplate(c: any) {
   };
 }
 
-function parseTemplateId(rawId: string): string | null {
-  if (typeof rawId !== "string") return null;
-  const trimmed = rawId.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
-
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
-    const templateId = parseTemplateId(id);
+    const { errorResponse } = await requireApiRole(["admin"]);
+    if (errorResponse) return errorResponse;
 
-    if (!templateId) {
-      return NextResponse.json({ success: false, error: "ID non valido" }, { status: 400 });
+    const { id } = await context.params;
+    const parsedId = templateIdSchema.safeParse(id);
+    if (!parsedId.success) {
+      return NextResponse.json(
+        { success: false, error: "ID non valido" },
+        { status: 400 }
+      );
     }
 
-    const body = await request.json();
+    const rawBody = await request.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== "object") {
+      return NextResponse.json(
+        { success: false, error: "Corpo della richiesta non valido" },
+        { status: 400 }
+      );
+    }
+
+    const parsedBody = patchTemplateSchema.safeParse(rawBody);
+    if (!parsedBody.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: parsedBody.error.issues[0]?.message || "Dati non validi",
+        },
+        { status: 400 }
+      );
+    }
+
+    const dataToUpdate: Record<string, unknown> = {};
+    if (typeof parsedBody.data.isActive === "boolean") {
+      dataToUpdate.isActive = parsedBody.data.isActive;
+    }
+    if (typeof parsedBody.data.title === "string") {
+      dataToUpdate.title = parsedBody.data.title;
+    }
+
     const updated = await prisma.couponTemplate.update({
-      where: { id: templateId },
-      data: {
-        ...(typeof body.isActive === "boolean" ? { isActive: body.isActive } : {}),
-        ...(typeof body.title === "string" ? { title: body.title.trim() } : {}),
-      },
+      where: { id: parsedId.data },
+      data: dataToUpdate,
     });
 
     return NextResponse.json({
@@ -56,8 +96,9 @@ export async function PATCH(
         { status: 404 }
       );
     }
+    console.error("Errore PATCH /api/coupon-templates/[id]:", error);
     return NextResponse.json(
-      { success: false, error: error?.message || "Errore nell'aggiornamento del coupon" },
+      { success: false, error: "Errore nell'aggiornamento del coupon" },
       { status: 500 }
     );
   }
@@ -68,15 +109,20 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
-    const templateId = parseTemplateId(id);
+    const { errorResponse } = await requireApiRole(["admin"]);
+    if (errorResponse) return errorResponse;
 
-    if (!templateId) {
-      return NextResponse.json({ success: false, error: "ID non valido" }, { status: 400 });
+    const { id } = await context.params;
+    const parsedId = templateIdSchema.safeParse(id);
+    if (!parsedId.success) {
+      return NextResponse.json(
+        { success: false, error: "ID non valido" },
+        { status: 400 }
+      );
     }
 
     await prisma.couponTemplate.delete({
-      where: { id: templateId },
+      where: { id: parsedId.data },
     });
 
     return NextResponse.json({ success: true });
@@ -87,8 +133,18 @@ export async function DELETE(
         { status: 404 }
       );
     }
+    if (error?.code === "P2003") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Impossibile eliminare il template: esistono coupon collegati",
+        },
+        { status: 409 }
+      );
+    }
+    console.error("Errore DELETE /api/coupon-templates/[id]:", error);
     return NextResponse.json(
-      { success: false, error: error?.message || "Errore nell'eliminazione del coupon" },
+      { success: false, error: "Errore nell'eliminazione del coupon" },
       { status: 500 }
     );
   }

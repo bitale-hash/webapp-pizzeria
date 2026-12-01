@@ -14,8 +14,15 @@ interface Props {
 }
 
 export default function PresentationCard({
-  title, setTitle, subtitle, setSubtitle, description, setDescription,
-  presentationImage, onImageUpload, onRemoveImage,
+  title,
+  setTitle,
+  subtitle,
+  setSubtitle,
+  description,
+  setDescription,
+  presentationImage,
+  onImageUpload,
+  onRemoveImage,
 }: Props) {
   return (
     <div className="cardBox">
@@ -26,7 +33,7 @@ export default function PresentationCard({
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="input"
+          className={`input ${styles.presentationInput}`}
         />
 
         <label className="label">Sottotitolo</label>
@@ -34,7 +41,7 @@ export default function PresentationCard({
           type="text"
           value={subtitle}
           onChange={(e) => setSubtitle(e.target.value)}
-          className="input"
+          className={`input ${styles.presentationInput}`}
         />
 
         <label className="label">Descrizione</label>
@@ -42,7 +49,7 @@ export default function PresentationCard({
           rows={3}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="textareaField"
+          className={`textareaField ${styles.presentationInput}`}
         />
 
         <label htmlFor="presentation-image-input" className="label">
@@ -53,13 +60,17 @@ export default function PresentationCard({
           type="file"
           accept="image/png, image/jpeg, image/jpg"
           onChange={onImageUpload}
-          className={styles.fileInput}
+          className={`${styles.fileInput} ${styles.presentationInput}`}
         />
 
         {presentationImage && (
           <div className="flex flex-col gap-2">
             <div className={styles.imagePreviewWrapper}>
-              <img src={presentationImage} alt="Anteprima" className={styles.imagePreview} />
+              <img
+                src={presentationImage}
+                alt="Anteprima"
+                className={styles.imagePreview}
+              />
             </div>
             <div>
               <button

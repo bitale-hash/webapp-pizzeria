@@ -34,7 +34,7 @@ export default function SocialAndFooterCard({
             type="text"
             value={facebook}
             onChange={(e) => setFacebook(e.target.value)}
-            className="input"
+            className={`input ${styles.presentationInput}`}
           />
 
           <label className="label">Link Instagram</label>
@@ -42,7 +42,7 @@ export default function SocialAndFooterCard({
             type="text"
             value={instagram}
             onChange={(e) => setInstagram(e.target.value)}
-            className="input"
+            className={`input ${styles.presentationInput}`}
           />
 
           <label className="label">WhatsApp</label>
@@ -50,7 +50,7 @@ export default function SocialAndFooterCard({
             type="text"
             value={whatsapp}
             onChange={(e) => setWhatsapp(e.target.value)}
-            className="input"
+            className={`input ${styles.presentationInput}`}
           />
         </div>
       </div>
@@ -72,7 +72,11 @@ export default function SocialAndFooterCard({
           {footerLogo && (
             <div className="flex flex-col gap-2">
               <div className={styles.imagePreviewWrapper}>
-                <img src={footerLogo} alt="Anteprima Logo Footer" className={styles.imagePreview} />
+                <img
+                  src={footerLogo}
+                  alt="Anteprima Logo Footer"
+                  className={styles.imagePreview}
+                />
               </div>
               <div>
                 <button

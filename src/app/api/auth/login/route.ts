@@ -1,6 +1,7 @@
-
 // src/app/api/auth/login/route.ts
+
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "../../../../lib/prisma";
 import {
   SESSION_COOKIE_NAME,
@@ -9,23 +10,39 @@ import {
 } from "../../../../lib/auth";
 import { normalizeEmail, validateEmail } from "../../../../lib/validation";
 
+const loginSchema = z.object({
+  email: z.string().trim().min(1, "Inserisci email e password.").max(150),
+  password: z.string().min(1, "Inserisci email e password.").max(200),
+});
+
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const email = normalizeEmail(String(body.email ?? ""));
-    const password = String(body.password ?? "");
+    const rawBody = await request.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== "object") {
+      return NextResponse.json(
+        { success: false, error: "Corpo della richiesta non valido." },
+        { status: 400 }
+      );
+    }
+
+    const parsed = loginSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || "Inserisci email e password.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const email = normalizeEmail(parsed.data.email);
+    const password = parsed.data.password;
 
     const emailCheck = validateEmail(email);
     if (!emailCheck.valid) {
       return NextResponse.json(
         { success: false, error: emailCheck.error },
-        { status: 400 }
-      );
-    }
-
-    if (!password) {
-      return NextResponse.json(
-        { success: false, error: "Inserisci email e password." },
         { status: 400 }
       );
     }
@@ -63,27 +80,30 @@ export async function POST(request: Request) {
       createdAt: user.createdAt,
     };
 
+    const isProduction = process.env.NODE_ENV === "production";
+    const maxAge = isProduction
+      ? 60 * 60 * 24 * 7 // 7 giorni in produzione
+      : 60 * 60 * 24 * 30; // 30 giorni in sviluppo
+
     const response = NextResponse.json({ success: true, user: safeUser });
 
     response.cookies.set(SESSION_COOKIE_NAME, signSessionUserId(user.id), {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 60 * 60 * 24 * 30, // 30 giorni (comodo in sviluppo per non rifare login)
+      secure: isProduction,
+      maxAge,
     });
 
     return response;
-  } catch (error: any) {
+  } catch (error) {
+    console.error("Errore durante il login:", error);
     return NextResponse.json(
       {
         success: false,
-        error: error?.message || "Errore durante il login",
+        error: "Errore durante il login",
       },
       { status: 500 }
     );
   }
 }
-
-/* ⚠️ Cosa è solo per la fase di sviluppo
-maxAge: 60 * 60 * 24 * 30 (30 giorni) */

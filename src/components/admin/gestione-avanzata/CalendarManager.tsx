@@ -1,4 +1,4 @@
-// components/gestore/Panoramica/CalendarManager.tsx
+// components/admin/gestione-avanzata/CalendarManager.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -6,8 +6,21 @@ import styles from './CalendarManager.module.css'; // 👈 Aggiornato al modulo 
 import DayModal from './sub-components/DayModal';
 import { getDayData, type CalendarException } from '../../../util/calendarUtils';
 
+function getRomeInitialMonthDate(): Date {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Rome',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(new Date());
+
+  const year = Number(parts.find((p) => p.type === 'year')?.value);
+  const month = Number(parts.find((p) => p.type === 'month')?.value);
+
+  return new Date(year, (month || 1) - 1, 1);
+}
+
 export default function CalendarManager() {
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [currentDate, setCurrentDate] = useState<Date>(() => getRomeInitialMonthDate());
   const [exceptions, setExceptions] = useState<CalendarException[]>([]);
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);

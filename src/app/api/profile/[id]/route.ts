@@ -1,6 +1,8 @@
 // src/app/api/profile/[id]/route.ts
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "../../../../lib/prisma";
+import { getSessionUserId, requireApiRole } from "../../../../lib/auth";
 import {
   normalizeEmail,
   normalizePhone,
@@ -9,10 +11,93 @@ import {
   validatePhone,
 } from "../../../../lib/validation";
 
-function parseProfileId(rawId: string): string | null {
-  if (typeof rawId !== "string") return null;
-  const trimmed = rawId.trim();
-  return trimmed.length > 0 ? trimmed : null;
+const profileIdSchema = z
+  .string()
+  .trim()
+  .min(1, "ID profilo non valido")
+  .max(128, "ID profilo non valido");
+
+const patchProfileSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .optional()
+    .superRefine((val, ctx) => {
+      if (val === undefined) return;
+      const check = validateName(val);
+      if (!check.valid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: check.error || "Nome non valido",
+        });
+      }
+    }),
+  phone: z
+    .union([z.string(), z.null()])
+    .optional()
+    .superRefine((val, ctx) => {
+      if (val === undefined) return;
+      const normalized = normalizePhone(val ?? "");
+      const check = validatePhone(normalized, false);
+      if (!check.valid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: check.error || "Numero di telefono non valido",
+        });
+      }
+    }),
+  email: z
+    .string()
+    .trim()
+    .optional()
+    .superRefine((val, ctx) => {
+      if (val === undefined) return;
+      const normalized = normalizeEmail(val);
+      const check = validateEmail(normalized);
+      if (!check.valid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: check.error || "Email non valida",
+        });
+      }
+    }),
+});
+
+async function authorizeProfileAccess(targetUserId: string) {
+  const { errorResponse } = await requireApiRole(["cliente", "admin"]);
+  if (errorResponse) {
+    return { allowed: false as const, response: errorResponse };
+  }
+
+  const sessionUserId = await getSessionUserId();
+  if (!sessionUserId || typeof sessionUserId !== "string") {
+    return {
+      allowed: false as const,
+      response: NextResponse.json(
+        { success: false, error: "Non autenticato" },
+        { status: 401 }
+      ),
+    };
+  }
+
+  if (sessionUserId !== targetUserId) {
+    const actor = await prisma.user.findUnique({
+      where: { id: sessionUserId },
+      select: { role: true },
+    });
+
+    if (actor?.role !== "admin") {
+      return {
+        allowed: false as const,
+        response: NextResponse.json(
+          { success: false, error: "Accesso negato a questo profilo" },
+          { status: 403 }
+        ),
+      };
+    }
+  }
+
+  return { allowed: true as const };
 }
 
 export async function GET(
@@ -21,14 +106,17 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
-    const userId = parseProfileId(id);
-
-    if (!userId) {
+    const parsedId = profileIdSchema.safeParse(id);
+    if (!parsedId.success) {
       return NextResponse.json(
-        { success: false, error: "ID profilo non valido" },
+        { success: false, error: parsedId.error.issues[0]?.message || "ID profilo non valido" },
         { status: 400 }
       );
     }
+
+    const userId = parsedId.data;
+    const auth = await authorizeProfileAccess(userId);
+    if (!auth.allowed) return auth.response;
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -75,9 +163,10 @@ export async function GET(
         })),
       },
     });
-  } catch (error: any) {
+  } catch (error) {
+    console.error("Errore GET /api/profile/[id]:", error);
     return NextResponse.json(
-      { success: false, error: error?.message || "Errore nel recupero del profilo" },
+      { success: false, error: "Errore nel recupero del profilo" },
       { status: 500 }
     );
   }
@@ -89,56 +178,54 @@ export async function PATCH(
 ) {
   try {
     const { id } = await context.params;
-    const userId = parseProfileId(id);
-
-    if (!userId) {
+    const parsedId = profileIdSchema.safeParse(id);
+    if (!parsedId.success) {
       return NextResponse.json(
-        { success: false, error: "ID profilo non valido" },
+        { success: false, error: parsedId.error.issues[0]?.message || "ID profilo non valido" },
         { status: 400 }
       );
     }
 
-    const body = await request.json();
+    const userId = parsedId.data;
+    const auth = await authorizeProfileAccess(userId);
+    if (!auth.allowed) return auth.response;
+
+    const rawBody = await request.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== "object") {
+      return NextResponse.json(
+        { success: false, error: "Corpo della richiesta non valido" },
+        { status: 400 }
+      );
+    }
+
+    const parsedBody = patchProfileSchema.safeParse(rawBody);
+    if (!parsedBody.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: parsedBody.error.issues[0]?.message || "Dati profilo non validi",
+        },
+        { status: 400 }
+      );
+    }
+
     const updateData: {
       name?: string;
       phone?: string | null;
       email?: string;
     } = {};
 
-    if (typeof body.name === "string") {
-      const trimmedName = body.name.trim();
-      const nameCheck = validateName(trimmedName);
-      if (!nameCheck.valid) {
-        return NextResponse.json(
-          { success: false, error: nameCheck.error },
-          { status: 400 }
-        );
-      }
-      updateData.name = trimmedName;
+    if (parsedBody.data.name !== undefined) {
+      updateData.name = parsedBody.data.name.trim();
     }
 
-    if (body.phone !== undefined) {
-      const normalizedPhone = normalizePhone(String(body.phone ?? ""));
-      const phoneCheck = validatePhone(normalizedPhone, false);
-      if (!phoneCheck.valid) {
-        return NextResponse.json(
-          { success: false, error: phoneCheck.error },
-          { status: 400 }
-        );
-      }
+    if (parsedBody.data.phone !== undefined) {
+      const normalizedPhone = normalizePhone(parsedBody.data.phone ?? "");
       updateData.phone = normalizedPhone || null;
     }
 
-    if (typeof body.email === "string") {
-      const normalizedEmail = normalizeEmail(body.email);
-      const emailCheck = validateEmail(normalizedEmail);
-      if (!emailCheck.valid) {
-        return NextResponse.json(
-          { success: false, error: emailCheck.error },
-          { status: 400 }
-        );
-      }
-      updateData.email = normalizedEmail;
+    if (parsedBody.data.email !== undefined) {
+      updateData.email = normalizeEmail(parsedBody.data.email);
     }
 
     if (Object.keys(updateData).length === 0) {
@@ -146,6 +233,46 @@ export async function PATCH(
         { success: false, error: "Nessun campo valido da aggiornare" },
         { status: 400 }
       );
+    }
+
+    if (updateData.email !== undefined) {
+      const existingEmail = await prisma.user.findFirst({
+        where: {
+          email: { equals: updateData.email, mode: "insensitive" },
+          id: { not: userId },
+        },
+        select: { id: true },
+      });
+      if (existingEmail) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Questa email è già associata a un altro account",
+            field: "email",
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    if (updateData.phone !== undefined && updateData.phone !== null) {
+      const existingPhone = await prisma.user.findFirst({
+        where: {
+          phone: updateData.phone,
+          id: { not: userId },
+        },
+        select: { id: true },
+      });
+      if (existingPhone) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Questo numero di telefono è già associato a un altro account",
+            field: "phone",
+          },
+          { status: 409 }
+        );
+      }
     }
 
     const updated = await prisma.user.update({
@@ -172,13 +299,29 @@ export async function PATCH(
       );
     }
     if (error?.code === "P2002") {
+      const target = String(error?.meta?.target ?? "").toLowerCase();
+      if (target.includes("phone")) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Questo numero di telefono è già associato a un altro account",
+            field: "phone",
+          },
+          { status: 409 }
+        );
+      }
       return NextResponse.json(
-        { success: false, error: "Questa email è già associata a un altro account" },
+        {
+          success: false,
+          error: "Questa email è già associata a un altro account",
+          field: "email",
+        },
         { status: 409 }
       );
     }
+    console.error("Errore PATCH /api/profile/[id]:", error);
     return NextResponse.json(
-      { success: false, error: error?.message || "Errore nell'aggiornamento del profilo" },
+      { success: false, error: "Errore nell'aggiornamento del profilo" },
       { status: 500 }
     );
   }

@@ -1,3 +1,4 @@
+//types/index
 import { UserCoupon } from "./promo";
 
 export type UserRole =

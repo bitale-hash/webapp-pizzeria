@@ -93,11 +93,23 @@ export const OrderProvider = ({ children }: { children: React.ReactNode }) => {
 
   const generateDailyOrderId = () => {
     const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    const hours = String(now.getHours()).padStart(2, '0');
-    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Rome',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(now);
+
+    const getPart = (type: string) => parts.find((p) => p.type === type)?.value || '00';
+
+    const year = getPart('year');
+    const month = getPart('month');
+    const day = getPart('day');
+    const hours = getPart('hour') === '24' ? '00' : getPart('hour');
+    const minutes = getPart('minute');
 
     const todayKey = `${year}${month}${day}`;
     const storedDate = localStorage.getItem('order_date_key');

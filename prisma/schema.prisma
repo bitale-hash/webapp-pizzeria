@@ -13,7 +13,7 @@ model User {
   email        String       @unique
   passwordHash String       @map("password_hash")
   role         String       @default("cliente")
-  phone        String?
+  phone        String?      @unique
   points       Int          @default(0)
   lastOrderAt  DateTime?    @map("last_order_at")
   createdAt    DateTime     @default(now()) @map("created_at")
@@ -117,6 +117,8 @@ model RestaurantInfo {
   facebook           String?  @map("facebook")
   instagram          String?  @map("instagram")
   whatsapp           String?  @map("whatsapp")
+  webAppUrl          String?  @map("web_app_url")
+  qrCodeUrl          String?  @map("qr_code_url")
   updatedAt          DateTime @updatedAt @map("updated_at")
   bookingBgImage     String?  @map("booking_bg_image")
   bookingDescription String?  @map("booking_description")
@@ -231,4 +233,25 @@ model CouponTemplate {
   userCoupons    UserCoupon[]
 
   @@map("coupon_templates")
+}
+
+model OwnerProfile {
+  id           String   @id @default(cuid())
+  firstName    String   @map("first_name")
+  lastName     String   @map("last_name")
+  businessName String   @map("business_name")
+  vatNumber    String?  @map("vat_number")
+  fiscalCode   String?  @map("fiscal_code")
+  address      String?  @map("address")
+  city         String?  @map("city")
+  postalCode   String?  @map("postal_code")
+  province     String?  @map("province")
+  phone        String?  @map("phone")
+  email        String?  @map("email")
+  pec          String?  @map("pec")
+  sdiCode      String?  @map("sdi_code")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("owner_profiles")
 }

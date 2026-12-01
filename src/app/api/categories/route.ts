@@ -1,6 +1,24 @@
 //  src/app/api/categories/route.ts
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { prisma } from '../../../lib/prisma';
+import { requireApiRole } from '../../../lib/auth';
+
+const createCategorySchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Il nome è obbligatorio')
+    .max(100, 'Il nome è troppo lungo'),
+  hasIngredients: z.boolean().optional().default(false),
+  departmentId: z
+    .union([
+      z.coerce.number().int('Reparto non valido').positive('Reparto non valido'),
+      z.null(),
+    ])
+    .optional()
+    .default(null),
+});
 
 // Funzione di supporto per generare lo slug
 const createSlug = (text: string) => {
@@ -18,33 +36,77 @@ export async function GET() {
       orderBy: { position: 'asc' },
     });
     return NextResponse.json({ success: true, data: categories });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error) {
+    console.error('Errore GET /api/categories:', error);
+    return NextResponse.json(
+      { success: false, error: 'Errore recupero categorie' },
+      { status: 500 }
+    );
   }
 }
 
-// POST: Crea una nuova categoria
+// POST: Crea una nuova categoria (solo Admin)
 export async function POST(request: Request) {
   try {
-    const { name, hasIngredients, departmentId } = await request.json();
-    
-    if (!name) {
-      return NextResponse.json({ success: false, error: 'Il nome è obbligatorio' }, { status: 400 });
+    const { errorResponse } = await requireApiRole(['admin']);
+    if (errorResponse) return errorResponse;
+
+    const rawBody = await request.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== 'object') {
+      return NextResponse.json(
+        { success: false, error: 'Corpo della richiesta non valido' },
+        { status: 400 }
+      );
     }
 
+    const parsed = createCategorySchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || 'Dati categoria non validi',
+        },
+        { status: 400 }
+      );
+    }
+
+    const { name, hasIngredients, departmentId } = parsed.data;
     const slug = createSlug(name);
 
+    if (!slug) {
+      return NextResponse.json(
+        { success: false, error: 'Il nome deve contenere caratteri validi per lo slug' },
+        { status: 400 }
+      );
+    }
+
     const newCategory = await prisma.category.create({
-      data: { 
-        name, 
-        slug, 
-        hasIngredients: hasIngredients ?? false,
-        departmentId: departmentId ? parseInt(departmentId) : null,
+      data: {
+        name,
+        slug,
+        hasIngredients,
+        departmentId,
       },
     });
 
-    return NextResponse.json({ success: true, data: newCategory });
+    return NextResponse.json({ success: true, data: newCategory }, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    if (error?.code === 'P2002') {
+      return NextResponse.json(
+        { success: false, error: 'Esiste già una categoria con questo nome o slug' },
+        { status: 409 }
+      );
+    }
+    if (error?.code === 'P2003') {
+      return NextResponse.json(
+        { success: false, error: 'Reparto associato non valido' },
+        { status: 400 }
+      );
+    }
+    console.error('Errore POST /api/categories:', error);
+    return NextResponse.json(
+      { success: false, error: 'Errore creazione categoria' },
+      { status: 500 }
+    );
   }
 }

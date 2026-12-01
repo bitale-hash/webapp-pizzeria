@@ -12,8 +12,13 @@ interface Props {
 }
 
 export default function BookingCard({
-  bookingTitle, setBookingTitle, bookingDescription, setBookingDescription,
-  bookingBgImage, onImageUpload, onRemoveImage,
+  bookingTitle,
+  setBookingTitle,
+  bookingDescription,
+  setBookingDescription,
+  bookingBgImage,
+  onImageUpload,
+  onRemoveImage,
 }: Props) {
   return (
     <div className="cardBox">
@@ -24,7 +29,7 @@ export default function BookingCard({
           type="text"
           value={bookingTitle}
           onChange={(e) => setBookingTitle(e.target.value)}
-          className="input"
+          className={`input ${styles.presentationInput}`}
         />
 
         <label className="label">Descrizione</label>
@@ -32,7 +37,7 @@ export default function BookingCard({
           rows={2}
           value={bookingDescription}
           onChange={(e) => setBookingDescription(e.target.value)}
-          className="textareaField"
+          className={`textareaField ${styles.presentationInput}`}
         />
 
         <label htmlFor="booking-bg-image-input" className="label">
@@ -49,7 +54,11 @@ export default function BookingCard({
         {bookingBgImage && (
           <div className="flex flex-col gap-2">
             <div className={styles.imagePreviewWrapper}>
-              <img src={bookingBgImage} alt="Anteprima Sfondo" className={styles.imagePreview} />
+              <img
+                src={bookingBgImage}
+                alt="Anteprima Sfondo"
+                className={styles.imagePreview}
+              />
             </div>
             <div>
               <button

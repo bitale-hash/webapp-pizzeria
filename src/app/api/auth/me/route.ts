@@ -1,6 +1,9 @@
+//api/auth/me/route
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 import { getSessionUserId } from "../../../../lib/auth";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
@@ -25,7 +28,11 @@ export async function GET() {
     });
 
     return NextResponse.json({ success: true, user: user ?? null });
-  } catch {
-    return NextResponse.json({ success: true, user: null });
+  } catch (error) {
+    console.error("Errore GET /api/auth/me:", error);
+    return NextResponse.json(
+      { success: false, error: "Errore nel recupero della sessione", user: null },
+      { status: 500 }
+    );
   }
 }

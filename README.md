@@ -18,6 +18,35 @@
    - npm run dev
    - (ctrl + left click) on the link :"http://localhost:3000"
 
+   PROFILI CLIENTE
+   1) Continua con Google   -> Giulia Verdi (Google)
+   2) Continua con email    -> email: test2@test.com   password:Alessandro1
+   3) Continua con telefono -> telefono:+393408990000    +   Codice OTP    
+
+  PROFILO PIZZAIOLO (Pizzaioli Emanuele e Mario)
+   1) Continua con email ->     email: emanuele@test.com   password:Pizzailo1
+  2) Continua con telefono -> telefono:+393408992222   +   Codice OTP 
+
+  1) Continua con email ->     email: mario@test.com   password:Pizzaiolo1
+  2) Continua con telefono -> telefono:+393408993333   +   Codice OTP  
+
+   PROFILO GESTORE (Gestore Luigi)
+  1) Continua con email ->     email: luigi@test.com   password:Gestore1
+  2) Continua con telefono -> telefono:+393408994444   +   Codice OTP  
+
+    PROFILO CORRIERE (Corriere Antonio)
+  1) Continua con email ->     email: antonio@test.com   password:Corriere1
+  2) Continua con telefono -> telefono:+3934089955555   +   Codice OTP  
+  
+  PROFILO CAMERIERE (Cameriere Giuseppe)
+  1) Continua con email ->     email: giuseppe@test.com   password:Cameriere1
+  2) Continua con telefono -> telefono:+393408996666   +   Codice OTP  
+
+ PROFILO ADMIN  (Cameriere Giuseppe)
+  1) Continua con email ->     email: bitontiale@gmail.com   password:Alessandro1
+   
+
+
    ## 🛠️ Requisiti di Sistema
   Assicurati di avere installato sul tuo computer:
   - [Node.js](https://nodejs.org/) (versione LTS consigliata)
@@ -72,3 +101,5 @@ Nome e cognome:      Alessandro Bitonti
 email:               bitontiale@gmail.com
 numero telefono:     3408997262 
 Portfolio / GitHub:  https://github.com/bitale-hash/webapp-pizzeria
+
+##  AUTORE E CONTATTI

@@ -1,10 +1,139 @@
 // api/orders/route.ts
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { prisma } from '../../../lib/prisma';
-import { getSessionUserId } from '../../../lib/auth';
+import { getSessionUserId, requireApiRole } from '../../../lib/auth';
+
+const orderCreatorRoleSchema = z
+  .enum(['client', 'gestore', 'cameriere'])
+  .optional();
+
+const orderItemInputSchema = z.object({
+  productId: z.coerce.number().int().positive().nullable().optional(),
+  categoryId: z.coerce.number().int().positive().nullable().optional(),
+  category_id: z.coerce.number().int().positive().nullable().optional(),
+  quantity: z.coerce.number().int().min(1).max(500).optional().default(1),
+  quantityPaid: z.coerce.number().min(0).max(500).nullable().optional(),
+  price: z.coerce.number().finite().min(0).max(100000).optional(),
+  extras: z.array(z.any()).optional(),
+  selectedIngredients: z.array(z.string()).optional(),
+  notes: z.string().max(500).nullable().optional(),
+});
+
+const createOrderSchema = z.object({
+  id: z.string().trim().min(1, 'ID ordine obbligatorio').max(128),
+  customerName: z.string().trim().min(1, 'Nome cliente obbligatorio').max(150),
+  totalPrice: z.coerce.number().finite().min(0).max(100000).optional(),
+  pickupTime: z.string().trim().min(1, 'Orario di ritiro obbligatorio').max(50),
+  status: z.string().trim().min(1).max(50).optional().default('pending'),
+  items: z.array(orderItemInputSchema).min(1, 'Inserisci almeno un articolo nell’ordine'),
+  orderType: z.enum(['counter', 'table', 'delivery']).optional(),
+  tableNumber: z.coerce.number().int().positive().nullable().optional(),
+  deliveryAddress: z.string().trim().max(300).nullable().optional(),
+  covers: z.coerce.number().int().min(1).max(100).nullable().optional(),
+  couponCode: z.string().trim().max(64).nullable().optional(),
+  role: orderCreatorRoleSchema,
+  orderMeta: z
+    .object({
+      orderType: z.enum(['counter', 'table', 'delivery']).optional(),
+      tableNumber: z.coerce.number().int().positive().nullable().optional(),
+      deliveryAddress: z.string().trim().max(300).nullable().optional(),
+      covers: z.coerce.number().int().min(1).max(100).nullable().optional(),
+      couponCode: z.string().trim().max(64).nullable().optional(),
+      role: orderCreatorRoleSchema,
+    })
+    .optional(),
+});
+
+type DayScheduleConfig = {
+  isClosed?: boolean;
+  hasLunch?: boolean;
+  lunchOpen?: string;
+  lunchClose?: string;
+  hasDinner?: boolean;
+  dinnerOpen?: string;
+  dinnerClose?: string;
+};
+
+function getRomeDateAndScheduleInfo(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Rome',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+
+  const year = parts.find((p) => p.type === 'year')?.value ?? '1970';
+  const month = parts.find((p) => p.type === 'month')?.value ?? '01';
+  const day = parts.find((p) => p.type === 'day')?.value ?? '01';
+  const weekday = parts.find((p) => p.type === 'weekday')?.value.toLowerCase() ?? '';
+  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
+  const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
+
+  return {
+    dateStr: `${year}-${month}-${day}`,
+    dayKey: `schedule_${weekday}`,
+    currentMinutes: hour * 60 + minute,
+  };
+}
+
+function parseHhMmToMinutes(hhmm?: string | null): number | null {
+  if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return null;
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function isWithinWindow(
+  nowMin: number,
+  openStr?: string | null,
+  closeStr?: string | null
+): boolean {
+  const openMin = parseHhMmToMinutes(openStr);
+  const closeMin = parseHhMmToMinutes(closeStr);
+  if (openMin === null || closeMin === null) return false;
+  if (closeMin >= openMin) {
+    return nowMin >= openMin && nowMin <= closeMin;
+  }
+  return nowMin >= openMin || nowMin <= closeMin;
+}
+
+function isDayOpenAtAll(cfg: DayScheduleConfig | null): boolean {
+  if (!cfg || cfg.isClosed) return false;
+  const validLunch =
+    Boolean(cfg.hasLunch) &&
+    parseHhMmToMinutes(cfg.lunchOpen) !== null &&
+    parseHhMmToMinutes(cfg.lunchClose) !== null;
+  const validDinner =
+    Boolean(cfg.hasDinner) &&
+    parseHhMmToMinutes(cfg.dinnerOpen) !== null &&
+    parseHhMmToMinutes(cfg.dinnerClose) !== null;
+  return validLunch || validDinner;
+}
+
+function isScheduleOpenAtMinutes(cfg: DayScheduleConfig | null, minutes: number): boolean {
+  if (!cfg || cfg.isClosed) return false;
+  const lunchOpen =
+    Boolean(cfg.hasLunch) && isWithinWindow(minutes, cfg.lunchOpen, cfg.lunchClose);
+  const dinnerOpen =
+    Boolean(cfg.hasDinner) && isWithinWindow(minutes, cfg.dinnerOpen, cfg.dinnerClose);
+  return lunchOpen || dinnerOpen;
+}
 
 export async function GET() {
   try {
+    const { errorResponse } = await requireApiRole([
+      'admin',
+      'gestore',
+      'pizzaiolo',
+      'cameriere',
+      'corriere',
+    ]);
+    if (errorResponse) return errorResponse;
+
     const ordersFromDb = await prisma.order.findMany({
       orderBy: { createdAt: 'desc' },
       include: {
@@ -29,8 +158,10 @@ export async function GET() {
       totalPrice: Number(order.totalPrice),
       discountApplied: Number(order.discountApplied ?? 0),
       items: order.items.map((i: any) => {
-        const productName = i.product?.name || (i.notes === 'Coperto' ? 'Coperto' : 'Prodotto');
-        const departmentId = i.product?.category?.departmentId || i.product?.departmentId || null;
+        const productName =
+          i.product?.name || (i.notes === 'Coperto' ? 'Coperto' : 'Prodotto');
+        const departmentId =
+          i.product?.category?.departmentId || i.product?.departmentId || null;
         const categoryId = i.categoryId || i.product?.categoryId || null;
 
         const cleanedExtras = i.selectedExtras
@@ -49,8 +180,8 @@ export async function GET() {
         return {
           id: i.id,
           productId: i.productId,
-          categoryId: categoryId,
-          departmentId: departmentId,
+          categoryId,
+          departmentId,
           quantity: i.quantity,
           quantityPaid: i.quantityPaid,
           unitPrice: Number(i.unitPrice || 0),
@@ -61,7 +192,8 @@ export async function GET() {
           formatted: `${i.quantity}x ${productName}${extras}${notes}`,
         };
       }),
-      time: new Date(order.createdAt).toLocaleTimeString([], {
+      time: new Date(order.createdAt).toLocaleTimeString('it-IT', {
+        timeZone: 'Europe/Rome',
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
@@ -69,8 +201,8 @@ export async function GET() {
     }));
 
     return NextResponse.json({ success: true, orders });
-  } catch (error: any) {
-    console.error('❌ ERRORE GET /api/orders:', error.message || error);
+  } catch (error) {
+    console.error('❌ ERRORE GET /api/orders:', error);
     return NextResponse.json(
       { success: false, error: 'Impossibile caricare gli ordini' },
       { status: 500 }
@@ -80,94 +212,176 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const { errorResponse } = await requireApiRole([
+      'cliente',
+      'gestore',
+      'cameriere',
+    ]);
+    if (errorResponse) return errorResponse;
+
+    const { dateStr, dayKey } = getRomeDateAndScheduleInfo();
+    const exceptionRecord = await prisma.calendar_exception.findUnique({
+      where: { date: dateStr },
+    });
+
+    let activeSchedule: DayScheduleConfig | null = null;
+    if (exceptionRecord) {
+      activeSchedule = {
+        isClosed: exceptionRecord.isClosed,
+        hasLunch: exceptionRecord.hasLunch,
+        lunchOpen: exceptionRecord.lunchOpen ?? undefined,
+        lunchClose: exceptionRecord.lunchClose ?? undefined,
+        hasDinner: exceptionRecord.hasDinner,
+        dinnerOpen: exceptionRecord.dinnerOpen ?? undefined,
+        dinnerClose: exceptionRecord.dinnerClose ?? undefined,
+      };
+    } else {
+      const scheduleSetting = await prisma.setting.findUnique({
+        where: { key: dayKey },
+      });
+      if (scheduleSetting?.value) {
+        try {
+          activeSchedule = JSON.parse(scheduleSetting.value) as DayScheduleConfig;
+        } catch {
+          console.warn(`Configurazione ${dayKey} non JSON, locale considerato chiuso`);
+          activeSchedule = null;
+        }
+      }
+    }
+
+    if (!isDayOpenAtAll(activeSchedule)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Il locale è chiuso oggi: non è possibile inviare ordini.',
+        },
+        { status: 400 }
+      );
+    }
+
+    const rawBody = await request.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== 'object') {
+      return NextResponse.json(
+        { success: false, error: 'Corpo della richiesta non valido' },
+        { status: 400 }
+      );
+    }
+
+    const parsed = createOrderSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || 'Dati ordine non validi',
+        },
+        { status: 400 }
+      );
+    }
+
+    const body = parsed.data;
+    const pickupMinutes = parseHhMmToMinutes(body.pickupTime);
+    if (pickupMinutes !== null && !isScheduleOpenAtMinutes(activeSchedule, pickupMinutes)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "L'orario di ritiro selezionato non rientra negli orari di apertura del locale.",
+        },
+        { status: 400 }
+      );
+    }
 
     const rawSessionId = await getSessionUserId();
     const resolvedUserId =
-      (typeof rawSessionId === 'string' && rawSessionId.trim()) ||
-      (typeof body.userId === 'string' && body.userId.trim()) ||
-      null;
+      typeof rawSessionId === 'string' && rawSessionId.trim()
+        ? rawSessionId.trim()
+        : null;
 
     const id = body.id;
     const customerName = body.customerName;
-    const totalPrice = body.totalPrice;
     const pickupTime = body.pickupTime;
     const status = body.status || 'pending';
     const items = body.items;
 
     const resolvedOrderType = body.orderType || body.orderMeta?.orderType || 'counter';
-    const tableNumber = body.tableNumber || body.orderMeta?.tableNumber || null;
-    const deliveryAddress = body.deliveryAddress || body.orderMeta?.deliveryAddress || null;
-    const covers = body.covers || body.orderMeta?.covers || null;
-    const rawCouponCode = body.couponCode || body.orderMeta?.couponCode || null;
+    const tableNumber = body.tableNumber ?? body.orderMeta?.tableNumber ?? null;
+    const deliveryAddress = body.deliveryAddress ?? body.orderMeta?.deliveryAddress ?? null;
+    const covers = body.covers ?? body.orderMeta?.covers ?? null;
+    const rawCouponCode = body.couponCode ?? body.orderMeta?.couponCode ?? null;
     const normalizedCouponCode =
       typeof rawCouponCode === 'string' && rawCouponCode.trim()
         ? rawCouponCode.trim().toUpperCase()
         : null;
 
     const isWaiterOrder =
-      (customerName && typeof customerName === 'string' && customerName.includes('(Cameriere)')) ||
+      customerName.includes('(Cameriere)') ||
       body.role === 'cameriere' ||
       body.orderMeta?.role === 'cameriere';
 
     const processedItems = await Promise.all(
-      (items || []).map(async (item: any) => {
-        let catId = item.categoryId
-          ? Number(item.categoryId)
-          : item.category_id
-            ? Number(item.category_id)
-            : null;
+      items.map(async (item) => {
+        let catId = item.categoryId ?? item.category_id ?? null;
+        let dbPrice: number | null = null;
 
-        if (!catId && item.productId) {
+        if (item.productId) {
           const productFromDb = await prisma.product.findUnique({
-            where: { id: Number(item.productId) },
-            select: { categoryId: true },
+            where: { id: item.productId },
+            select: { categoryId: true, price: true },
           });
           if (productFromDb) {
-            catId = productFromDb.categoryId;
+            if (!catId) catId = productFromDb.categoryId;
+            if (typeof productFromDb.price === 'number') {
+              dbPrice = Number(productFromDb.price);
+            }
           }
         }
 
         const extraNames =
           (item.extras || [])
             .map((e: any) => {
-              const name = typeof e === 'object' ? e.name : e;
-              return name ? name.replace(/⚠️/g, '').trim() : '';
+              const name = typeof e === 'object' ? e?.name : e;
+              return typeof name === 'string' ? name.replace(/⚠️/g, '').trim() : '';
             })
             .filter(Boolean)
             .join(', ') ||
           (item.selectedIngredients
-            ? item.selectedIngredients.map((i: string) => i.replace(/⚠️/g, '').trim()).join(', ')
+            ? item.selectedIngredients.map((i) => i.replace(/⚠️/g, '').trim()).join(', ')
             : null);
 
         const extraIds = (item.extras || [])
           .map((e: any) =>
-            typeof e === 'object' && (e.id || e.ingredientId)
+            typeof e === 'object' && (e?.id || e?.ingredientId)
               ? Number(e.id || e.ingredientId)
               : null
           )
-          .filter(Boolean)
+          .filter(
+            (val): val is number => typeof val === 'number' && Number.isFinite(val) && val > 0
+          )
           .join(', ');
 
-        const unitPrice = Number(item.price) || Number(totalPrice) / (item.quantity || 1);
-        const qty = Number(item.quantity) || 1;
+        const qty = item.quantity || 1;
+        const unitPrice =
+          dbPrice !== null
+            ? dbPrice
+            : typeof item.price === 'number' && Number.isFinite(item.price)
+              ? item.price
+              : 0;
 
         let qPaid = qty;
         if (item.quantityPaid !== undefined && item.quantityPaid !== null) {
-          qPaid = Number(item.quantityPaid);
+          qPaid = Math.min(qty, Math.max(0, Number(item.quantityPaid)));
         } else if (isWaiterOrder) {
           qPaid = 0;
         }
 
         return {
-          productId: item.productId ? Number(item.productId) : null,
-          categoryId: catId ? Number(catId) : null,
+          productId: item.productId ?? null,
+          categoryId: catId ?? null,
           quantity: qty,
           quantityPaid: qPaid,
-          unitPrice: isNaN(unitPrice) ? 0 : unitPrice,
+          unitPrice: Number.isFinite(unitPrice) && unitPrice >= 0 ? unitPrice : 0,
           selectedExtras: extraNames || null,
           selectedExtrasIds: extraIds || null,
-          notes: item.notes || null,
+          notes: item.notes ?? null,
         };
       })
     );
@@ -176,14 +390,20 @@ export async function POST(request: Request) {
       where: { key: 'order_types_config' },
     });
 
-    const orderConfig = settingsRecord
-      ? JSON.parse(settingsRecord.value)
-      : {
-          tableServiceFee: 1.5,
-          deliveryFee: 2.5,
-          minDeliveryOrder: 15.0,
-          totalTables: 20,
-        };
+    let orderConfig = {
+      tableServiceFee: 1.5,
+      deliveryFee: 2.5,
+      minDeliveryOrder: 15.0,
+      totalTables: 20,
+    };
+
+    if (settingsRecord?.value) {
+      try {
+        orderConfig = { ...orderConfig, ...JSON.parse(settingsRecord.value) };
+      } catch {
+        console.warn('Configurazione order_types_config non JSON, uso valori predefiniti');
+      }
+    }
 
     let finalTotalPrice = 0;
     let validatedCovers: number | null = null;
@@ -317,17 +537,19 @@ export async function POST(request: Request) {
         validCouponId = coupon.id;
       }
 
-      const discountedTotal = Number(Math.max(0, finalTotalPrice - discountApplied).toFixed(2));
+      const discountedTotal = Number(
+        Math.max(0, finalTotalPrice - discountApplied).toFixed(2)
+      );
 
       const newOrder = await tx.order.create({
         data: {
-          id: String(id),
+          id,
           userId: resolvedUserId,
           customerName,
           totalPrice: discountedTotal,
           discountApplied,
           status,
-          pickupTime: String(pickupTime),
+          pickupTime,
           orderType: resolvedOrderType,
           tableNumber: tableNumber ? Number(tableNumber) : null,
           deliveryAddress: deliveryAddress || null,
@@ -350,9 +572,10 @@ export async function POST(request: Request) {
       if (validCouponId) {
         await tx.userCoupon.update({
           where: { id: validCouponId },
-          data: { usedAt: new Date(),
-                  usedOrderId: String(newOrder.id),
-           },
+          data: {
+            usedAt: new Date(),
+            usedOrderId: String(newOrder.id),
+          },
         });
       }
 
@@ -375,9 +598,21 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, order: createdResult.order });
   } catch (error: any) {
-    console.error('❌ ERRORE POST /api/orders:', error.message || error);
+    if (error?.code === 'P2002') {
+      return NextResponse.json(
+        { success: false, error: 'Esiste già un ordine con questo ID' },
+        { status: 409 }
+      );
+    }
+    if (error?.code === 'P2003') {
+      return NextResponse.json(
+        { success: false, error: 'Prodotto o categoria non validi nell’ordine' },
+        { status: 400 }
+      );
+    }
+    console.error('❌ ERRORE POST /api/orders:', error);
     return NextResponse.json(
-      { success: false, error: error.message || "Impossibile salvare l'ordine" },
+      { success: false, error: "Impossibile salvare l'ordine" },
       { status: 500 }
     );
   }

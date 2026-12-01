@@ -1,10 +1,75 @@
 // src/app/api/general/route.ts
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { prisma } from '../../../lib/prisma';
-import { writeFile } from 'fs/promises';
-import path from 'path';
+import { requireApiRole } from '../../../lib/auth';
+import { uploadBufferToStorage, uploadFileToStorage } from '../../../lib/storage';
 
 export const dynamic = 'force-dynamic';
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/svg+xml',
+]);
+
+const generalFieldsSchema = z.object({
+  restaurantName: z.string().trim().max(150).optional().default(''),
+  address: z.string().trim().max(250).optional().default(''),
+  phone: z.string().trim().max(60).optional().default(''),
+  email: z
+    .string()
+    .trim()
+    .max(150)
+    .refine((val) => val === '' || z.string().email().safeParse(val).success, {
+      message: 'Email non valida',
+    })
+    .optional()
+    .default(''),
+  title: z.string().trim().max(200).optional().default(''),
+  subtitle: z.string().trim().max(250).optional().default(''),
+  description: z.string().trim().max(2000).optional().default(''),
+  facebook: z.string().trim().max(300).optional().default(''),
+  instagram: z.string().trim().max(300).optional().default(''),
+  whatsapp: z.string().trim().max(60).optional().default(''),
+  bookingTitle: z.string().trim().max(200).optional().default(''),
+  bookingDescription: z.string().trim().max(2000).optional().default(''),
+  webAppUrl: z.string().trim().max(500).optional().default(''),
+});
+
+function normalizeWebAppUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  const withProtocol = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `${/^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(trimmed) ? 'http' : 'https'}://${trimmed}`;
+
+  try {
+    const parsed = new URL(withProtocol);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return '';
+    }
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+function validateImageFile(entry: unknown, label: string): string | null {
+  if (!(entry instanceof File) || entry.size === 0) {
+    return null;
+  }
+  if (entry.size > MAX_IMAGE_BYTES) {
+    return `${label}: il file supera il limite massimo di 5 MB`;
+  }
+  if (!ALLOWED_IMAGE_TYPES.has(entry.type)) {
+    return `${label}: formato immagine non supportato`;
+  }
+  return null;
+}
 
 export async function GET() {
   try {
@@ -12,100 +77,173 @@ export async function GET() {
     return NextResponse.json(restaurantInfo || {});
   } catch (error) {
     console.error('Errore GET /api/general:', error);
-    return NextResponse.json({ error: 'Errore nel caricamento dei dati' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Errore nel caricamento dei dati' },
+      { status: 500 }
+    );
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const formData = await request.formData();
+    const { errorResponse } = await requireApiRole(['admin']);
+    if (errorResponse) return errorResponse;
 
-    const restaurantName = formData.get('restaurantName') as string;
-    const address = formData.get('address') as string;
-    const phone = formData.get('phone') as string;
-    const email = formData.get('email') as string;
-    const title = formData.get('title') as string;
-    const subtitle = formData.get('subtitle') as string;
-    const description = formData.get('description') as string;
-    const facebook = formData.get('facebook') as string;
-    const instagram = formData.get('instagram') as string;
-    const whatsapp = formData.get('whatsapp') as string;
-    const bookingTitle = formData.get('bookingTitle') as string;
-    const bookingDescription = formData.get('bookingDescription') as string;
+    const formData = await request.formData().catch(() => null);
+    if (!formData) {
+      return NextResponse.json(
+        { success: false, error: 'Formato richiesta non valido (atteso FormData)' },
+        { status: 400 }
+      );
+    }
+    const getOptionalString = (key: string): string | undefined => {
+      const val = formData.get(key);
+      if (val === null || val === undefined || typeof val !== 'string') {
+        return undefined;
+      }
+      return val;
+    };
 
-    const presentationImageFile = formData.get('presentationImage') as File | null;
-    const bookingBgImageFile = formData.get('bookingBgImage') as File | null;
-    const footerLogoFile = formData.get('footerLogo') as File | null;
+    const rawFields = {
+      restaurantName: getOptionalString('restaurantName'),
+      address: getOptionalString('address'),
+      phone: getOptionalString('phone'),
+      email: getOptionalString('email'),
+      title: getOptionalString('title'),
+      subtitle: getOptionalString('subtitle'),
+      description: getOptionalString('description'),
+      facebook: getOptionalString('facebook'),
+      instagram: getOptionalString('instagram'),
+      whatsapp: getOptionalString('whatsapp'),
+      bookingTitle: getOptionalString('bookingTitle'),
+      bookingDescription: getOptionalString('bookingDescription'),
+      webAppUrl: getOptionalString('webAppUrl'),
+    };
+
+    const parsedFields = generalFieldsSchema.safeParse(rawFields);
+    if (!parsedFields.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: parsedFields.error.issues[0]?.message || 'Dati non validi',
+        },
+        { status: 400 }
+      );
+    }
+
+    const {
+      restaurantName,
+      address,
+      phone,
+      email,
+      title,
+      subtitle,
+      description,
+      facebook,
+      instagram,
+      whatsapp,
+      bookingTitle,
+      bookingDescription,
+      webAppUrl: rawWebAppUrl,
+    } = parsedFields.data;
+
+    const normalizedWebAppUrl = normalizeWebAppUrl(rawWebAppUrl);
+    if (rawWebAppUrl && !normalizedWebAppUrl) {
+      return NextResponse.json(
+        { success: false, error: 'URL Web App non valido' },
+        { status: 400 }
+      );
+    }
+
+    const shouldGenerateQr = formData.get('generateQr') === 'true';
+
+    const presentationImageEntry = formData.get('presentationImage');
+    const bookingBgImageEntry = formData.get('bookingBgImage');
+    const footerLogoEntry = formData.get('footerLogo');
+
+    const fileError =
+      validateImageFile(presentationImageEntry, 'Immagine presentazione') ||
+      validateImageFile(bookingBgImageEntry, 'Immagine sfondo prenotazioni') ||
+      validateImageFile(footerLogoEntry, 'Logo footer');
+
+    if (fileError) {
+      return NextResponse.json(
+        { success: false, error: fileError },
+        { status: 400 }
+      );
+    }
 
     const removePresentationImage = formData.get('removePresentationImage') === 'true';
     const removeBookingBgImage = formData.get('removeBookingBgImage') === 'true';
     const removeFooterLogo = formData.get('removeFooterLogo') === 'true';
 
-    // Recuperiamo il record esistente per preservare le immagini vecchie se non ne vengono caricate o rimosse
     const existingInfo = await prisma.restaurantInfo.findFirst();
 
     let presentationImageUrl = existingInfo?.presentationImage || '';
     let bookingBgImageUrl = existingInfo?.bookingBgImage || '';
     let footerLogoUrl = existingInfo?.footerLogo || '';
+    let qrCodeUrl = existingInfo?.qrCodeUrl || '';
 
     // 1. Immagine di presentazione
-    if (presentationImageFile && presentationImageFile.size > 0) {
-      const bytes = await presentationImageFile.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-      const filename = uniqueSuffix + '-' + presentationImageFile.name.replace(/\s/g, '_');
-      const uploadPath = path.join(process.cwd(), 'public/uploads', filename);
-
-      await writeFile(uploadPath, buffer);
-      presentationImageUrl = `/uploads/${filename}`;
+    if (presentationImageEntry instanceof File && presentationImageEntry.size > 0) {
+      presentationImageUrl = await uploadFileToStorage(presentationImageEntry, 'chi-siamo');
     } else if (removePresentationImage) {
       presentationImageUrl = '';
     }
 
     // 2. Immagine sfondo prenotazioni
-    if (bookingBgImageFile && bookingBgImageFile.size > 0) {
-      const bytes = await bookingBgImageFile.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-      const filename = uniqueSuffix + '-' + bookingBgImageFile.name.replace(/\s/g, '_');
-      const uploadPath = path.join(process.cwd(), 'public/uploads', filename);
-
-      await writeFile(uploadPath, buffer);
-      bookingBgImageUrl = `/uploads/${filename}`;
+    if (bookingBgImageEntry instanceof File && bookingBgImageEntry.size > 0) {
+      bookingBgImageUrl = await uploadFileToStorage(bookingBgImageEntry, 'chi-siamo');
     } else if (removeBookingBgImage) {
       bookingBgImageUrl = '';
     }
 
     // 3. Logo footer
-    if (footerLogoFile && footerLogoFile.size > 0) {
-      const bytes = await footerLogoFile.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-      const filename = uniqueSuffix + '-' + footerLogoFile.name.replace(/\s/g, '_');
-      const uploadPath = path.join(process.cwd(), 'public/uploads', filename);
-
-      await writeFile(uploadPath, buffer);
-      footerLogoUrl = `/uploads/${filename}`;
+    if (footerLogoEntry instanceof File && footerLogoEntry.size > 0) {
+      footerLogoUrl = await uploadFileToStorage(footerLogoEntry, 'chi-siamo');
     } else if (removeFooterLogo) {
       footerLogoUrl = '';
     }
 
+    // 4. Genera e carica QR Code su storage persistente se richiesto o se il link è cambiato
+    const linkChanged = normalizedWebAppUrl && normalizedWebAppUrl !== existingInfo?.webAppUrl;
+    if (normalizedWebAppUrl && (shouldGenerateQr || linkChanged || !qrCodeUrl)) {
+      const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(
+        normalizedWebAppUrl
+      )}`;
+      const qrResponse = await fetch(qrApiUrl, { signal: AbortSignal.timeout(8000) });
+      if (qrResponse.ok) {
+        const qrBuffer = Buffer.from(await qrResponse.arrayBuffer());
+        const contentType = qrResponse.headers.get('content-type') || 'image/png';
+        qrCodeUrl = await uploadBufferToStorage({
+          buffer: qrBuffer,
+          contentType,
+          originalName: 'qr-code.png',
+          folder: 'qr',
+        });
+      }
+    } else if (!normalizedWebAppUrl) {
+      qrCodeUrl = '';
+    }
+
     const infoPayload = {
-      restaurantName: restaurantName || '',
-      address: address || '',
-      phone: phone || '',
-      email: email || '',
-      title: title || '',
-      subtitle: subtitle || '',
-      description: description || '',
+      restaurantName,
+      address,
+      phone,
+      email,
+      title,
+      subtitle,
+      description,
       presentationImage: presentationImageUrl,
-      bookingTitle: bookingTitle || '',
-      bookingDescription: bookingDescription || '',
+      bookingTitle,
+      bookingDescription,
       bookingBgImage: bookingBgImageUrl,
       footerLogo: footerLogoUrl,
-      facebook: facebook || '',
-      instagram: instagram || '',
-      whatsapp: whatsapp || '',
+      facebook,
+      instagram,
+      whatsapp,
+      webAppUrl: normalizedWebAppUrl,
+      qrCodeUrl,
     };
 
     const savedInfo = existingInfo
@@ -118,8 +256,11 @@ export async function POST(request: Request) {
         });
 
     return NextResponse.json({ success: true, data: savedInfo });
-  } catch (error: any) {
-    console.error('Errore dettagliato POST /api/general:', error.message || error);
-    return NextResponse.json({ error: error.message || 'Errore nel salvataggio dei dati' }, { status: 500 });
+  } catch (error) {
+    console.error('Errore dettagliato POST /api/general:', error);
+    return NextResponse.json(
+      { success: false, error: 'Errore nel salvataggio dei dati' },
+      { status: 500 }
+    );
   }
 }
