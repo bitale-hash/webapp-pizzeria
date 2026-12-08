@@ -1,4 +1,5 @@
 //types/index
+// src/types/index.ts
 import { UserCoupon } from "./promo";
 
 export type UserRole =
@@ -36,22 +37,39 @@ export interface CartItem {
   notes?: string; // Es. "senza cipolla"
 }
 
+// Formato standardizzato per gli item di un ordine salvato su DB/API
+export interface RawOrderItem {
+  id?: string | number;
+  productId?: string | number;
+  product_id?: string | number;
+  product?: Partial<Product>;
+  name?: string;
+  price?: number;
+  quantity: number;
+  customIngredients?: Ingredient[];
+  custom_ingredients?: Ingredient[];
+  notes?: string | null;
+}
+
+export const KNOWN_ORDER_STATUSES = [
+  "pending",
+  "preparing",
+  "baking",
+  "ready",
+  "delivering",
+  "completed",
+] as const;
+
 // Stati dell'ordine standardizzati in tutto il sistema
-export type OrderStatus =
-  | "pending"
-  | "preparing"
-  | "baking"
-  | "ready"
-  | "delivering"
-  | "completed";
+export type OrderStatus = (typeof KNOWN_ORDER_STATUSES)[number];
 
 // Modello dell'Ordine
 export interface Order {
   id: string | number;
   customerName?: string;
   customer_name?: string;
-  items: CartItem[] | any[];
-  status: OrderStatus | string;
+  items: Array<CartItem | RawOrderItem>;
+  status: OrderStatus | (string & {});
   totalPrice?: number;
   total_price?: number;
   created_at?: string;

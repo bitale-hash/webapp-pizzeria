@@ -1,7 +1,7 @@
 // src/components/cameriere/WaiterCartModal.tsx
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useId } from 'react';
 import { useCart } from '../../context/CartContext';
 import { useWaiterCheckout, type SendWaiterOrderFn } from '../../hooks/useWaiterCheckout';
 import styles from './WaiterCartModal.module.css';
@@ -35,6 +35,15 @@ interface Props {
   defaultTableNumber?: string;
 }
 
+function toSafeNumber(value: unknown, fallback = 0): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function roundCurrency(value: number): number {
+  return Math.round(Math.max(0, value) * 100) / 100;
+}
+
 export function CartModalCameriere({
   isOpen,
   onClose,
@@ -46,6 +55,10 @@ export function CartModalCameriere({
   sendOrder,
   defaultTableNumber = '1',
 }: Props) {
+  const titleId = useId();
+  const tableInputId = useId();
+  const coversInputId = useId();
+
   const { calculateFinalTotal } = useCart();
 
   const {
@@ -69,38 +82,66 @@ export function CartModalCameriere({
   }, [defaultTableNumber, setTableNumber]);
 
   useEffect(() => {
+    if (!isOpen) return;
+
+    let cancelled = false;
     const syncTotal = async () => {
-      const coversNum = parseInt(covers, 10) || 1;
-      await calculateFinalTotal('table', coversNum);
+      const coversNum = Math.max(1, Number.parseInt(covers, 10) || 1);
+      if (typeof calculateFinalTotal === 'function') {
+        await calculateFinalTotal('table', coversNum);
+      }
+      if (cancelled) return;
     };
-    if (isOpen) {
-      syncTotal();
-    }
+
+    void syncTotal();
+
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, covers, calculateFinalTotal]);
 
   if (!isOpen) return null;
 
+  const activeError = cartError || localError;
+  const safeDisplayTotal = roundCurrency(toSafeNumber(displayTotal, 0));
+
   return (
     <div className={styles.modalOverlay}>
-      <div className={styles.customModalCard}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={styles.customModalCard}
+      >
         <div className={styles.customModalHeader}>
-          <h2 className={styles.customModalTitle}>📋 Carrello Tavolo (Cameriere)</h2>
-          <button type="button" onClick={onClose} className={styles.customCloseButton}>
+          <h2 id={titleId} className={styles.customModalTitle}>
+            📋 Carrello Tavolo (Cameriere)
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Chiudi carrello"
+            className={styles.customCloseButton}
+          >
             ✕
           </button>
         </div>
 
-        {(cartError || localError) && (
-          <div className={`${styles.cartItemCard} ${styles.errorBannerContainer}`}>
+        {activeError && (
+          <div
+            role="alert"
+            className={`${styles.cartItemCard} ${styles.errorBannerContainer}`}
+          >
             <div className={styles.errorBannerRow}>
               <div className={styles.errorBannerContent}>
                 <span>⚠️</span>
                 <p className={`${styles.cartItemNotes} ${styles.errorMessageText}`}>
-                  {cartError || localError}
+                  {activeError}
                 </p>
               </div>
               <button
                 type="button"
+                aria-label="Chiudi errore"
                 onClick={() => {
                   setCartError(null);
                   setLocalError(null);
@@ -118,10 +159,12 @@ export function CartModalCameriere({
         ) : (
           <div className={styles.customExtrasScrollContainer}>
             {cart.map((item) => {
-              const itemExtrasTotal = item.extras
-                ? item.extras.reduce((acc, ext) => acc + ext.price, 0)
+              const unitPrice = toSafeNumber(item.price, 0);
+              const qty = Math.max(0, toSafeNumber(item.quantity, 0));
+              const itemExtrasTotal = Array.isArray(item.extras)
+                ? item.extras.reduce((acc, ext) => acc + toSafeNumber(ext.price, 0), 0)
                 : 0;
-              const itemTotal = (item.price + itemExtrasTotal) * item.quantity;
+              const itemTotal = roundCurrency((unitPrice + itemExtrasTotal) * qty);
 
               return (
                 <div key={item.id} className={styles.cartItemCard}>
@@ -147,7 +190,7 @@ export function CartModalCameriere({
                       >
                         -
                       </button>
-                      <span className={styles.customQtyNumber}>{item.quantity}</span>
+                      <span className={styles.customQtyNumber}>{qty}</span>
                       <button
                         type="button"
                         onClick={() => updateQuantity(item.id, 1)}
@@ -175,12 +218,15 @@ export function CartModalCameriere({
           <div className={styles.cartFooterSection}>
             <div className={styles.cartTotalRow}>
               <span className={styles.cartTotalLabel}>Totale Conto Tavolo:</span>
-              <span className={styles.cartTotalValue}>€ {displayTotal.toFixed(2)}</span>
+              <span className={styles.cartTotalValue}>€ {safeDisplayTotal.toFixed(2)}</span>
             </div>
 
             <div className={`${styles.customQuantityBox} ${styles.marginTopSmall}`}>
-              <label className={styles.customLabel}>🪑 Numero Tavolo:</label>
+              <label htmlFor={tableInputId} className={styles.customLabel}>
+                🪑 Numero Tavolo:
+              </label>
               <input
+                id={tableInputId}
                 type="number"
                 min="1"
                 value={tableNumber}
@@ -190,8 +236,11 @@ export function CartModalCameriere({
             </div>
 
             <div className={`${styles.customQuantityBox} ${styles.marginTopSmall}`}>
-              <label className={styles.customLabel}>👥 Numero Coperti:</label>
+              <label htmlFor={coversInputId} className={styles.customLabel}>
+                👥 Numero Coperti:
+              </label>
               <input
+                id={coversInputId}
                 type="number"
                 min="1"
                 max="50"
@@ -213,7 +262,7 @@ export function CartModalCameriere({
               <button
                 type="button"
                 onClick={() =>
-                  handleWaiterSendOrder((open: boolean) => {
+                  void handleWaiterSendOrder((open: boolean) => {
                     if (!open) onClose();
                   })
                 }

@@ -1,6 +1,7 @@
+//src/components/LoginRegistrationBar.tsx
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import styles from './LoginRegistrationBar.module.css';
@@ -9,16 +10,23 @@ import { useAuth } from '../context/AuthContext';
 export default function LoginRegistrationBar() {
   const router = useRouter();
   const { user, loadingAuth, logout } = useAuth();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const isRealSession = Boolean(user?.email);
 
   const handleLogout = async () => {
-    await logout();
-    router.push('/login');
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      await logout();
+      router.push('/login');
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   return (
-    <div className={styles.bar}>
+    <div className={styles.bar} role="region" aria-label="Stato account">
       <div className={styles.left}>
         <span>Account:</span>
 
@@ -31,8 +39,10 @@ export default function LoginRegistrationBar() {
             <span className={styles.badgeLogged}>
               {user.name} ({user.email})
             </span>
-            {typeof user.points === 'number' && (
-              <span>Punti: <strong>{user.points}</strong></span>
+            {typeof user.points === 'number' && Number.isFinite(user.points) && (
+              <span>
+                Punti: <strong>{Math.max(0, Math.floor(user.points))}</strong>
+              </span>
             )}
           </>
         ) : (
@@ -56,15 +66,16 @@ export default function LoginRegistrationBar() {
           <>
             {user.role === 'cliente' && (
               <Link href="/client/profilo" className={styles.linkBtn}>
-                Profilo & Coupon
+                Profilo &amp; Coupon
               </Link>
             )}
             <button
               type="button"
               onClick={handleLogout}
+              disabled={isLoggingOut}
               className={styles.logoutBtn}
             >
-              Esci
+              {isLoggingOut ? 'Uscita...' : 'Esci'}
             </button>
           </>
         )}

@@ -1,11 +1,12 @@
-//src/app/page.tsx
+//src/app/page.tsx  (userNotLoggedIn)
 'use client';
 
-import { useMenuLogic } from '@/src/hooks/useMenuLogic';
-import { useGuestCheckout } from '@/src/hooks/useGuestCheckout';
+import React from 'react';
+import { useMenuLogic } from '../hooks/useMenuLogic';
+import { useGuestCheckout } from '../hooks/useGuestCheckout';
 import MenuHeader from '../components/client/MenuHeader';
-import CategoryAccordion from '@/src/components/client/CategoryAccordion';
-import ProductCustomizationModal from '@/src/components/client/ProductCustomizationModal';
+import CategoryAccordion from '../components/client/CategoryAccordion';
+import ProductCustomizationModal from '../components/client/ProductCustomizationModal';
 import CartModal from '../components/client/CartModal';
 
 import styles from './MenuPage.module.css';
@@ -55,8 +56,24 @@ export default function UserNotLoggedInPage() {
   );
 
   if (loading) {
-    return <div className={styles.loadingMessage}>Caricamento menu in corso... 🍕</div>;
+    return (
+      <div
+        className={styles.loadingMessage}
+        role="status"
+        aria-live="polite"
+      >
+        Caricamento menu in corso... 🍕
+      </div>
+    );
   }
+
+  const safeCategories = Array.isArray(categories) ? categories : [];
+  const safeProductsByCategory =
+    productsByCategory && typeof productsByCategory === 'object'
+      ? productsByCategory
+      : {};
+  const safeOpenCategories =
+    openCategories && typeof openCategories === 'object' ? openCategories : {};
 
   return (
     <main className="container">
@@ -67,26 +84,36 @@ export default function UserNotLoggedInPage() {
         onOpenCart={() => setIsCartOpen(true)}
       />
 
-      <div className={styles.categoriesContainer}>
-        {categories.map((category) => {
-          const isOpen = openCategories[category.id];
-          const categoryProducts = productsByCategory[category.slug] || [];
+      {safeCategories.length === 0 ? (
+        <p className={styles.loadingMessage}>
+          Nessuna categoria disponibile al momento.
+        </p>
+      ) : (
+        <div className={styles.categoriesContainer}>
+          {safeCategories.map((category) => {
+            const isOpen = Boolean(safeOpenCategories[category.id]);
+            const categoryProducts = Array.isArray(
+              safeProductsByCategory[category.slug]
+            )
+              ? safeProductsByCategory[category.slug]
+              : [];
 
-          return (
-            <CategoryAccordion
-              key={category.id}
-              category={category}
-              isOpen={isOpen}
-              categoryProducts={categoryProducts}
-              ingredientsMap={ingredientsMap}
-              isProductAvailable={isProductAvailable}
-              onToggleCategory={toggleCategory}
-              onProductClick={handleProductClick}
-              getProductPricing={getProductPricing}
-            />
-          );
-        })}
-      </div>
+            return (
+              <CategoryAccordion
+                key={category.id}
+                category={category}
+                isOpen={isOpen}
+                categoryProducts={categoryProducts}
+                ingredientsMap={ingredientsMap}
+                isProductAvailable={isProductAvailable}
+                onToggleCategory={toggleCategory}
+                onProductClick={handleProductClick}
+                getProductPricing={getProductPricing}
+              />
+            );
+          })}
+        </div>
+      )}
 
       {selectedProduct && (
         <ProductCustomizationModal

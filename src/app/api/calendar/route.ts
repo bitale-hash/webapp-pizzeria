@@ -10,41 +10,83 @@ const timeRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const nullableTimeSchema = z
   .string()
-  .trim()
-  .regex(timeRegex, 'Formato orario non valido (usa HH:MM)')
   .nullable()
   .optional()
-  .transform((val) => val || null);
+  .transform((val) => {
+    if (typeof val !== 'string') return null;
+    const trimmed = val.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  })
+  .refine((val) => val === null || timeRegex.test(val), {
+    message: 'Formato orario non valido (usa HH:MM)',
+  });
 
-const calendarExceptionSchema = z.object({
-  date: z
-    .string()
-    .trim()
-    .regex(dateRegex, 'La data deve essere nel formato YYYY-MM-DD')
-    .refine((val) => {
-      const [y, m, d] = val.split('-').map(Number);
-      const dt = new Date(Date.UTC(y, m - 1, d));
-      return (
-        dt.getUTCFullYear() === y &&
-        dt.getUTCMonth() === m - 1 &&
-        dt.getUTCDate() === d
-      );
-    }, 'Data non valida'),
-  isClosed: z.boolean().default(false),
-  hasLunch: z.boolean().default(false),
-  lunchOpen: nullableTimeSchema,
-  lunchClose: nullableTimeSchema,
-  hasDinner: z.boolean().default(false),
-  dinnerOpen: nullableTimeSchema,
-  dinnerClose: nullableTimeSchema,
-  reason: z
-    .string()
-    .trim()
-    .max(300, 'Motivo troppo lungo')
-    .nullable()
-    .optional()
-    .transform((val) => (val && val.length > 0 ? val : null)),
-});
+const calendarExceptionSchema = z
+  .object({
+    date: z
+      .string()
+      .trim()
+      .regex(dateRegex, 'La data deve essere nel formato YYYY-MM-DD')
+      .refine((val) => {
+        const [y, m, d] = val.split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        return (
+          dt.getUTCFullYear() === y &&
+          dt.getUTCMonth() === m - 1 &&
+          dt.getUTCDate() === d
+        );
+      }, 'Data non valida'),
+    isClosed: z.boolean().default(false),
+    hasLunch: z.boolean().default(false),
+    lunchOpen: nullableTimeSchema,
+    lunchClose: nullableTimeSchema,
+    hasDinner: z.boolean().default(false),
+    dinnerOpen: nullableTimeSchema,
+    dinnerClose: nullableTimeSchema,
+    reason: z
+      .string()
+      .trim()
+      .max(300, 'Motivo troppo lungo')
+      .nullable()
+      .optional()
+      .transform((val) => (val && val.length > 0 ? val : null)),
+  })
+  .refine(
+    (data) => {
+      if (data.isClosed) return true;
+      if (data.hasLunch && data.lunchOpen && data.lunchClose) {
+        return data.lunchOpen < data.lunchClose;
+      }
+      return true;
+    },
+    {
+      message:
+        'L’orario di apertura del pranzo deve precedere quello di chiusura',
+      path: ['lunchClose'],
+    }
+  )
+  .refine(
+    (data) => {
+      if (data.isClosed) return true;
+      if (data.hasDinner && data.dinnerOpen && data.dinnerClose) {
+        // Se la chiusura è oltre mezzanotte (es. "01:00" <= "20:00"), è consentita per pub/locali notturni
+        if (data.dinnerClose <= '06:00' && data.dinnerOpen >= '17:00') {
+          return true;
+        }
+        return data.dinnerOpen < data.dinnerClose;
+      }
+      return true;
+    },
+    {
+      message:
+        'L’orario di apertura della cena deve precedere quello di chiusura',
+      path: ['dinnerClose'],
+    }
+  );
+
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === 'object' && val !== null && !Array.isArray(val);
+}
 
 function getRomeDateString(date = new Date()): string {
   return new Intl.DateTimeFormat('sv-SE', {
@@ -57,6 +99,8 @@ function getRomeDateString(date = new Date()): string {
 
 // GET: Recupera le eccezioni da oggi in poi (fuso Europe/Rome)
 export async function GET() {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+
   try {
     const today = getRomeDateString();
 
@@ -65,24 +109,32 @@ export async function GET() {
       orderBy: { date: 'asc' },
     });
 
-    return NextResponse.json({ success: true, exceptions });
-  } catch (error) {
+    return NextResponse.json(
+      { success: true, exceptions },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
     console.error('Errore lettura calendario:', error);
-    return NextResponse.json({ success: false, error: 'Errore lettura' }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: 'Errore lettura' },
+      { status: 500, headers: noStoreHeaders }
+    );
   }
 }
 
 // POST: Imposta un'eccezione con relativi turni e orari (solo Admin)
 export async function POST(request: Request) {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+
   try {
     const { errorResponse } = await requireApiRole(['admin']);
     if (errorResponse) return errorResponse;
 
     const rawBody = await request.json().catch(() => null);
-    if (!rawBody || typeof rawBody !== 'object') {
+    if (!isPlainRecord(rawBody)) {
       return NextResponse.json(
         { success: false, error: 'Corpo della richiesta non valido' },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -91,9 +143,10 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: parsed.error.issues[0]?.message || 'Dati calendario non validi',
+          error:
+            parsed.error.issues[0]?.message || 'Dati calendario non validi',
         },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -130,17 +183,21 @@ export async function POST(request: Request) {
     });
 
     revalidatePath('/admin/calendar');
+    revalidatePath('/admin/gestione-avanzata');
 
-    return NextResponse.json({
-      success: true,
-      exception,
-      message: 'Calendario aggiornato con successo',
-    });
-  } catch (error) {
+    return NextResponse.json(
+      {
+        success: true,
+        exception,
+        message: 'Calendario aggiornato con successo',
+      },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
     console.error('Errore salvataggio eccezione:', error);
     return NextResponse.json(
       { success: false, error: 'Errore salvataggio' },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

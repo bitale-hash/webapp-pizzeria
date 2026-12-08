@@ -1,9 +1,20 @@
-//api/admin/staff/[id]/route
+//api/admin/staff/[id]/route 
+
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "../../../../../lib/prisma";
 import { hashPassword, requireApiRole, STAFF_ROLES } from "../../../../../lib/auth";
 import { UserRole } from "../../../../../types";
+
+const MAX_STAFF_ID_LENGTH = 128;
+
+function normalizeId(rawId?: string): string | null {
+  const cleanId = rawId?.trim();
+  if (!cleanId || cleanId.length > MAX_STAFF_ID_LENGTH) {
+    return null;
+  }
+  return cleanId;
+}
 
 function normalizePhone(val: string | null | undefined): string | null {
   if (!val) return null;
@@ -46,7 +57,7 @@ export async function PATCH(
 
   try {
     const { id } = await params;
-    const cleanId = id?.trim();
+    const cleanId = normalizeId(id);
     if (!cleanId) {
       return NextResponse.json(
         { success: false, error: "ID membro non valido" },
@@ -167,6 +178,7 @@ export async function PATCH(
         { status: 409 }
       );
     }
+    console.error("Errore PATCH /api/admin/staff/[id]:", err);
     return NextResponse.json(
       { success: false, error: "Errore aggiornamento profilo" },
       { status: 500 }
@@ -183,7 +195,7 @@ export async function DELETE(
 
   try {
     const { id } = await params;
-    const cleanId = id?.trim();
+    const cleanId = normalizeId(id);
     if (!cleanId) {
       return NextResponse.json(
         { success: false, error: "ID membro non valido" },
@@ -200,6 +212,16 @@ export async function DELETE(
         { status: 404 }
       );
     }
+    if (err?.code === "P2003") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Impossibile eliminare il profilo: dati collegati presenti",
+        },
+        { status: 409 }
+      );
+    }
+    console.error("Errore DELETE /api/admin/staff/[id]:", err);
     return NextResponse.json(
       { success: false, error: "Errore eliminazione profilo" },
       { status: 500 }

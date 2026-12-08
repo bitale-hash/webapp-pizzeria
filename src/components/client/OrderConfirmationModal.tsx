@@ -1,7 +1,7 @@
 // components/client/OrderConfirmationModal.tsx
 'use client';
 
-import React from 'react';
+import React, { useEffect, useId } from 'react';
 import { useCart } from '../../context/CartContext';
 import styles from './OrderConfirmationModal.module.css';
 
@@ -17,7 +17,7 @@ interface IngredientItem {
   isSpecial?: boolean;
 }
 
-interface OrderItem {
+export interface OrderConfirmationItem {
   id: string | number;
   name: string;
   price: number;
@@ -27,105 +27,186 @@ interface OrderItem {
   ingredients?: IngredientItem[];
 }
 
+export interface OrderConfirmationData {
+  id: string | number;
+  customerName: string;
+  pickupTime: string;
+  totalPrice: number;
+  grossTotal?: number;
+  discountAmount?: number;
+  couponCode?: string | null;
+  orderType?: string;
+  covers?: number | null;
+  tableServiceFee?: number;
+  deliveryFee?: number;
+  items: OrderConfirmationItem[];
+}
+
 interface OrderConfirmationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  orderData: {
-    id: string | number;
-    customerName: string;
-    pickupTime: string;
-    totalPrice: number;
-    grossTotal?: number;
-    discountAmount?: number;
-    couponCode?: string | null;
-    orderType?: string;
-    covers?: number | null;
-    tableServiceFee?: number;
-    deliveryFee?: number;
-    items: OrderItem[];
-  } | null;
+  orderData: OrderConfirmationData | null;
 }
 
-export default function OrderConfirmationModal({ isOpen, onClose, orderData }: OrderConfirmationModalProps) {
-  // 🚀 Usiamo la funzione dinamica dal contesto per interrogare il DB dei reparti
+function toSafeNumber(value: unknown, fallback = 0): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(num) ? num : fallback;
+}
+
+export default function OrderConfirmationModal({
+  isOpen,
+  onClose,
+  orderData,
+}: OrderConfirmationModalProps) {
   const { getItemDepartment } = useCart();
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!isOpen || !orderData) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, orderData, onClose]);
 
   if (!isOpen || !orderData) return null;
 
-  const safeDiscount = Math.max(0, Number(orderData.discountAmount ?? 0));
-  const safeNetTotal = Math.max(0, Number(orderData.totalPrice ?? 0));
+  const safeItems = Array.isArray(orderData.items) ? orderData.items : [];
+  const safeDiscount = Math.max(0, toSafeNumber(orderData.discountAmount, 0));
+  const safeNetTotal = Math.max(0, toSafeNumber(orderData.totalPrice, 0));
   const safeGrossTotal =
     orderData.grossTotal !== undefined
-      ? Math.max(0, Number(orderData.grossTotal))
+      ? Math.max(0, toSafeNumber(orderData.grossTotal, safeNetTotal + safeDiscount))
       : Number((safeNetTotal + safeDiscount).toFixed(2));
 
-  const coversCount = Math.max(0, Number(orderData.covers ?? 0));
-  const safeTableFee = Math.max(0, Number(orderData.tableServiceFee ?? 0));
+  const coversCount = Math.max(0, Math.floor(toSafeNumber(orderData.covers, 0)));
+  const safeTableFee = Math.max(0, toSafeNumber(orderData.tableServiceFee, 0));
   const totalTableFee = Number((safeTableFee * coversCount).toFixed(2));
-  const safeDeliveryFee = Math.max(0, Number(orderData.deliveryFee ?? 0));
+  const safeDeliveryFee = Math.max(0, toSafeNumber(orderData.deliveryFee, 0));
 
   const showTableFeeRow = orderData.orderType === 'table' && totalTableFee > 0;
-  const showDeliveryFeeRow = orderData.orderType === 'delivery' && safeDeliveryFee > 0;
+  const showDeliveryFeeRow =
+    orderData.orderType === 'delivery' && safeDeliveryFee > 0;
 
-  // 🕒 Calcolo dinamico del messaggio di conferma basato sulle regole del Database
-  const calculateTimeRange = (timeStr: string, items: OrderItem[] = []) => {
+  const calculateTimeRange = (
+    timeStr: string,
+    items: OrderConfirmationItem[] = []
+  ): string => {
     if (!timeStr || timeStr === 'ASAP') return 'Orario in definizione';
 
-    // 🎯 VERIFICA DINAMICA SUL DB: Controlla se tutti gli articoli appartengono a reparti a tempo fisso
-    const hasOnlyFixedTime = items.length > 0 && items.every(item => {
-      const deptInfo = getItemDepartment(item);
-      return deptInfo.isIgnored && Boolean(deptInfo.fixedTimeMinutes);
-    });
+    const hasOnlyFixedTime =
+      items.length > 0 &&
+      items.every((item) => {
+        const deptInfo =
+          typeof getItemDepartment === 'function'
+            ? getItemDepartment(item)
+            : { isIgnored: false, fixedTimeMinutes: null };
+        return Boolean(deptInfo?.isIgnored && deptInfo?.fixedTimeMinutes);
+      });
 
-    if (hasOnlyFixedTime) {
-      const fixedMinutes = items.length > 0 ? (getItemDepartment(items[0]).fixedTimeMinutes || 1) : 1;
+    if (hasOnlyFixedTime && items.length > 0) {
+      const firstDept =
+        typeof getItemDepartment === 'function'
+          ? getItemDepartment(items[0])
+          : { fixedTimeMinutes: 1 };
+      const fixedMinutes = Math.max(
+        1,
+        Math.floor(toSafeNumber(firstDept?.fixedTimeMinutes, 1))
+      );
       return `tra ${fixedMinutes} minut${fixedMinutes === 1 ? 'o' : 'i'}`;
     }
 
-    const [h, m] = timeStr.split(':').map(Number);
-    if (isNaN(h) || isNaN(m)) return timeStr;
+    const parts = timeStr.split(':').map(Number);
+    const h = parts[0];
+    const m = parts[1];
+    if (
+      parts.length < 2 ||
+      !Number.isFinite(h) ||
+      !Number.isFinite(m) ||
+      h < 0 ||
+      h > 23 ||
+      m < 0 ||
+      m > 59
+    ) {
+      return timeStr;
+    }
 
     const startMins = h * 60 + m;
-    const endMins = startMins + 15; // 15 minuti di tempo ciclo standard per la produzione
+    const endMins = startMins + 15;
 
     const endH = Math.floor(endMins / 60) % 24;
     const endM = endMins % 60;
 
-    const endTimeStr = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+    const endTimeStr = `${String(endH).padStart(2, '0')}:${String(endM).padStart(
+      2,
+      '0'
+    )}`;
     return `tra le ${timeStr} e le ${endTimeStr}`;
   };
 
+  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target === e.currentTarget) {
+      onClose();
+    }
+  };
+
   return (
-    <div className={styles.modalOverlay}>
-      <div className={styles.customModalCard}>
+    <div
+      className={styles.modalOverlay}
+      onClick={handleBackdropClick}
+      role="presentation"
+    >
+      <div
+        className={styles.customModalCard}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
         <div className={styles.successIcon}>🎉</div>
-        <h2 className={`${styles.customModalTitle} ${styles.confirmationTitle}`}>
+        <h2
+          id={titleId}
+          className={`${styles.customModalTitle} ${styles.confirmationTitle}`}
+        >
           Ordine Inviato con Successo!
         </h2>
         <p className={styles.orderNumber}>ID Ordine: #{orderData.id}</p>
 
-        {/* Box Range Orario Richiesto */}
         <div className={styles.timeRangeBox}>
           <span className={styles.timeIcon}>⏰</span>
           <div>
             <p className={styles.timeLabel}>Orario di Ritiro Previsto</p>
             <p className={styles.timeValue}>
-              L'ordine sarà pronto <strong>{calculateTimeRange(orderData.pickupTime, orderData.items)}</strong>
+              L&apos;ordine sarà pronto{' '}
+              <strong>
+                {calculateTimeRange(orderData.pickupTime, safeItems)}
+              </strong>
             </p>
           </div>
         </div>
 
-        {/* Riepilogo Articoli */}
         <div className={styles.orderDetails}>
           <h4>Riepilogo per {orderData.customerName}</h4>
           <ul className={styles.itemsList}>
-            {orderData.items.map((item, index) => {
-              const qty = item.quantity || 1;
-              const name = item.name || 'Prodotto';
-              const price = item.price || 0;
+            {safeItems.map((item, index) => {
+              const qty = Math.max(1, toSafeNumber(item?.quantity, 1));
+              const name = item?.name || 'Prodotto';
+              const price = toSafeNumber(item?.price, 0);
               return (
-                <li key={item.id || index}>
-                  <span>{qty}x {name}</span>
+                <li
+                  key={
+                    item?.id !== undefined && item?.id !== null
+                      ? `${item.id}-${index}`
+                      : `item-${index}`
+                  }
+                >
+                  <span>
+                    {qty}x {name}
+                  </span>
                   <span>€{(price * qty).toFixed(2)}</span>
                 </li>
               );
@@ -135,7 +216,8 @@ export default function OrderConfirmationModal({ isOpen, onClose, orderData }: O
           {showTableFeeRow && (
             <div className={styles.totalRow}>
               <span>
-                Coperto ({coversCount} {coversCount === 1 ? 'persona' : 'persone'})
+                Coperto ({coversCount}{' '}
+                {coversCount === 1 ? 'persona' : 'persone'})
               </span>
               <span>€{totalTableFee.toFixed(2)}</span>
             </div>
@@ -156,7 +238,8 @@ export default function OrderConfirmationModal({ isOpen, onClose, orderData }: O
               </div>
               <div className={styles.totalRow}>
                 <span>
-                  Sconto coupon{orderData.couponCode ? ` (${orderData.couponCode})` : ''}
+                  Sconto coupon
+                  {orderData.couponCode ? ` (${orderData.couponCode})` : ''}
                 </span>
                 <span>-€{safeDiscount.toFixed(2)}</span>
               </div>
@@ -169,7 +252,11 @@ export default function OrderConfirmationModal({ isOpen, onClose, orderData }: O
           </div>
         </div>
 
-        <button onClick={onClose} className={styles.productButton} type="button">
+        <button
+          onClick={onClose}
+          className={styles.productButton}
+          type="button"
+        >
           Perfetto, ho capito 👍
         </button>
       </div>

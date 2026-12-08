@@ -11,7 +11,15 @@ const periodSchema = z
   .optional()
   .default('1month');
 
+type ConsumptionRow = {
+  ingredient_id: number | string;
+  totale_grammi_consumati: number | string | null;
+  price_per_kg: number | string | null;
+};
+
 export async function GET(request: Request) {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+
   try {
     const { errorResponse } = await requireApiRole(['admin']);
     if (errorResponse) return errorResponse;
@@ -23,7 +31,7 @@ export async function GET(request: Request) {
     if (!parsedPeriod.success) {
       return NextResponse.json(
         { success: false, error: 'Periodo non valido' },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -63,12 +71,14 @@ export async function GET(request: Request) {
     });
 
     const totalRevenue = Number(
-      orders.reduce((acc, order) => acc + Number(order.totalPrice || 0), 0).toFixed(2)
+      orders
+        .reduce((acc, order) => acc + Number(order.totalPrice || 0), 0)
+        .toFixed(2)
     );
     const totalOrders = orders.length;
 
     // 2. Query raw per i consumi basata solo sugli ordini 'completed'
-    const consumptionResults: any[] = await prisma.$queryRaw`
+    const consumptionResults = await prisma.$queryRaw<ConsumptionRow[]>`
       WITH all_consumptions AS (
         -- A. Ingredienti BASE
         SELECT 
@@ -120,20 +130,26 @@ export async function GET(request: Request) {
     totalEstimatedCost = Number(totalEstimatedCost.toFixed(2));
     const netProfit = Number((totalRevenue - totalEstimatedCost).toFixed(2));
 
-    return NextResponse.json({
-      success: true,
-      summary: {
-        totalRevenue,
-        totalEstimatedCost,
-        netProfit,
-        totalOrders,
+    return NextResponse.json(
+      {
+        success: true,
+        summary: {
+          totalRevenue,
+          totalEstimatedCost,
+          netProfit,
+          totalOrders,
+        },
       },
-    });
-  } catch (error) {
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
     console.error('Errore API financial summary:', error);
     return NextResponse.json(
-      { success: false, error: 'Errore nel calcolo del riepilogo finanziario' },
-      { status: 500 }
+      {
+        success: false,
+        error: 'Errore nel calcolo del riepilogo finanziario',
+      },
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

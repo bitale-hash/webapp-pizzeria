@@ -1,5 +1,6 @@
 // src/app/api/profile/[id]/route.ts
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "../../../../lib/prisma";
 import { getSessionUserId, requireApiRole } from "../../../../lib/auth";
@@ -15,7 +16,11 @@ const profileIdSchema = z
   .string()
   .trim()
   .min(1, "ID profilo non valido")
-  .max(128, "ID profilo non valido");
+  .max(128, "ID profilo non valido")
+  .refine(
+    (val) => !val.includes("/") && !val.includes("\\") && !val.includes(".."),
+    "ID profilo non valido"
+  );
 
 const patchProfileSchema = z.object({
   name: z
@@ -63,6 +68,25 @@ const patchProfileSchema = z.object({
     }),
 });
 
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === "object" && val !== null && !Array.isArray(val);
+}
+
+function getPrismaErrorInfo(err: unknown): {
+  code?: string;
+  target?: string;
+} {
+  if (typeof err !== "object" || err === null) return {};
+  const record = err as { code?: unknown; meta?: { target?: unknown } };
+  return {
+    code: typeof record.code === "string" ? record.code : undefined,
+    target:
+      record.meta?.target !== undefined
+        ? String(record.meta.target).toLowerCase()
+        : undefined,
+  };
+}
+
 async function authorizeProfileAccess(targetUserId: string) {
   const { errorResponse } = await requireApiRole(["cliente", "admin"]);
   if (errorResponse) {
@@ -75,7 +99,7 @@ async function authorizeProfileAccess(targetUserId: string) {
       allowed: false as const,
       response: NextResponse.json(
         { success: false, error: "Non autenticato" },
-        { status: 401 }
+        { status: 401, headers: { "Cache-Control": "no-store" } }
       ),
     };
   }
@@ -91,7 +115,7 @@ async function authorizeProfileAccess(targetUserId: string) {
         allowed: false as const,
         response: NextResponse.json(
           { success: false, error: "Accesso negato a questo profilo" },
-          { status: 403 }
+          { status: 403, headers: { "Cache-Control": "no-store" } }
         ),
       };
     }
@@ -104,13 +128,18 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const noStoreHeaders = { "Cache-Control": "no-store" };
+
   try {
     const { id } = await context.params;
     const parsedId = profileIdSchema.safeParse(id);
     if (!parsedId.success) {
       return NextResponse.json(
-        { success: false, error: parsedId.error.issues[0]?.message || "ID profilo non valido" },
-        { status: 400 }
+        {
+          success: false,
+          error: parsedId.error.issues[0]?.message || "ID profilo non valido",
+        },
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -148,26 +177,29 @@ export async function GET(
     if (!user) {
       return NextResponse.json(
         { success: false, error: "Profilo non trovato" },
-        { status: 404 }
+        { status: 404, headers: noStoreHeaders }
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        ...user,
-        coupons: user.coupons.map((c) => ({
-          ...c,
-          discountAmount: Number(c.discountAmount),
-          minOrderAmount: Number(c.minOrderAmount),
-        })),
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          ...user,
+          coupons: user.coupons.map((c) => ({
+            ...c,
+            discountAmount: Number(c.discountAmount),
+            minOrderAmount: Number(c.minOrderAmount),
+          })),
+        },
       },
-    });
-  } catch (error) {
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
     console.error("Errore GET /api/profile/[id]:", error);
     return NextResponse.json(
       { success: false, error: "Errore nel recupero del profilo" },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }
@@ -176,13 +208,18 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const noStoreHeaders = { "Cache-Control": "no-store" };
+
   try {
     const { id } = await context.params;
     const parsedId = profileIdSchema.safeParse(id);
     if (!parsedId.success) {
       return NextResponse.json(
-        { success: false, error: parsedId.error.issues[0]?.message || "ID profilo non valido" },
-        { status: 400 }
+        {
+          success: false,
+          error: parsedId.error.issues[0]?.message || "ID profilo non valido",
+        },
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -191,10 +228,10 @@ export async function PATCH(
     if (!auth.allowed) return auth.response;
 
     const rawBody = await request.json().catch(() => null);
-    if (!rawBody || typeof rawBody !== "object") {
+    if (!isPlainRecord(rawBody)) {
       return NextResponse.json(
         { success: false, error: "Corpo della richiesta non valido" },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -203,9 +240,10 @@ export async function PATCH(
       return NextResponse.json(
         {
           success: false,
-          error: parsedBody.error.issues[0]?.message || "Dati profilo non validi",
+          error:
+            parsedBody.error.issues[0]?.message || "Dati profilo non validi",
         },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -231,7 +269,7 @@ export async function PATCH(
     if (Object.keys(updateData).length === 0) {
       return NextResponse.json(
         { success: false, error: "Nessun campo valido da aggiornare" },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -250,7 +288,7 @@ export async function PATCH(
             error: "Questa email è già associata a un altro account",
             field: "email",
           },
-          { status: 409 }
+          { status: 409, headers: noStoreHeaders }
         );
       }
     }
@@ -267,10 +305,11 @@ export async function PATCH(
         return NextResponse.json(
           {
             success: false,
-            error: "Questo numero di telefono è già associato a un altro account",
+            error:
+              "Questo numero di telefono è già associato a un altro account",
             field: "phone",
           },
-          { status: 409 }
+          { status: 409, headers: noStoreHeaders }
         );
       }
     }
@@ -290,24 +329,31 @@ export async function PATCH(
       },
     });
 
-    return NextResponse.json({ success: true, data: updated });
-  } catch (error: any) {
-    if (error?.code === "P2025") {
+    revalidatePath("/profilo");
+    revalidatePath("/admin/users");
+
+    return NextResponse.json(
+      { success: true, data: updated },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
+    const { code, target } = getPrismaErrorInfo(error);
+    if (code === "P2025") {
       return NextResponse.json(
         { success: false, error: "Profilo non trovato" },
-        { status: 404 }
+        { status: 404, headers: noStoreHeaders }
       );
     }
-    if (error?.code === "P2002") {
-      const target = String(error?.meta?.target ?? "").toLowerCase();
-      if (target.includes("phone")) {
+    if (code === "P2002") {
+      if (target?.includes("phone")) {
         return NextResponse.json(
           {
             success: false,
-            error: "Questo numero di telefono è già associato a un altro account",
+            error:
+              "Questo numero di telefono è già associato a un altro account",
             field: "phone",
           },
-          { status: 409 }
+          { status: 409, headers: noStoreHeaders }
         );
       }
       return NextResponse.json(
@@ -316,13 +362,13 @@ export async function PATCH(
           error: "Questa email è già associata a un altro account",
           field: "email",
         },
-        { status: 409 }
+        { status: 409, headers: noStoreHeaders }
       );
     }
     console.error("Errore PATCH /api/profile/[id]:", error);
     return NextResponse.json(
       { success: false, error: "Errore nell'aggiornamento del profilo" },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

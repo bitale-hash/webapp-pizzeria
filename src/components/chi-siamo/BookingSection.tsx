@@ -2,33 +2,63 @@
 import React from 'react';
 import styles from './chi-siamo.module.css';
 
-interface GeneralData {
+export interface GeneralData {
   bookingTitle?: string;
   bookingDescription?: string;
   bookingBgImage?: string;
 }
 
 interface Props {
-  generalData: GeneralData;
+  generalData?: GeneralData | null;
   onBooking: () => void;
 }
 
+const DEFAULT_BOOKING_BG =
+  'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4';
+
+const TITLE_STYLE: React.CSSProperties = {
+  fontSize: '2.5rem',
+  marginBottom: '1rem',
+  color: '#fff',
+};
+
+const DESCRIPTION_STYLE: React.CSSProperties = {
+  fontSize: '1.2rem',
+  marginBottom: '2.5rem',
+  color: 'rgba(255, 255, 255, 0.9)',
+};
+
+function sanitizeCssUrl(url: string): string {
+  const escaped = url.replace(/"/g, '%22').replace(/'/g, '%27');
+  return `url("${escaped}")`;
+}
+
 export default function BookingSection({ generalData, onBooking }: Props) {
-  const bgImage = generalData.bookingBgImage || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4';
+  const data = generalData ?? {};
+  const bgImage = data.bookingBgImage?.trim() || DEFAULT_BOOKING_BG;
+  const title = data.bookingTitle?.trim() || 'Prenota il tuo tavolo';
+  const description =
+    data.bookingDescription?.trim() ||
+    'Vivi l’esperienza della nostra pizzeria in sala o ordina comodamente.';
+
+  const sectionStyle = {
+    '--booking-bg': sanitizeCssUrl(bgImage),
+  } as React.CSSProperties;
 
   return (
-    <section 
-      className={styles.bookingSection}
-      style={{ '--booking-bg': `url(${bgImage})` } as React.CSSProperties}
-    >
+    <section className={styles.bookingSection} style={sectionStyle}>
       <div className="container text-center">
-        <h2 className="sectionTitle" style={{ fontSize: '2.5rem', marginBottom: '1rem', color: '#fff' }}>
-          {generalData.bookingTitle}
+        <h2 className="sectionTitle" style={TITLE_STYLE}>
+          {title}
         </h2>
-        <p className="subtitle" style={{ fontSize: '1.2rem', marginBottom: '2.5rem', color: 'rgba(255, 255, 255, 0.9)' }}>
-          {generalData.bookingDescription}
+        <p className="subtitle" style={DESCRIPTION_STYLE}>
+          {description}
         </p>
-        <button onClick={onBooking} type="button" className={styles.bookingButton}>
+        <button
+          onClick={onBooking}
+          type="button"
+          className={styles.bookingButton}
+        >
           PRENOTA ORA
         </button>
       </div>

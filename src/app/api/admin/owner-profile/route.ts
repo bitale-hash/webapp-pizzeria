@@ -1,3 +1,5 @@
+//api/admin/owner-profile/route 
+
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "../../../../lib/prisma";
@@ -69,7 +71,11 @@ const createOwnerProfileSchema = z.object({
   ),
 });
 
-const updateOwnerProfileSchema = createOwnerProfileSchema.partial();
+const updateOwnerProfileSchema = createOwnerProfileSchema
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Nessun campo da aggiornare",
+  });
 
 async function parseJsonBody(req: NextRequest) {
   const rawBody = await req.json().catch(() => null);
@@ -158,6 +164,16 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, profile }, { status: 201 });
   } catch (error) {
+    const prismaError = error as { code?: string };
+    if (prismaError?.code === "P2002") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Profilo proprietario già esistente. Usa PATCH per aggiornarlo.",
+        },
+        { status: 409 }
+      );
+    }
     console.error("Errore POST /api/admin/owner-profile:", error);
     return NextResponse.json(
       { success: false, error: "Errore salvataggio dati proprietario" },
@@ -209,6 +225,19 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ success: true, profile });
   } catch (error) {
+    const prismaError = error as { code?: string };
+    if (prismaError?.code === "P2025") {
+      return NextResponse.json(
+        { success: false, error: "Profilo proprietario non trovato" },
+        { status: 404 }
+      );
+    }
+    if (prismaError?.code === "P2003") {
+      return NextResponse.json(
+        { success: false, error: "Impossibile aggiornare il profilo: dati collegati non validi" },
+        { status: 409 }
+      );
+    }
     console.error("Errore PATCH /api/admin/owner-profile:", error);
     return NextResponse.json(
       { success: false, error: "Errore aggiornamento dati proprietario" },
@@ -240,6 +269,19 @@ export async function DELETE() {
 
     return NextResponse.json({ success: true, deletedId: existing.id });
   } catch (error) {
+    const prismaError = error as { code?: string };
+    if (prismaError?.code === "P2025") {
+      return NextResponse.json(
+        { success: false, error: "Profilo proprietario non trovato" },
+        { status: 404 }
+      );
+    }
+    if (prismaError?.code === "P2003") {
+      return NextResponse.json(
+        { success: false, error: "Impossibile eliminare il profilo: dati collegati presenti" },
+        { status: 409 }
+      );
+    }
     console.error("Errore DELETE /api/admin/owner-profile:", error);
     return NextResponse.json(
       { success: false, error: "Errore eliminazione dati proprietario" },

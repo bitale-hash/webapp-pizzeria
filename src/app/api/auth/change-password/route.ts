@@ -1,17 +1,28 @@
-//api/auth/change-password/route
+//api/auth/change-password/route 
+
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "../../../../lib/prisma";
 import { hashPassword, requireApiRole, verifyPassword } from "../../../../lib/auth";
 
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === "object" && val !== null && !Array.isArray(val);
+}
+
 const changePasswordSchema = z
   .object({
-    currentPassword: z.string().min(1, "Inserisci la password attuale."),
+    currentPassword: z
+      .string()
+      .min(1, "Inserisci la password attuale.")
+      .max(128, "Password attuale troppo lunga."),
     newPassword: z
       .string()
-      .min(6, "La nuova password deve avere almeno 6 caratteri.")
+      .min(8, "La nuova password deve avere almeno 8 caratteri.")
       .max(128, "La nuova password è troppo lunga."),
-    confirmPassword: z.string().min(1, "Conferma la nuova password."),
+    confirmPassword: z
+      .string()
+      .min(1, "Conferma la nuova password.")
+      .max(128, "Conferma password troppo lunga."),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
     message: "La nuova password e la conferma non coincidono.",
@@ -37,8 +48,14 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => null);
-    const parsed = changePasswordSchema.safeParse(body);
+    if (!isPlainRecord(body)) {
+      return NextResponse.json(
+        { success: false, error: "Corpo della richiesta non valido." },
+        { status: 400 }
+      );
+    }
 
+    const parsed = changePasswordSchema.safeParse(body);
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0]?.message || "Dati non validi.";
       return NextResponse.json(
@@ -92,7 +109,13 @@ export async function POST(req: NextRequest) {
       success: true,
       message: "Password aggiornata con successo.",
     });
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.code === "P2025") {
+      return NextResponse.json(
+        { success: false, error: "Utente non trovato." },
+        { status: 404 }
+      );
+    }
     console.error("Errore cambio password:", err);
     return NextResponse.json(
       { success: false, error: "Errore interno durante il cambio password." },

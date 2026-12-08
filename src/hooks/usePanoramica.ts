@@ -1,4 +1,5 @@
-// src/hooks/usePanoramica.ts
+// src/hooks/usePanoramica 
+
 import { useState, useEffect, useCallback } from 'react';
 
 export interface Ingredient {
@@ -17,17 +18,28 @@ export function usePanoramica() {
   const fetchIngredients = useCallback(async () => {
     try {
       const res = await fetch('/api/ingredients');
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
       const data = await res.json();
-      const rawList = Array.isArray(data) ? data : (data.ingredients || data.data || []);
-      
+      const rawList = Array.isArray(data)
+        ? data
+        : (data.ingredients || data.data || []);
+
       if (Array.isArray(rawList)) {
-        const formatted: Ingredient[] = rawList.map((ing: Record<string, unknown>) => ({
-          id: Number(ing.id),
-          name: String(ing.name || ''),
-          price: Number(ing.price || 0),
-          isSpecial: Boolean(ing.isSpecial ?? ing.is_special ?? false),
-          inStock: Boolean(ing.inStock ?? ing.in_stock ?? true),
-        }));
+        const formatted: Ingredient[] = rawList.map((ing: Record<string, unknown>) => {
+          const rawPrice = Number(ing.price);
+          const price = Number.isFinite(rawPrice) ? rawPrice : 0;
+
+          return {
+            id: Number(ing.id),
+            name: String(ing.name || ''),
+            price,
+            isSpecial: Boolean(ing.isSpecial ?? ing.is_special ?? false),
+            inStock: Boolean(ing.inStock ?? ing.in_stock ?? true),
+          };
+        });
         setIngredients(formatted);
       }
     } catch (err) {
@@ -53,8 +65,8 @@ export function usePanoramica() {
       });
 
       if (res.ok) {
-        setIngredients(prev =>
-          prev.map(ing => (ing.id === id ? { ...ing, inStock: newStatus } : ing))
+        setIngredients((prev) =>
+          prev.map((ing) => (ing.id === id ? { ...ing, inStock: newStatus } : ing))
         );
       } else {
         alert("Errore durante l'aggiornamento dello stock.");
@@ -71,6 +83,6 @@ export function usePanoramica() {
     ingredients,
     loading,
     updatingId,
-    handleToggleStock
+    handleToggleStock,
   };
 }

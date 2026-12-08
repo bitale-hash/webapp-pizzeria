@@ -1,5 +1,6 @@
 // src/app/api/general/route.ts
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { prisma } from '../../../lib/prisma';
 import { requireApiRole } from '../../../lib/auth';
@@ -40,6 +41,26 @@ const generalFieldsSchema = z.object({
   webAppUrl: z.string().trim().max(500).optional().default(''),
 });
 
+function isPrivateOrBlockedHostname(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!h) return true;
+  if (h === '0.0.0.0' || h === '::1' || h.endsWith('.local') || h.endsWith('.internal')) {
+    return true;
+  }
+  if (h === 'localhost' || h === '127.0.0.1') {
+    return process.env.NODE_ENV === 'production';
+  }
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (ipv4Match) {
+    const [a, b] = ipv4Match.slice(1).map(Number);
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 169 && b === 254) return true; // link-local / cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return true; // RFC1918
+    if (a === 192 && b === 168) return true; // RFC1918
+  }
+  return false;
+}
+
 function normalizeWebAppUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
   if (!trimmed) return '';
@@ -50,6 +71,9 @@ function normalizeWebAppUrl(rawUrl: string): string {
   try {
     const parsed = new URL(withProtocol);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return '';
+    }
+    if (isPrivateOrBlockedHostname(parsed.hostname)) {
       return '';
     }
     return parsed.toString();
@@ -71,20 +95,31 @@ function validateImageFile(entry: unknown, label: string): string | null {
   return null;
 }
 
+function revalidateGeneralPaths() {
+  revalidatePath('/');
+  revalidatePath('/chi-siamo');
+  revalidatePath('/prenota');
+  revalidatePath('/admin/general');
+}
+
 export async function GET() {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+
   try {
     const restaurantInfo = await prisma.restaurantInfo.findFirst();
-    return NextResponse.json(restaurantInfo || {});
-  } catch (error) {
+    return NextResponse.json(restaurantInfo || {}, { headers: noStoreHeaders });
+  } catch (error: unknown) {
     console.error('Errore GET /api/general:', error);
     return NextResponse.json(
       { error: 'Errore nel caricamento dei dati' },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }
 
 export async function POST(request: Request) {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+
   try {
     const { errorResponse } = await requireApiRole(['admin']);
     if (errorResponse) return errorResponse;
@@ -92,10 +127,14 @@ export async function POST(request: Request) {
     const formData = await request.formData().catch(() => null);
     if (!formData) {
       return NextResponse.json(
-        { success: false, error: 'Formato richiesta non valido (atteso FormData)' },
-        { status: 400 }
+        {
+          success: false,
+          error: 'Formato richiesta non valido (atteso FormData)',
+        },
+        { status: 400, headers: noStoreHeaders }
       );
     }
+
     const getOptionalString = (key: string): string | undefined => {
       const val = formData.get(key);
       if (val === null || val === undefined || typeof val !== 'string') {
@@ -127,7 +166,7 @@ export async function POST(request: Request) {
           success: false,
           error: parsedFields.error.issues[0]?.message || 'Dati non validi',
         },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -151,7 +190,7 @@ export async function POST(request: Request) {
     if (rawWebAppUrl && !normalizedWebAppUrl) {
       return NextResponse.json(
         { success: false, error: 'URL Web App non valido' },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -169,11 +208,12 @@ export async function POST(request: Request) {
     if (fileError) {
       return NextResponse.json(
         { success: false, error: fileError },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
-    const removePresentationImage = formData.get('removePresentationImage') === 'true';
+    const removePresentationImage =
+      formData.get('removePresentationImage') === 'true';
     const removeBookingBgImage = formData.get('removeBookingBgImage') === 'true';
     const removeFooterLogo = formData.get('removeFooterLogo') === 'true';
 
@@ -185,15 +225,24 @@ export async function POST(request: Request) {
     let qrCodeUrl = existingInfo?.qrCodeUrl || '';
 
     // 1. Immagine di presentazione
-    if (presentationImageEntry instanceof File && presentationImageEntry.size > 0) {
-      presentationImageUrl = await uploadFileToStorage(presentationImageEntry, 'chi-siamo');
+    if (
+      presentationImageEntry instanceof File &&
+      presentationImageEntry.size > 0
+    ) {
+      presentationImageUrl = await uploadFileToStorage(
+        presentationImageEntry,
+        'chi-siamo'
+      );
     } else if (removePresentationImage) {
       presentationImageUrl = '';
     }
 
     // 2. Immagine sfondo prenotazioni
     if (bookingBgImageEntry instanceof File && bookingBgImageEntry.size > 0) {
-      bookingBgImageUrl = await uploadFileToStorage(bookingBgImageEntry, 'chi-siamo');
+      bookingBgImageUrl = await uploadFileToStorage(
+        bookingBgImageEntry,
+        'chi-siamo'
+      );
     } else if (removeBookingBgImage) {
       bookingBgImageUrl = '';
     }
@@ -206,21 +255,27 @@ export async function POST(request: Request) {
     }
 
     // 4. Genera e carica QR Code su storage persistente se richiesto o se il link è cambiato
-    const linkChanged = normalizedWebAppUrl && normalizedWebAppUrl !== existingInfo?.webAppUrl;
+    const linkChanged =
+      normalizedWebAppUrl && normalizedWebAppUrl !== existingInfo?.webAppUrl;
     if (normalizedWebAppUrl && (shouldGenerateQr || linkChanged || !qrCodeUrl)) {
       const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(
         normalizedWebAppUrl
       )}`;
-      const qrResponse = await fetch(qrApiUrl, { signal: AbortSignal.timeout(8000) });
+      const qrResponse = await fetch(qrApiUrl, {
+        signal: AbortSignal.timeout(8000),
+      });
       if (qrResponse.ok) {
         const qrBuffer = Buffer.from(await qrResponse.arrayBuffer());
-        const contentType = qrResponse.headers.get('content-type') || 'image/png';
-        qrCodeUrl = await uploadBufferToStorage({
-          buffer: qrBuffer,
-          contentType,
-          originalName: 'qr-code.png',
-          folder: 'qr',
-        });
+        if (qrBuffer.byteLength > 0) {
+          const contentType =
+            qrResponse.headers.get('content-type') || 'image/png';
+          qrCodeUrl = await uploadBufferToStorage({
+            buffer: qrBuffer,
+            contentType,
+            originalName: 'qr-code.png',
+            folder: 'qr',
+          });
+        }
       }
     } else if (!normalizedWebAppUrl) {
       qrCodeUrl = '';
@@ -255,12 +310,17 @@ export async function POST(request: Request) {
           data: infoPayload,
         });
 
-    return NextResponse.json({ success: true, data: savedInfo });
-  } catch (error) {
+    revalidateGeneralPaths();
+
+    return NextResponse.json(
+      { success: true, data: savedInfo },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
     console.error('Errore dettagliato POST /api/general:', error);
     return NextResponse.json(
       { success: false, error: 'Errore nel salvataggio dei dati' },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

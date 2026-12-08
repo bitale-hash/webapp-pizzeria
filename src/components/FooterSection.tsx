@@ -1,3 +1,4 @@
+//src/components/FooterSection.tsx
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -20,11 +21,30 @@ interface OwnerFiscalInfo {
 
 function formatFiscalAddress(owner: OwnerFiscalInfo | null): string | null {
   if (!owner) return null;
-  const locality = [owner.postalCode, owner.city, owner.province ? `(${owner.province})` : null]
+  const locality = [
+    owner.postalCode,
+    owner.city,
+    owner.province ? `(${owner.province})` : null,
+  ]
     .filter(Boolean)
     .join(' ');
   const full = [owner.address, locality].filter(Boolean).join(', ');
   return full || null;
+}
+
+function getSafeExternalUrl(rawUrl?: string | null): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
+function getWhatsAppUrl(rawPhone?: string | null): string | null {
+  if (!rawPhone) return null;
+  const digits = rawPhone.replace(/\D/g, '');
+  return digits.length >= 6 ? `https://wa.me/${digits}` : null;
 }
 
 export default function FooterSection() {
@@ -55,16 +75,34 @@ export default function FooterSection() {
 
   const displayName =
     ownerInfo?.businessName || generalData.restaurantName || 'Pizzeria';
-  const fiscalAddress = formatFiscalAddress(ownerInfo) || generalData.address || null;
+  const fiscalAddress =
+    formatFiscalAddress(ownerInfo) || generalData.address || null;
   const contactPhone = ownerInfo?.phone || generalData.phone || null;
   const contactEmail = ownerInfo?.email || generalData.email || null;
+
+  const facebookUrl = getSafeExternalUrl(generalData.facebook);
+  const instagramUrl = getSafeExternalUrl(generalData.instagram);
+  const whatsappUrl = getWhatsAppUrl(generalData.whatsapp);
+
+  const hasInfoItems = Boolean(fiscalAddress || contactPhone || contactEmail);
+  const hasFiscalItems = Boolean(
+    ownerInfo?.vatNumber ||
+      ownerInfo?.fiscalCode ||
+      ownerInfo?.pec ||
+      ownerInfo?.sdiCode
+  );
+  const hasSocials = Boolean(facebookUrl || instagramUrl || whatsappUrl);
 
   return (
     <footer className={styles.footer}>
       <div className={styles.container}>
         <div className={styles.brandBlock}>
           {generalData.footerLogo && (
-            <img src={generalData.footerLogo} alt="Logo" className={styles.logo} />
+            <img
+              src={generalData.footerLogo}
+              alt={`Logo ${displayName}`}
+              className={styles.logo}
+            />
           )}
           <h3 className={styles.restaurantName}>
             {generalData.restaurantName || displayName}
@@ -76,73 +114,79 @@ export default function FooterSection() {
             )}
         </div>
 
-        <div className={styles.infoGroup}>
-          {fiscalAddress && (
-            <span className={styles.infoItem}>📍 {fiscalAddress}</span>
-          )}
-          {contactPhone && (
-            <span className={styles.infoItem}>📞 {contactPhone}</span>
-          )}
-          {contactEmail && (
-            <span className={styles.infoItem}>✉️ {contactEmail}</span>
-          )}
-        </div>
+        {hasInfoItems && (
+          <div className={styles.infoGroup}>
+            {fiscalAddress && (
+              <span className={styles.infoItem}>📍 {fiscalAddress}</span>
+            )}
+            {contactPhone && (
+              <span className={styles.infoItem}>📞 {contactPhone}</span>
+            )}
+            {contactEmail && (
+              <span className={styles.infoItem}>✉️ {contactEmail}</span>
+            )}
+          </div>
+        )}
 
-        <div className={styles.fiscalGroup}>
-          {ownerInfo?.vatNumber && (
-            <span className={styles.fiscalItem}>
-              P.IVA: <strong>{ownerInfo.vatNumber}</strong>
-            </span>
-          )}
-          {ownerInfo?.fiscalCode && (
-            <span className={styles.fiscalItem}>
-              C.F.: <strong>{ownerInfo.fiscalCode}</strong>
-            </span>
-          )}
-          {ownerInfo?.pec && (
-            <span className={styles.fiscalItem}>
-              PEC: <strong>{ownerInfo.pec}</strong>
-            </span>
-          )}
-          {ownerInfo?.sdiCode && (
-            <span className={styles.fiscalItem}>
-              SDI: <strong>{ownerInfo.sdiCode}</strong>
-            </span>
-          )}
-        </div>
+        {hasFiscalItems && ownerInfo && (
+          <div className={styles.fiscalGroup}>
+            {ownerInfo.vatNumber && (
+              <span className={styles.fiscalItem}>
+                P.IVA: <strong>{ownerInfo.vatNumber}</strong>
+              </span>
+            )}
+            {ownerInfo.fiscalCode && (
+              <span className={styles.fiscalItem}>
+                C.F.: <strong>{ownerInfo.fiscalCode}</strong>
+              </span>
+            )}
+            {ownerInfo.pec && (
+              <span className={styles.fiscalItem}>
+                PEC: <strong>{ownerInfo.pec}</strong>
+              </span>
+            )}
+            {ownerInfo.sdiCode && (
+              <span className={styles.fiscalItem}>
+                SDI: <strong>{ownerInfo.sdiCode}</strong>
+              </span>
+            )}
+          </div>
+        )}
 
-        <div className={styles.socials}>
-          {generalData.facebook && (
-            <a
-              href={generalData.facebook}
-              target="_blank"
-              rel="noreferrer"
-              className={styles.socialLink}
-            >
-              Facebook
-            </a>
-          )}
-          {generalData.instagram && (
-            <a
-              href={generalData.instagram}
-              target="_blank"
-              rel="noreferrer"
-              className={styles.socialLink}
-            >
-              Instagram
-            </a>
-          )}
-          {generalData.whatsapp && (
-            <a
-              href={`https://wa.me/${generalData.whatsapp}`}
-              target="_blank"
-              rel="noreferrer"
-              className={styles.socialLink}
-            >
-              WhatsApp
-            </a>
-          )}
-        </div>
+        {hasSocials && (
+          <div className={styles.socials}>
+            {facebookUrl && (
+              <a
+                href={facebookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.socialLink}
+              >
+                Facebook
+              </a>
+            )}
+            {instagramUrl && (
+              <a
+                href={instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.socialLink}
+              >
+                Instagram
+              </a>
+            )}
+            {whatsappUrl && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.socialLink}
+              >
+                WhatsApp
+              </a>
+            )}
+          </div>
+        )}
       </div>
 
       <div className={styles.copyright}>

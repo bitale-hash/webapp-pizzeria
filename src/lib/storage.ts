@@ -1,4 +1,5 @@
 //lib/storage
+// src/lib/storage.ts
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import crypto from 'crypto';
 
@@ -12,6 +13,14 @@ const ALLOWED_MIME_TYPES = new Set([
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/svg+xml': 'svg',
+};
+
 function getS3Client() {
   const endpoint = process.env.S3_ENDPOINT;
   const region = process.env.S3_REGION || 'auto';
@@ -19,7 +28,9 @@ function getS3Client() {
   const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY;
 
   if (!endpoint || !accessKeyId || !secretAccessKey) {
-    throw new Error('Variabili S3/R2 non configurate (S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY).');
+    throw new Error(
+      'Variabili S3/R2 non configurate (S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY).'
+    );
   }
 
   return new S3Client({
@@ -29,21 +40,27 @@ function getS3Client() {
   });
 }
 
-function getExtensionFromMimeOrName(fileName: string, mimeType: string): string {
-  const mimeToExt: Record<string, string> = {
-    'image/jpeg': 'jpg',
-    'image/png': 'png',
-    'image/webp': 'webp',
-    'image/gif': 'gif',
-    'image/svg+xml': 'svg',
-  };
-
-  if (mimeToExt[mimeType]) {
-    return mimeToExt[mimeType];
+export function resolveFileExtension(fileName: string, mimeType: string): string {
+  if (MIME_TO_EXT[mimeType]) {
+    return MIME_TO_EXT[mimeType];
   }
 
-  const cleanExt = fileName.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const lastDotIndex = fileName.lastIndexOf('.');
+  if (lastDotIndex <= 0 || lastDotIndex === fileName.length - 1) {
+    return 'bin';
+  }
+
+  const rawExt = fileName.slice(lastDotIndex + 1).toLowerCase();
+  const cleanExt = rawExt.replace(/[^a-z0-9]/g, '');
   return cleanExt || 'bin';
+}
+
+function sanitizeSvgBuffer(buffer: Buffer): Buffer {
+  const svgText = buffer.toString('utf8');
+  const cleaned = svgText
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+    .replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  return Buffer.from(cleaned, 'utf8');
 }
 
 export async function uploadBufferToStorage(params: {
@@ -73,14 +90,17 @@ export async function uploadBufferToStorage(params: {
     throw new Error('Variabili S3_BUCKET_NAME o S3_PUBLIC_URL mancanti.');
   }
 
-  const ext = getExtensionFromMimeOrName(originalName, contentType);
+  const payloadBuffer =
+    contentType === 'image/svg+xml' ? sanitizeSvgBuffer(buffer) : buffer;
+
+  const ext = resolveFileExtension(originalName, contentType);
   const key = `${folder}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
 
   await getS3Client().send(
     new PutObjectCommand({
       Bucket: bucket,
       Key: key,
-      Body: buffer,
+      Body: payloadBuffer,
       ContentType: contentType,
       CacheControl: 'public, max-age=31536000, immutable',
     })

@@ -1,10 +1,10 @@
 // src/app/cameriere/page.tsx
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useOrders, type KdsOrder } from '../../context/OrderContext';
 import styles from '../showOrders.module.css';
-import OrderCard from '../../components/OrderCard';
+import OrderCard, { type Order as CardOrder } from '../../components/OrderCard';
 import OrderStatusModal from '../../components/pizzaiolo/OrderStatusModal';
 import {
   getStableColorForOrder,
@@ -13,10 +13,22 @@ import {
   renderOrderNumberOnly,
 } from '../../util/orderHelpers';
 
+function buildCardOrder(order: KdsOrder): CardOrder {
+  const rawOrder = order as unknown as Record<string, unknown>;
+  return {
+    ...(rawOrder as unknown as CardOrder),
+    id: String(order.id),
+    items: Array.isArray(order.items)
+      ? order.items.map((item) => ({ ...(item as unknown as Record<string, unknown>) }))
+      : [],
+  } as CardOrder;
+}
+
 export default function CamerierePage() {
   const { orders, completedOrders, advanceOrderStatus, fetchOrders } = useOrders();
   const [loading, setLoading] = useState(true);
   const [showHistory, setShowHistory] = useState(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
@@ -24,34 +36,75 @@ export default function CamerierePage() {
     targetStatus: 'completed' | null;
   }>({ isOpen: false, orderId: null, targetStatus: null });
 
-  useEffect(() => {
-    fetchOrders().finally(() => setLoading(false));
-    const interval = setInterval(fetchOrders, 5000);
-    return () => clearInterval(interval);
+  const isFetchingRef = useRef(false);
+
+  const runFetchOrders = useCallback(async () => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    try {
+      await fetchOrders();
+    } finally {
+      isFetchingRef.current = false;
+    }
   }, [fetchOrders]);
 
-  // Filtra solo gli ordini al tavolo attivi (ready o delivering)
-  const tableActiveOrders = orders.filter(
-    (order: KdsOrder) =>
-      order.orderType === 'table' && (order.status === 'ready' || order.status === 'delivering')
+  useEffect(() => {
+    let active = true;
+    void runFetchOrders().finally(() => {
+      if (active) {
+        setLoading(false);
+      }
+    });
+
+    const interval = setInterval(() => {
+      void runFetchOrders();
+    }, 5000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [runFetchOrders]);
+
+  const tableActiveOrders = useMemo(
+    () =>
+      orders.filter(
+        (order: KdsOrder) =>
+          order.orderType === 'table' &&
+          (order.status === 'ready' || order.status === 'delivering')
+      ),
+    [orders]
   );
 
-  const tableCompletedOrders = completedOrders.filter(
-    (order: KdsOrder) => order.orderType === 'table'
+  const tableCompletedOrders = useMemo(
+    () =>
+      completedOrders.filter((order: KdsOrder) => order.orderType === 'table'),
+    [completedOrders]
   );
 
-  const handleActionClick = (id: string, currentStatus: string) => {
+  const handleActionClick = useCallback((id: string, currentStatus: string) => {
     if (currentStatus === 'ready' || currentStatus === 'delivering') {
       setConfirmModal({ isOpen: true, orderId: id, targetStatus: 'completed' });
     }
-  };
+  }, []);
 
-  const handleConfirmAction = async () => {
-    if (confirmModal.orderId && confirmModal.targetStatus) {
-      await advanceOrderStatus(confirmModal.orderId, confirmModal.targetStatus);
-    }
+  const handleCloseModal = useCallback(() => {
+    if (isUpdatingStatus) return;
     setConfirmModal({ isOpen: false, orderId: null, targetStatus: null });
-  };
+  }, [isUpdatingStatus]);
+
+  const handleConfirmAction = useCallback(async () => {
+    if (!confirmModal.orderId || !confirmModal.targetStatus || isUpdatingStatus) {
+      return;
+    }
+    setIsUpdatingStatus(true);
+    try {
+      await advanceOrderStatus(confirmModal.orderId, confirmModal.targetStatus);
+    } finally {
+      setIsUpdatingStatus(false);
+      setConfirmModal({ isOpen: false, orderId: null, targetStatus: null });
+    }
+  }, [confirmModal, isUpdatingStatus, advanceOrderStatus]);
 
   return (
     <main>
@@ -66,7 +119,7 @@ export default function CamerierePage() {
             <span className={styles.badge}>Da Servire: {tableActiveOrders.length}</span>
             <button
               type="button"
-              onClick={() => setShowHistory(!showHistory)}
+              onClick={() => setShowHistory((prev) => !prev)}
               className={styles.historyButton}
             >
               {showHistory
@@ -77,7 +130,9 @@ export default function CamerierePage() {
         </div>
 
         {loading ? (
-          <p className={styles.emptyText}>Caricamento in corso...</p>
+          <p role="status" className={styles.emptyText}>
+            Caricamento in corso...
+          </p>
         ) : !showHistory ? (
           tableActiveOrders.length === 0 ? (
             <p className={styles.emptyText}>Nessun ordine al tavolo attivo al momento.</p>
@@ -86,13 +141,13 @@ export default function CamerierePage() {
               {tableActiveOrders.map((order: KdsOrder) => (
                 <OrderCard
                   key={order.id}
-                  order={order}
+                  order={buildCardOrder(order)}
                   role="cameriere"
                   getStableColorForOrder={getStableColorForOrder}
                   renderOrderNumberOnly={renderOrderNumberOnly}
                   formatDateTime={formatDateTime}
                   renderItemText={renderItemText}
-                  onAdvanceClick={(id, status) => handleActionClick(id, status)}
+                  onAdvanceClick={handleActionClick}
                 />
               ))}
             </div>
@@ -113,7 +168,7 @@ export default function CamerierePage() {
                 {tableCompletedOrders.map((order: KdsOrder) => (
                   <OrderCard
                     key={order.id}
-                    order={order}
+                    order={buildCardOrder(order)}
                     isHistory={true}
                     role="cameriere"
                     getStableColorForOrder={getStableColorForOrder}
@@ -131,7 +186,7 @@ export default function CamerierePage() {
       <OrderStatusModal
         isOpen={confirmModal.isOpen}
         targetStatus={confirmModal.targetStatus}
-        onClose={() => setConfirmModal({ isOpen: false, orderId: null, targetStatus: null })}
+        onClose={handleCloseModal}
         onConfirm={handleConfirmAction}
       />
     </main>

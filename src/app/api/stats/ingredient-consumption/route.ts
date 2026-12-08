@@ -11,9 +11,18 @@ const periodSchema = z
   .optional()
   .default('1month');
 
+type RawConsumptionRow = {
+  ingredient_id: number | string;
+  ingredient_name: string;
+  totale_grammi_consumati: number | string | bigint | null;
+  price_per_kg: number | string | null;
+};
+
 export async function GET(request: Request) {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+
   try {
-    const { errorResponse } = await requireApiRole(['admin','gestore']);
+    const { errorResponse } = await requireApiRole(['admin', 'gestore']);
     if (errorResponse) return errorResponse;
 
     const { searchParams } = new URL(request.url);
@@ -23,7 +32,7 @@ export async function GET(request: Request) {
     if (!parsedPeriod.success) {
       return NextResponse.json(
         { success: false, error: 'Periodo non valido' },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -49,7 +58,7 @@ export async function GET(request: Request) {
       startDate.setUTCFullYear(startDate.getUTCFullYear() - 1);
     }
 
-    const consumptions: any[] = await prisma.$queryRaw`
+    const rawConsumptions = await prisma.$queryRaw<RawConsumptionRow[]>`
       WITH all_consumptions AS (
         -- 1. Ingredienti BASE
         SELECT 
@@ -94,15 +103,28 @@ export async function GET(request: Request) {
       ORDER BY ingredient_name ASC
     `;
 
-    return NextResponse.json({
-      success: true,
-      consumptions,
-    });
-  } catch (error) {
+    const consumptions = rawConsumptions.map((row) => ({
+      ingredient_id: Number(row.ingredient_id),
+      ingredient_name: row.ingredient_name,
+      totale_grammi_consumati: Number(row.totale_grammi_consumati ?? 0),
+      price_per_kg: Number(row.price_per_kg ?? 0),
+    }));
+
+    return NextResponse.json(
+      {
+        success: true,
+        consumptions,
+      },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
     console.error('Errore API ingredient-consumption:', error);
     return NextResponse.json(
-      { success: false, error: 'Errore nel recupero del consumo ingredienti' },
-      { status: 500 }
+      {
+        success: false,
+        error: 'Errore nel recupero del consumo ingredienti',
+      },
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

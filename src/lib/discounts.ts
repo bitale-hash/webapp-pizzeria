@@ -1,3 +1,4 @@
+ 
 // src/lib/discounts.ts
 
 export interface ActiveProductDiscount {
@@ -96,18 +97,31 @@ function getRomeEndOfDay(dateStr: string): Date | null {
   return new Date(localEndMs - offsetMinutes * 60 * 1000);
 }
 
-function isDiscountValidNow(discount: ActiveProductDiscount, now: Date = new Date()): boolean {
+function parseDiscountValidTo(validTo: string): Date | null {
+  const trimmed = validTo.trim();
+  if (!trimmed) return null;
+
+  const parsed =
+    trimmed.length === 10 ? getRomeEndOfDay(trimmed) : new Date(trimmed);
+
+  if (!parsed || Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+
+  return parsed;
+}
+
+function isDiscountValidNow(
+  discount: ActiveProductDiscount,
+  now: Date = new Date()
+): boolean {
   if (!discount.isActive) return false;
 
   const romeNow = getRomeDateParts(now);
 
   if (discount.validTo) {
-    const endOfDay =
-      discount.validTo.length === 10
-        ? getRomeEndOfDay(discount.validTo)
-        : new Date(discount.validTo);
-
-    if (endOfDay && !Number.isNaN(endOfDay.getTime()) && now > endOfDay) {
+    const endDate = parseDiscountValidTo(discount.validTo);
+    if (endDate && now > endDate) {
       return false;
     }
   }
@@ -156,7 +170,10 @@ export function calculateProductDiscount(
     if (!isDiscountValidNow(d, now)) continue;
     if (!isDiscountTargetingProduct(d, product)) continue;
 
-    const pct = Number(d.discountPercent) || 0;
+    const rawPct = Number(d.discountPercent);
+    if (!Number.isFinite(rawPct) || rawPct <= 0) continue;
+
+    const pct = Math.min(100, rawPct);
     if (pct > maxPercent) {
       maxPercent = pct;
       bestDiscount = d;

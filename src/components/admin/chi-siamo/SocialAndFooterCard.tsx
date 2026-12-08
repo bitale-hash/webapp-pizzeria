@@ -1,4 +1,7 @@
-import React from 'react';
+//src/components/admin/chi-siamo/SocialAndFooterCard.tsx
+'use client';
+
+import React, { useId } from 'react';
 import styles from './AdminChiSiamo.module.css';
 
 interface Props {
@@ -24,32 +27,50 @@ export default function SocialAndFooterCard({
   onFooterLogoUpload,
   onRemoveFooterLogo,
 }: Props) {
+  const facebookId = useId();
+  const instagramId = useId();
+  const whatsappId = useId();
+
+  const hasFooterLogo = Boolean(footerLogo && footerLogo.trim().length > 0);
+
   return (
     <>
       <div className="cardBox">
         <h2 className="cardTitle">4. Social e Contatti</h2>
         <div className="flex flex-col gap-3">
-          <label className="label">Link Facebook</label>
+          <label htmlFor={facebookId} className="label">
+            Link Facebook
+          </label>
           <input
-            type="text"
+            id={facebookId}
+            type="url"
             value={facebook}
             onChange={(e) => setFacebook(e.target.value)}
+            placeholder="https://facebook.com/..."
             className={`input ${styles.presentationInput}`}
           />
 
-          <label className="label">Link Instagram</label>
+          <label htmlFor={instagramId} className="label">
+            Link Instagram
+          </label>
           <input
-            type="text"
+            id={instagramId}
+            type="url"
             value={instagram}
             onChange={(e) => setInstagram(e.target.value)}
+            placeholder="https://instagram.com/..."
             className={`input ${styles.presentationInput}`}
           />
 
-          <label className="label">WhatsApp</label>
+          <label htmlFor={whatsappId} className="label">
+            WhatsApp
+          </label>
           <input
-            type="text"
+            id={whatsappId}
+            type="tel"
             value={whatsapp}
             onChange={(e) => setWhatsapp(e.target.value)}
+            placeholder="+39 333 000 0000"
             className={`input ${styles.presentationInput}`}
           />
         </div>
@@ -69,7 +90,7 @@ export default function SocialAndFooterCard({
             className={styles.fileInput}
           />
 
-          {footerLogo && (
+          {hasFooterLogo && (
             <div className="flex flex-col gap-2">
               <div className={styles.imagePreviewWrapper}>
                 <img
@@ -82,6 +103,7 @@ export default function SocialAndFooterCard({
                 <button
                   type="button"
                   onClick={onRemoveFooterLogo}
+                  aria-label="Rimuovi Logo Footer"
                   className={styles.removeImageButton}
                 >
                   🗑️ Rimuovi Logo Footer

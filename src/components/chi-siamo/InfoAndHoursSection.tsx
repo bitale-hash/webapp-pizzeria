@@ -2,13 +2,13 @@
 import React from 'react';
 import styles from './chi-siamo.module.css';
 
-interface OpeningHourItem {
+export interface OpeningHourItem {
   day: string;
   isOpen: boolean;
   hours?: string;
 }
 
-interface GeneralData {
+export interface GeneralData {
   openingHours?: OpeningHourItem[];
   restaurantName?: string;
   address?: string;
@@ -20,56 +20,111 @@ interface GeneralData {
 }
 
 interface Props {
-  generalData: GeneralData;
+  generalData?: GeneralData | null;
+}
+
+function sanitizeWhatsappPhone(rawPhone?: string): string {
+  if (!rawPhone) return '';
+  return rawPhone.replace(/\D/g, '');
 }
 
 export default function InfoAndHoursSection({ generalData }: Props) {
+  const data = generalData ?? {};
+  const openingHours = Array.isArray(data.openingHours) ? data.openingHours : [];
+  const whatsappClean = sanitizeWhatsappPhone(data.whatsapp);
+  const hasSocials = Boolean(data.facebook || data.instagram || whatsappClean);
+
   return (
     <section className={styles.infoSection}>
       <div className={styles.infoGrid}>
-        
         {/* Tabella Orari */}
-        <div className="cardBox"> {/* Usiamo global.css */}
-          <h3 className="cardTitle">Orari di Apertura</h3> {/* Usiamo global.css */}
-          <ul className={styles.hoursList}>
-            {(generalData.openingHours || []).map((item: OpeningHourItem) => (
-              <li key={item.day} className={styles.hoursItem}>
-                <span>{item.day.toUpperCase()}</span>
-                {item.isOpen ? (
-                  <span className={styles.hoursOpen}>{item.hours}</span>
-                ) : (
-                  <span className={styles.hoursClosed}>CHIUSO</span>
-                )}
-              </li>
-            ))}
-          </ul>
+        <div className="cardBox">
+          <h3 className="cardTitle">Orari di Apertura</h3>
+          {openingHours.length === 0 ? (
+            <p className={styles.contactText}>Orari non disponibili.</p>
+          ) : (
+            <ul className={styles.hoursList}>
+              {openingHours.map((item: OpeningHourItem) => (
+                <li key={item.day} className={styles.hoursItem}>
+                  <span>{item.day.toUpperCase()}</span>
+                  {item.isOpen ? (
+                    <span className={styles.hoursOpen}>
+                      {item.hours?.trim() || 'Aperto'}
+                    </span>
+                  ) : (
+                    <span className={styles.hoursClosed}>CHIUSO</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {/* Box Contatti */}
-        <div className={`cardBox ${styles.contactsBox}`}> {/* Usiamo global.css */}
-          <h3 className={styles.restaurantHeading}>{generalData.restaurantName}</h3>
-          <p className={styles.contactText}>📍 {generalData.address}</p>
-          <p className={styles.contactText}>📞 {generalData.phone}</p>
-          <p className={styles.contactText}>✉️ {generalData.email}</p>
-          
-          <h4 className={styles.socialHeading}>SEGUICI SUI SOCIAL</h4>
-          <div className={styles.socialContainer}>
-            {generalData.facebook && <a href={generalData.facebook} target="_blank" rel="noreferrer" className={styles.socialBtnFacebook}>Facebook</a>}
-            {generalData.instagram && <a href={generalData.instagram} target="_blank" rel="noreferrer" className={styles.socialBtnInstagram}>Instagram</a>}
-            {generalData.whatsapp && <a href={`https://wa.me/${generalData.whatsapp}`} target="_blank" rel="noreferrer" className={styles.socialBtnWhatsapp}>WhatsApp</a>}
-          </div>
-        </div>
+        <div className={`cardBox ${styles.contactsBox}`}>
+          {data.restaurantName && (
+            <h3 className={styles.restaurantHeading}>{data.restaurantName}</h3>
+          )}
+          {data.address && (
+            <p className={styles.contactText}>📍 {data.address}</p>
+          )}
+          {data.phone && (
+            <p className={styles.contactText}>📞 {data.phone}</p>
+          )}
+          {data.email && (
+            <p className={styles.contactText}>✉️ {data.email}</p>
+          )}
 
+          {hasSocials && (
+            <>
+              <h4 className={styles.socialHeading}>SEGUICI SUI SOCIAL</h4>
+              <div className={styles.socialContainer}>
+                {data.facebook && (
+                  <a
+                    href={data.facebook}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={styles.socialBtnFacebook}
+                  >
+                    Facebook
+                  </a>
+                )}
+                {data.instagram && (
+                  <a
+                    href={data.instagram}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={styles.socialBtnInstagram}
+                  >
+                    Instagram
+                  </a>
+                )}
+                {whatsappClean && (
+                  <a
+                    href={`https://wa.me/${whatsappClean}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={styles.socialBtnWhatsapp}
+                  >
+                    WhatsApp
+                  </a>
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Mappa */}
-      {generalData.address && (
+      {data.address && (
         <div className={styles.mapWrapper}>
-          <iframe 
+          <iframe
             title="Mappa Posizione"
             className={styles.mapIframe}
-            loading="lazy" 
-            src={`https://maps.google.com/maps?q=${encodeURIComponent(generalData.address)}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
+            loading="lazy"
+            src={`https://maps.google.com/maps?q=${encodeURIComponent(
+              data.address
+            )}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
           />
         </div>
       )}

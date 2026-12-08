@@ -1,13 +1,9 @@
 // components/admin/panoramica/CategoryTabs.tsx
-import React from 'react';
-import styles from '../Category.module.css';  
+"use client";
 
-interface Category {
-  id: number;
-  name: string;
-  slug: string;
-  hasIngredients: boolean;
-}
+import React from "react";
+import styles from "../Category.module.css";
+import type { Category } from "./CategoryIngredientsList";
 
 interface Props {
   categories: Category[];
@@ -15,19 +11,32 @@ interface Props {
   onSelectTab: (id: number) => void;
 }
 
-export default function CategoryTabs({ categories, activeTab, onSelectTab }: Props) {
+export default function CategoryTabs({
+  categories,
+  activeTab,
+  onSelectTab,
+}: Props) {
   return (
-    <div className={styles.categoryTabsContainer}>
-      {categories.map(category => {
+    <div
+      role="tablist"
+      aria-label="Categorie disponibili"
+      className={styles.categoryTabsContainer}
+    >
+      {categories.map((category) => {
         const isActive = category.id === activeTab;
+
         return (
           <button
             key={category.id}
             type="button"
+            role="tab"
+            aria-selected={isActive}
             onClick={() => onSelectTab(category.id)}
-            className={`${styles.categoryTabBtn} ${isActive ? styles.categoryTabBtnActive : ''}`}
+            className={`${styles.categoryTabBtn} ${
+              isActive ? styles.categoryTabBtnActive : ""
+            }`}
           >
-            📁 {category.name}
+            {category.name}
           </button>
         );
       })}

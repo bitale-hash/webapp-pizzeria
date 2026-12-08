@@ -20,7 +20,7 @@ export interface ReorderItemData extends Omit<ReorderItemPayload, 'extras'> {
   formatted?: string;
 }
 
-interface Order {
+export interface OrderRecord {
   id: string | number;
   createdAt?: string | Date;
   status: string;
@@ -35,8 +35,24 @@ interface Order {
   totalPrice?: number;
 }
 
-interface OrderCardProps {
-  order: Order;
+export interface OrderCardProps {
+  order: OrderRecord;
+}
+
+function toSafeNumber(value: unknown, fallback = 0): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(num) ? num : fallback;
+}
+
+function roundCurrency(value: number): number {
+  return Math.round(toSafeNumber(value, 0) * 100) / 100;
+}
+
+function formatOrderDate(createdAt: string | Date | undefined): string {
+  if (!createdAt) return '';
+  const parsed = createdAt instanceof Date ? createdAt : new Date(createdAt);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toLocaleString('it-IT');
 }
 
 function extractExtrasList(item: ReorderItemData): ReorderExtra[] {
@@ -46,7 +62,10 @@ function extractExtrasList(item: ReorderItemData): ReorderExtra[] {
     rawList.push(...item.extras);
   } else if (Array.isArray(item.selectedExtras)) {
     rawList.push(...item.selectedExtras);
-  } else if (typeof item.selectedExtras === 'string' && item.selectedExtras.trim() !== '') {
+  } else if (
+    typeof item.selectedExtras === 'string' &&
+    item.selectedExtras.trim() !== ''
+  ) {
     rawList.push(...item.selectedExtras.split(','));
   }
 
@@ -73,7 +92,7 @@ function extractExtrasList(item: ReorderItemData): ReorderExtra[] {
         return {
           id: Number.isFinite(parsedId) && parsedId > 0 ? parsedId : idx + 1,
           name: clean,
-          price: Number(obj.price) || 0,
+          price: Math.max(0, roundCurrency(toSafeNumber(obj.price, 0))),
         };
       }
 
@@ -82,35 +101,41 @@ function extractExtrasList(item: ReorderItemData): ReorderExtra[] {
     .filter((entry): entry is ReorderExtra => entry !== null);
 }
 
+function getStatusConfig(rawStatus: string) {
+  const status = String(rawStatus ?? '').trim().toLowerCase();
+  switch (status) {
+    case 'pending':
+      return { label: 'In attesa', badgeClass: styles.statusPending };
+    case 'preparing':
+      return { label: 'In Preparazione', badgeClass: styles.statusPreparing };
+    case 'baking':
+      return { label: 'Nel Forno', badgeClass: styles.statusBaking };
+    case 'ready':
+      return { label: 'Pronto', badgeClass: styles.statusReady };
+    case 'delivering':
+      return { label: 'In Consegna', badgeClass: styles.statusDelivering };
+    case 'completed':
+      return { label: 'Completato', badgeClass: styles.statusCompleted };
+    default:
+      return {
+        label: rawStatus?.trim() || 'Sconosciuto',
+        badgeClass: styles.statusDefault,
+      };
+  }
+}
+
 export default function OrderCard({ order }: OrderCardProps) {
   if (!order) return null;
 
-  const getStatusConfig = (status: string) => {
-    switch (status) {
-      case 'pending':
-        return { label: 'In attesa', badgeClass: styles.statusPending };
-      case 'preparing':
-        return { label: 'In Preparazione', badgeClass: styles.statusPreparing };
-      case 'baking':
-        return { label: 'Nel Forno', badgeClass: styles.statusBaking };
-      case 'ready':
-        return { label: 'Pronto', badgeClass: styles.statusReady };
-      case 'delivering':
-        return { label: 'In Consegna', badgeClass: styles.statusDelivering };
-      case 'completed':
-        return { label: 'Completato', badgeClass: styles.statusCompleted };
-      default:
-        return { label: status || 'Sconosciuto', badgeClass: styles.statusDefault };
-    }
-  };
-
   const statusConfig = getStatusConfig(order.status);
   const safeItems = Array.isArray(order.items) ? order.items : [];
+  const formattedDate = formatOrderDate(order.createdAt);
 
   const itemsPayloadForCart: ReorderItemPayload[] = safeItems.map((item, idx) => ({
-    productId: Number(item.productId ?? item.product?.id ?? item.id) || idx + 1,
+    productId:
+      toSafeNumber(item.productId ?? item.product?.id ?? item.id, 0) || idx + 1,
     name: item.product?.name || item.name || 'Prodotto',
-    quantity: Math.max(1, Number(item.quantity) || 1),
+    quantity: Math.max(1, Math.floor(toSafeNumber(item.quantity, 1) || 1)),
     extras: extractExtrasList(item).map((ext) => ({
       id: ext.id,
       name: ext.name,
@@ -126,15 +151,32 @@ export default function OrderCard({ order }: OrderCardProps) {
     covers: order.covers ?? null,
   };
 
-  const coversCount = Number(order.covers) || 0;
-  const itemsSubtotal = safeItems.reduce((acc, item) => {
-    const qty = Math.max(1, Number(item.quantity) || 1);
-    const unit = Number(item.unitPrice ?? item.price ?? 0) || 0;
-    return acc + unit * qty;
-  }, 0);
-  const totalOrderPrice = Number(order.totalPrice ?? itemsSubtotal) || 0;
-  const coverDifference = totalOrderPrice - itemsSubtotal;
-  const hasCoverCharge = coversCount > 0 || (order.orderType === 'table' && coverDifference > 0.009);
+  const coversCount = Math.max(0, Math.floor(toSafeNumber(order.covers, 0)));
+  const itemsSubtotal = roundCurrency(
+    safeItems.reduce((acc, item) => {
+      const qty = Math.max(1, Math.floor(toSafeNumber(item.quantity, 1) || 1));
+      const unit = Math.max(0, toSafeNumber(item.unitPrice ?? item.price, 0));
+      return acc + roundCurrency(unit * qty);
+    }, 0)
+  );
+
+  const totalOrderPrice =
+    order.totalPrice !== undefined && order.totalPrice !== null
+      ? Math.max(0, roundCurrency(order.totalPrice))
+      : itemsSubtotal;
+
+  const coverDifference = roundCurrency(totalOrderPrice - itemsSubtotal);
+  const hasCoverCharge =
+    coversCount > 0 || (order.orderType === 'table' && coverDifference > 0.009);
+
+  const customerDisplay =
+    typeof order.customerName === 'string' && order.customerName.trim()
+      ? order.customerName.trim()
+      : 'N/D';
+  const pickupDisplay =
+    typeof order.pickupTime === 'string' && order.pickupTime.trim()
+      ? order.pickupTime.trim()
+      : 'Non specificato';
 
   return (
     <div className={styles.categoryCard}>
@@ -142,7 +184,7 @@ export default function OrderCard({ order }: OrderCardProps) {
         <div>
           <h3 className={styles.categoryTitle}>Ordine #{order.id}</h3>
           <span className={styles.orderDateText}>
-            Data: {order.createdAt ? new Date(order.createdAt).toLocaleString('it-IT') : ''}
+            Data:{formattedDate ? ` ${formattedDate}` : ''}
           </span>
         </div>
 
@@ -150,27 +192,32 @@ export default function OrderCard({ order }: OrderCardProps) {
           <span className={`${styles.statusBadge} ${statusConfig.badgeClass}`}>
             {statusConfig.label}
           </span>
-          <ReorderButton items={itemsPayloadForCart} orderMeta={serviceMetaForCart} />
+          <ReorderButton
+            items={itemsPayloadForCart}
+            orderMeta={serviceMetaForCart}
+          />
         </div>
       </div>
 
       <div className={styles.orderCardBody}>
         <div className={styles.orderDetailsGroup}>
           <p className={styles.marginZero}>
-            <strong>Cliente:</strong> {order.customerName}
+            <strong>Cliente:</strong> {customerDisplay}
           </p>
           <p className={styles.marginZero}>
-            <strong>Orario Ritiro/Consegna:</strong> {order.pickupTime}
+            <strong>Orario Ritiro/Consegna:</strong> {pickupDisplay}
           </p>
 
           {order.orderType === 'table' && (
             <p className={styles.orderServiceType}>
-              📍 <strong>Servizio al Tavolo</strong> (Tavolo #{order.tableNumber || 'N/D'})
+              📍 <strong>Servizio al Tavolo</strong> (Tavolo #
+              {order.tableNumber || 'N/D'})
             </p>
           )}
           {order.orderType === 'delivery' && (
             <p className={styles.orderServiceType}>
-              🏠 <strong>Consegna a Indirizzo:</strong> {order.deliveryAddress || 'Non specificato'}
+              🏠 <strong>Consegna a Indirizzo:</strong>{' '}
+              {order.deliveryAddress || 'Non specificato'}
             </p>
           )}
         </div>
@@ -179,21 +226,28 @@ export default function OrderCard({ order }: OrderCardProps) {
           <h4 className={styles.orderProductsTitle}>Prodotti ordinati:</h4>
           <div className={styles.orderItemsColumn}>
             {safeItems.map((item, idx) => {
-              const qty = Math.max(1, Number(item.quantity) || 1);
-              const unit = Number(item.unitPrice ?? item.price ?? 0) || 0;
-              const lineTotal = unit * qty;
+              const qty = Math.max(
+                1,
+                Math.floor(toSafeNumber(item.quantity, 1) || 1)
+              );
+              const unit = Math.max(
+                0,
+                toSafeNumber(item.unitPrice ?? item.price, 0)
+              );
+              const lineTotal = roundCurrency(unit * qty);
               const extras = extractExtrasList(item);
               const productName = item.product?.name || item.name || 'Prodotto';
 
               return (
-                <div key={item.id || idx} className={styles.orderItemRow}>
+                <div key={item.id ?? idx} className={styles.orderItemRow}>
                   <div className={styles.orderItemContentCol}>
                     <span className={styles.orderItemText}>
                       - {qty}x {productName}
                     </span>
                     {extras.length > 0 && (
                       <span className={styles.orderItemExtrasHighlight}>
-                        Ingredienti extra: {extras.map((e) => e.name).join(', ')}
+                        Ingredienti extra:{' '}
+                        {extras.map((e) => e.name).join(', ')}
                       </span>
                     )}
                     {item.notes && item.notes.trim() !== '' && (
@@ -202,7 +256,9 @@ export default function OrderCard({ order }: OrderCardProps) {
                       </span>
                     )}
                   </div>
-                  <span className={`${styles.productPrice} ${styles.orderItemPriceSpacing}`}>
+                  <span
+                    className={`${styles.productPrice} ${styles.orderItemPriceSpacing}`}
+                  >
                     €{lineTotal.toFixed(2)}
                   </span>
                 </div>
@@ -213,7 +269,11 @@ export default function OrderCard({ order }: OrderCardProps) {
           {hasCoverCharge && (
             <div className={styles.orderCoverRow}>
               <span className={styles.orderCoverLabel}>
-                🪑 Coperto ({coversCount > 0 ? `${coversCount} ${coversCount === 1 ? 'persona' : 'persone'}` : 'Servizio al tavolo'})
+                🪑 Coperto (
+                {coversCount > 0
+                  ? `${coversCount} ${coversCount === 1 ? 'persona' : 'persone'}`
+                  : 'Servizio al tavolo'}
+                )
               </span>
               {coverDifference > 0.009 && (
                 <span className={styles.orderCoverAmount}>
@@ -225,7 +285,9 @@ export default function OrderCard({ order }: OrderCardProps) {
 
           <div className={`${styles.cartTotalRow} ${styles.orderTotalDivider}`}>
             <span className={styles.cartTotalLabel}>Totale Ordine:</span>
-            <span className={styles.cartTotalValue}>€{totalOrderPrice.toFixed(2)}</span>
+            <span className={styles.cartTotalValue}>
+              €{totalOrderPrice.toFixed(2)}
+            </span>
           </div>
         </div>
       </div>

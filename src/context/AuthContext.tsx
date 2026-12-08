@@ -1,4 +1,4 @@
-//AuthContext
+//context/AuthContext
 
 'use client';
 
@@ -17,7 +17,7 @@ export interface AuthUser {
 interface AuthContextType {
   user: AuthUser | null;
   loadingAuth: boolean;
-  login: (role: UserRole) => void; // [SVILUPPO] Dev Bar
+  login: (role: UserRole) => void;
   loginWithCredentials: (
     email: string,
     password: string
@@ -48,6 +48,18 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+async function safeJson(res: Response): Promise<Record<string, unknown>> {
+  try {
+    const data: unknown = await res.json();
+    if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
+      return data as Record<string, unknown>;
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
@@ -55,14 +67,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const refreshUser = async () => {
     try {
       const res = await fetch('/api/auth/me', { cache: 'no-store' });
-      const json = await res.json();
-      if (json?.user) {
-        setUser(json.user);
+      const json = await safeJson(res);
+      if (json.user && typeof json.user === 'object') {
+        setUser(json.user as AuthUser);
       } else {
         setUser(null);
       }
     } catch {
-      // ignora errori di rete temporanei in sviluppo
+      setUser(null);
     } finally {
       setLoadingAuth(false);
     }
@@ -72,8 +84,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     refreshUser();
   }, []);
 
-  // [SVILUPPO] Switch rapido di ruolo dalla Dev Bar (solo in memoria)
+  // [SVILUPPO] Switch rapido di ruolo dalla Dev Bar (disabilitato in produzione)
   const login = (role: UserRole) => {
+    if (process.env.NODE_ENV === 'production') {
+      return;
+    }
+
     const mockNames: Record<UserRole, string> = {
       cliente: 'Mario Rossi (Cliente)',
       cameriere: 'Marco (Cameriere)',
@@ -91,17 +107,25 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const loginWithCredentials = async (email: string, password: string) => {
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-    const json = await res.json();
-    if (!res.ok || !json?.success) {
-      return { ok: false, error: json?.error || 'Errore di accesso' };
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const json = await safeJson(res);
+      if (!res.ok || json.success === false || !json.user) {
+        return {
+          ok: false,
+          error: typeof json.error === 'string' ? json.error : 'Errore di accesso',
+        };
+      }
+      const nextUser = json.user as AuthUser;
+      setUser(nextUser);
+      return { ok: true, user: nextUser };
+    } catch {
+      return { ok: false, error: 'Errore di rete durante l’accesso' };
     }
-    setUser(json.user);
-    return { ok: true, user: json.user };
   };
 
   const registerAccount = async (data: {
@@ -110,31 +134,53 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     password: string;
     phone?: string;
   }) => {
-    const res = await fetch('/api/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    const json = await res.json();
-    if (!res.ok || !json?.success) {
-      return { ok: false, error: json?.error || 'Errore di registrazione' };
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      const json = await safeJson(res);
+      if (!res.ok || json.success === false || !json.user) {
+        return {
+          ok: false,
+          error:
+            typeof json.error === 'string'
+              ? json.error
+              : 'Errore di registrazione',
+        };
+      }
+      const nextUser = json.user as AuthUser;
+      setUser(nextUser);
+      return { ok: true, user: nextUser };
+    } catch {
+      return { ok: false, error: 'Errore di rete durante la registrazione' };
     }
-    setUser(json.user);
-    return { ok: true, user: json.user };
   };
 
   const loginWithGoogle = async (idToken?: string) => {
-    const res = await fetch('/api/auth/google', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(idToken ? { idToken } : { devQuickLogin: true }),
-    });
-    const json = await res.json();
-    if (!res.ok || !json?.success) {
-      return { ok: false, error: json?.error || 'Errore accesso Google' };
+    try {
+      const res = await fetch('/api/auth/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(idToken ? { idToken } : { devQuickLogin: true }),
+      });
+      const json = await safeJson(res);
+      if (!res.ok || json.success === false || !json.user) {
+        return {
+          ok: false,
+          error:
+            typeof json.error === 'string'
+              ? json.error
+              : 'Errore accesso Google',
+        };
+      }
+      const nextUser = json.user as AuthUser;
+      setUser(nextUser);
+      return { ok: true, user: nextUser };
+    } catch {
+      return { ok: false, error: 'Errore di rete durante l’accesso Google' };
     }
-    setUser(json.user);
-    return { ok: true, user: json.user };
   };
 
   const verifyPhoneOtp = async (data: {
@@ -143,26 +189,37 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     challengeToken: string;
     name?: string;
   }) => {
-    const res = await fetch('/api/auth/phone/verify-otp', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    const json = await res.json();
-    if (!res.ok || !json?.success) {
-      return {
-        ok: false,
-        error: json?.error || 'Verifica non riuscita',
-        needsName: Boolean(json?.needsName),
-      };
+    try {
+      const res = await fetch('/api/auth/phone/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      const json = await safeJson(res);
+      if (!res.ok || json.success === false || !json.user) {
+        return {
+          ok: false,
+          error:
+            typeof json.error === 'string'
+              ? json.error
+              : 'Verifica non riuscita',
+          needsName: Boolean(json.needsName),
+        };
+      }
+      const nextUser = json.user as AuthUser;
+      setUser(nextUser);
+      return { ok: true, user: nextUser };
+    } catch {
+      return { ok: false, error: 'Errore di rete durante la verifica OTP' };
     }
-    setUser(json.user);
-    return { ok: true, user: json.user };
   };
 
   const logout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    setUser(null);
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } finally {
+      setUser(null);
+    }
   };
 
   return (
@@ -191,8 +248,3 @@ export const useAuth = () => {
   }
   return context;
 };
-/*⚠️ Cosa è solo per la fase di sviluppo
-login(role) con mockNames e id: 0 resta solo per la Dev Bar in sviluppo; in produzione va rimosso o protetto.
-
-Quando hai salvato AuthContext.tsx, passiamo al prossimo step: src/app/login/login.module.css e src/app/login/page.tsx con i tre pulsanti
- "Continua con Google", "Continua con Email" e "Continua con il telefono". */

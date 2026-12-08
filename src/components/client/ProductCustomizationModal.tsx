@@ -1,13 +1,14 @@
+//src/components/client/ProductCustomizationModal.tsx
 'use client';
 
-import React from 'react';
+import React, { useEffect, useId } from 'react';
 import { MenuItem } from '../../context/PizzeriaContext';
 import { ProductPricingInfo } from './ProductCard';
 import CustomizationExtrasList from './CustomizationExtrasList';
 import QuantitySelector from './QuantitySelector';
 import styles from './ProductCustomization.module.css';
 
-interface Extra {
+export interface Extra {
   id: number;
   name: string;
   price: number;
@@ -25,6 +26,17 @@ interface Props {
   setQuantity: React.Dispatch<React.SetStateAction<number>>;
   onClose: () => void;
   onConfirm: () => void;
+  isConfirming?: boolean;
+}
+
+function toSafeNumber(value: unknown, fallback = 0): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(num) ? num : fallback;
+}
+
+function toSafeId(value: unknown): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(num) ? Math.trunc(num) : 0;
 }
 
 export default function ProductCustomizationModal({
@@ -39,51 +51,119 @@ export default function ProductCustomizationModal({
   setQuantity,
   onClose,
   onConfirm,
+  isConfirming = false,
 }: Props) {
-  const basePrice = pricing ? pricing.finalPrice : Number(selectedProduct.price);
+  const titleId = useId();
+  const notesId = useId();
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isConfirming) {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, isConfirming]);
+
+  const rawProductPrice = toSafeNumber(selectedProduct.price, 0);
   const hasDiscount = Boolean(
-    pricing && pricing.discountPercent > 0 && pricing.finalPrice < pricing.originalPrice
+    pricing &&
+      toSafeNumber(pricing.discountPercent, 0) > 0 &&
+      toSafeNumber(pricing.finalPrice, rawProductPrice) <
+        toSafeNumber(pricing.originalPrice, rawProductPrice)
   );
 
-  const extrasTotal = selectedExtras.reduce((sum, item) => sum + item.price, 0);
-  const currentItemTotal = (basePrice + extrasTotal) * quantity;
+  const basePrice = pricing
+    ? toSafeNumber(pricing.finalPrice, rawProductPrice)
+    : rawProductPrice;
+  const originalPrice = pricing
+    ? toSafeNumber(pricing.originalPrice, basePrice)
+    : basePrice;
+  const discountPercent = pricing ? toSafeNumber(pricing.discountPercent, 0) : 0;
+
+  const safeAvailableExtras: Extra[] = Array.isArray(availableExtras)
+    ? availableExtras.map((item) => ({
+        id: toSafeId(item?.id),
+        name: String(item?.name ?? ''),
+        price: toSafeNumber(item?.price, 0),
+      }))
+    : [];
+
+  const safeSelectedExtras: Extra[] = Array.isArray(selectedExtras)
+    ? selectedExtras.map((item) => ({
+        id: toSafeId(item?.id),
+        name: String(item?.name ?? ''),
+        price: toSafeNumber(item?.price, 0),
+      }))
+    : [];
+
+  const extrasTotal = safeSelectedExtras.reduce(
+    (sum, item) => sum + toSafeNumber(item?.price, 0),
+    0
+  );
+  const safeQuantity = Math.max(1, Math.floor(toSafeNumber(quantity, 1)));
+  const currentItemTotal = (basePrice + extrasTotal) * safeQuantity;
+
+  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target === e.currentTarget && !isConfirming) {
+      onClose();
+    }
+  };
 
   return (
-    <div className={styles.modalOverlay}>
-      <div className={styles.customModalCard}>
-
+    <div
+      className={styles.modalOverlay}
+      onClick={handleBackdropClick}
+      role="presentation"
+    >
+      <div
+        className={styles.customModalCard}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
         {/* Header con titolo e pulsante di chiusura */}
         <div className={styles.customModalHeader}>
           <div>
-            <h2 className={styles.customModalTitle}>
+            <h2 id={titleId} className={styles.customModalTitle}>
               🍕 {selectedProduct.name}
             </h2>
             <p className={styles.customModalBasePrice}>
               Prezzo base:{' '}
               {hasDiscount ? (
                 <>
-                  <span style={{ textDecoration: 'line-through', opacity: 0.65, marginRight: '6px' }}>
-                    € {pricing!.originalPrice.toFixed(2)}
+                  <span className={styles.originalPriceStrike}>
+                    € {originalPrice.toFixed(2)}
                   </span>
-                  <strong>€ {basePrice.toFixed(2)}</strong> (-{pricing!.discountPercent}%)
+                  <strong>€ {basePrice.toFixed(2)}</strong> (-{discountPercent}%)
                 </>
               ) : (
                 <>€ {basePrice.toFixed(2)}</>
               )}
             </p>
           </div>
-          <button type="button" onClick={onClose} className={styles.customCloseButton}>
+          <button
+            type="button"
+            disabled={isConfirming}
+            aria-label="Chiudi modale personalizzazione"
+            onClick={onClose}
+            className={styles.customCloseButton}
+          >
             ✕
           </button>
         </div>
 
         {/* Note per la cucina */}
         <div className={styles.customSection}>
-          <label className={styles.customLabel}>
+          <label htmlFor={notesId} className={styles.customLabel}>
             📝 Note speciali per la cucina:
           </label>
           <textarea
+            id={notesId}
             value={notes}
+            disabled={isConfirming}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Es. Ben cotta, senza origano, impasto ben lievitato..."
             className={styles.customTextarea}
@@ -93,28 +173,35 @@ export default function ProductCustomizationModal({
 
         {/* Lista degli ingredienti extra */}
         <CustomizationExtrasList
-          availableExtras={availableExtras}
-          selectedExtras={selectedExtras}
+          availableExtras={safeAvailableExtras}
+          selectedExtras={safeSelectedExtras}
           onToggleExtra={handleToggleExtra}
         />
 
         {/* Selezione quantità */}
-        <QuantitySelector
-          quantity={quantity}
-          setQuantity={setQuantity}
-        />
+        <QuantitySelector quantity={safeQuantity} setQuantity={setQuantity} />
 
         {/* Pulsanti d'azione */}
         <div className={styles.customActionButtonsRow}>
-          <button type="button" onClick={onClose} className={styles.customSecondaryButton}>
+          <button
+            type="button"
+            disabled={isConfirming}
+            onClick={onClose}
+            className={styles.customSecondaryButton}
+          >
             Annulla
           </button>
-          <button type="button" onClick={onConfirm} className={styles.customPrimaryButton}>
-            <span>Aggiungi 🛒</span>
+          <button
+            type="button"
+            disabled={isConfirming}
+            aria-busy={isConfirming}
+            onClick={onConfirm}
+            className={styles.customPrimaryButton}
+          >
+            <span>{isConfirming ? 'Aggiunta...' : 'Aggiungi 🛒'}</span>
             <span>€ {currentItemTotal.toFixed(2)}</span>
           </button>
         </div>
-
       </div>
     </div>
   );

@@ -1,21 +1,50 @@
 // api/orders/pay/route.ts
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { prisma } from '../../../../lib/prisma';
 import { requireApiRole } from '../../../../lib/auth';
 
 const DEFAULT_POINTS_PER_EURO = 10;
 
-const paymentItemSchema = z.object({
-  orderItemId: z.coerce
+const strictPositiveIntSchema = z.union([
+  z
     .number()
     .int('ID riga ordine non valido')
     .positive('ID riga ordine non valido'),
-  quantityToPay: z.coerce
+  z
+    .string()
+    .trim()
+    .min(1, 'ID riga ordine non valido')
+    .regex(/^\d+$/, 'ID riga ordine non valido')
+    .transform((val) => Number(val))
+    .refine(
+      (n) => Number.isSafeInteger(n) && n > 0,
+      'ID riga ordine non valido'
+    ),
+]);
+
+const strictQuantitySchema = z.union([
+  z
     .number()
     .finite('Quantità da pagare non valida')
     .min(0, 'La quantità da pagare non può essere negativa')
     .max(10000, 'Quantità fuori limite'),
+  z
+    .string()
+    .trim()
+    .min(1, 'Quantità da pagare non valida')
+    .regex(/^\d+(\.\d+)?$/, 'Quantità da pagare non valida')
+    .transform((val) => Number(val))
+    .refine(
+      (n) => Number.isFinite(n) && n >= 0 && n <= 10000,
+      'Quantità da pagare non valida'
+    ),
+]);
+
+const paymentItemSchema = z.object({
+  orderItemId: strictPositiveIntSchema,
+  quantityToPay: strictQuantitySchema,
 });
 
 const payOrderSchema = z.object({
@@ -23,23 +52,41 @@ const payOrderSchema = z.object({
     .string()
     .trim()
     .min(1, 'Dati di pagamento non validi.')
-    .max(128, 'ID ordine non valido'),
+    .max(128, 'ID ordine non valido')
+    .refine(
+      (val) => !val.includes('/') && !val.includes('\\') && !val.includes('..'),
+      'ID ordine non valido'
+    ),
   itemsToPay: z
     .array(paymentItemSchema)
     .min(1, 'Dati di pagamento non validi.')
     .max(200, 'Troppi elementi nel pagamento'),
 });
 
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === 'object' && val !== null && !Array.isArray(val);
+}
+
+function getPrismaErrorCode(err: unknown): string | undefined {
+  if (typeof err === 'object' && err !== null && 'code' in err) {
+    const code = (err as { code?: unknown }).code;
+    return typeof code === 'string' ? code : undefined;
+  }
+  return undefined;
+}
+
 export async function PATCH(request: Request) {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+
   try {
     const { errorResponse } = await requireApiRole(['gestore', 'admin']);
     if (errorResponse) return errorResponse;
 
     const rawBody = await request.json().catch(() => null);
-    if (!rawBody || typeof rawBody !== 'object') {
+    if (!isPlainRecord(rawBody)) {
       return NextResponse.json(
         { success: false, error: 'Dati di pagamento non validi.' },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -48,9 +95,10 @@ export async function PATCH(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: parsed.error.issues[0]?.message || 'Dati di pagamento non validi.',
+          error:
+            parsed.error.issues[0]?.message || 'Dati di pagamento non validi.',
         },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -105,17 +153,24 @@ export async function PATCH(request: Request) {
       let pointsEarned = 0;
 
       if (isFullyPaid) {
-        const shouldAwardPoints = !order.pointsAwarded && Boolean(order.userId);
+        const shouldAwardPoints =
+          !order.pointsAwarded && Boolean(order.userId);
 
         if (shouldAwardPoints && order.userId) {
           const settingRecord = await tx.setting.findUnique({
             where: { key: 'points_per_euro' },
           });
-          const pointsPerEuro = settingRecord
-            ? Math.max(0, Number(settingRecord.value) || DEFAULT_POINTS_PER_EURO)
-            : DEFAULT_POINTS_PER_EURO;
+          const parsedRate = settingRecord ? Number(settingRecord.value) : NaN;
+          const pointsPerEuro =
+            Number.isFinite(parsedRate) && parsedRate >= 0
+              ? parsedRate
+              : DEFAULT_POINTS_PER_EURO;
 
-          pointsEarned = Math.floor(Number(order.totalPrice) * pointsPerEuro);
+          const numericPrice = Number(order.totalPrice);
+          pointsEarned =
+            Number.isFinite(numericPrice) && numericPrice > 0
+              ? Math.max(0, Math.floor(numericPrice * pointsPerEuro))
+              : 0;
 
           if (pointsEarned > 0) {
             await tx.user.update({
@@ -143,35 +198,50 @@ export async function PATCH(request: Request) {
     if (result.notFound) {
       return NextResponse.json(
         { success: false, error: 'Ordine non trovato.' },
-        { status: 404 }
+        { status: 404, headers: noStoreHeaders }
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      isFullyPaid: result.isFullyPaid,
-      pointsEarned: result.pointsEarned,
-      message: result.isFullyPaid
-        ? 'Ordine saldato e completato con successo!'
-        : 'Pagamento parziale registrato con successo!',
-    });
-  } catch (error: any) {
-    if (error?.code === 'P2025') {
+    revalidatePath('/admin/orders');
+    revalidatePath('/cucina');
+    revalidatePath('/ordini');
+    revalidatePath('/profilo');
+
+    return NextResponse.json(
+      {
+        success: true,
+        isFullyPaid: result.isFullyPaid,
+        pointsEarned: result.pointsEarned,
+        message: result.isFullyPaid
+          ? 'Ordine saldato e completato con successo!'
+          : 'Pagamento parziale registrato con successo!',
+      },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
+    const code = getPrismaErrorCode(error);
+    if (code === 'P2025') {
       return NextResponse.json(
         { success: false, error: 'Ordine o articolo non trovato.' },
-        { status: 404 }
+        { status: 404, headers: noStoreHeaders }
       );
     }
-    if (error?.code === 'P2003') {
+    if (code === 'P2003') {
       return NextResponse.json(
-        { success: false, error: 'Vincolo di integrità sui dati di pagamento.' },
-        { status: 409 }
+        {
+          success: false,
+          error: 'Vincolo di integrità sui dati di pagamento.',
+        },
+        { status: 409, headers: noStoreHeaders }
       );
     }
     console.error('❌ ERRORE PATCH /api/orders/pay:', error);
     return NextResponse.json(
-      { success: false, error: 'Errore durante la registrazione del pagamento.' },
-      { status: 500 }
+      {
+        success: false,
+        error: 'Errore durante la registrazione del pagamento.',
+      },
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

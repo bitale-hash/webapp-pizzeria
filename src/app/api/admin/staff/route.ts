@@ -1,4 +1,6 @@
-//api/admin/staff/route
+//api/admin/staff/route 
+
+
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "../../../../lib/prisma";
@@ -9,6 +11,10 @@ function normalizePhone(val: string | null | undefined): string | null {
   if (!val) return null;
   const cleaned = val.trim().replace(/[\s()-]/g, "");
   return cleaned.length > 0 ? cleaned : null;
+}
+
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === "object" && val !== null && !Array.isArray(val);
 }
 
 const createStaffSchema = z.object({
@@ -51,7 +57,8 @@ export async function GET() {
     });
 
     return NextResponse.json({ success: true, staff });
-  } catch {
+  } catch (err) {
+    console.error("Errore GET /api/admin/staff:", err);
     return NextResponse.json(
       { success: false, error: "Errore caricamento staff" },
       { status: 500 }
@@ -65,7 +72,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const rawBody = await req.json().catch(() => null);
-    if (!rawBody || typeof rawBody !== "object") {
+    if (!isPlainRecord(rawBody)) {
       return NextResponse.json(
         { success: false, error: "Corpo della richiesta non valido" },
         { status: 400 }
@@ -150,6 +157,13 @@ export async function POST(req: NextRequest) {
         { status: 409 }
       );
     }
+    if (err?.code === "P2003") {
+      return NextResponse.json(
+        { success: false, error: "Dati collegati non validi" },
+        { status: 409 }
+      );
+    }
+    console.error("Errore POST /api/admin/staff:", err);
     return NextResponse.json(
       { success: false, error: "Errore creazione profilo" },
       { status: 500 }

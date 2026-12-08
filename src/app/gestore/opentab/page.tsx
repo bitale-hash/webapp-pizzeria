@@ -1,11 +1,12 @@
-// src/app/gestore/open-tabs/page.tsx
+// src/app/gestore/open-tabs/page.tsx 
 'use client';
 
-import { useOpenTabs } from '@/src/hooks/useOpenTabs';
+import React from 'react';
+import { useOpenTabs } from '../../../hooks/useOpenTabs';
 import styles from './OpenTabPage.module.css';
-import ConfirmModal from '@/src/components/ConfirmModal';
-import OpenTabSidebar from '@/src/components/gestore/opentab/OpenTabSidebar';
-import OpenTabDetail from '@/src/components/gestore/opentab/OpenTabDetail';
+import ConfirmModal from '../../../components/ConfirmModal';
+import OpenTabSidebar from '../../../components/gestore/opentab/OpenTabSidebar';
+import OpenTabDetail from '../../../components/gestore/opentab/OpenTabDetail';
 
 export default function OpenTabPage() {
   const {
@@ -20,18 +21,35 @@ export default function OpenTabPage() {
     setIsConfirmOpen,
     handleQuantityChange,
     getSelectedItemsSummary,
-    handlePaySelected
+    handlePaySelected,
   } = useOpenTabs();
 
-  if (loading) return <div className={styles.loadingMessage}>Caricamento Open Tab in corso... 📂</div>;
+  if (loading) {
+    return (
+      <main className="container">
+        <div
+          role="status"
+          aria-live="polite"
+          className={styles.loadingMessage}
+        >
+          Caricamento Open Tab in corso... 📂
+        </div>
+      </main>
+    );
+  }
+
+  const tableLabel = selectedOrder?.tableNumber
+    ? ` per il Tavolo ${selectedOrder.tableNumber}`
+    : '';
 
   return (
     <main className="container">
-      <h1 className={styles.openTabHeaderTitle}>📂 Open Tab - Gestione Conti Tavoli</h1>
+      <h1 className={styles.openTabHeaderTitle}>
+        📂 Open Tab - Gestione Conti Tavoli
+      </h1>
 
       <div className={styles.openTabGrid}>
-        
-        <OpenTabSidebar 
+        <OpenTabSidebar
           orders={orders}
           selectedOrder={selectedOrder}
           onSelectOrder={(order) => {
@@ -40,7 +58,7 @@ export default function OpenTabPage() {
           }}
         />
 
-        <OpenTabDetail 
+        <OpenTabDetail
           selectedOrder={selectedOrder}
           paymentSelection={paymentSelection}
           onQuantityChange={handleQuantityChange}
@@ -48,10 +66,10 @@ export default function OpenTabPage() {
         />
       </div>
 
-      <ConfirmModal 
+      <ConfirmModal
         isOpen={isConfirmOpen}
         title="Conferma Incasso Parziale"
-        message={`Stai registrando il pagamento per il Tavolo ${selectedOrder?.tableNumber || ''}:`}
+        message={`Stai registrando il pagamento${tableLabel}:`}
         itemsList={getSelectedItemsSummary()}
         confirmText="Conferma Incasso"
         isLoading={submitting}

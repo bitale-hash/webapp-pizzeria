@@ -1,6 +1,7 @@
 // src/app/api/coupons/redeem/route.ts
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "../../../../lib/prisma";
 import { getSessionUserId } from "../../../../lib/auth";
@@ -10,8 +11,78 @@ const redeemCouponSchema = z.object({
     .string()
     .trim()
     .min(1, "Template coupon non valido")
-    .max(120, "Template coupon non valido"),
+    .max(120, "Template coupon non valido")
+    .refine(
+      (val) =>
+        !val.includes("/") && !val.includes("\\") && !val.includes(".."),
+      "Template coupon non valido"
+    ),
 });
+
+type RedeemRateEntry = {
+  count: number;
+  resetAt: number;
+};
+
+const REDEEM_WINDOW_MS = 60 * 1000; // 1 minuto
+const REDEEM_MAX_PER_MIN = 20;
+
+const globalForRedeemRate = globalThis as typeof globalThis & {
+  __couponRedeemRateMap?: Map<string, RedeemRateEntry>;
+};
+
+const couponRedeemRateMap =
+  globalForRedeemRate.__couponRedeemRateMap ??
+  new Map<string, RedeemRateEntry>();
+globalForRedeemRate.__couponRedeemRateMap = couponRedeemRateMap;
+
+export function resetCouponRedeemRateStore(): void {
+  couponRedeemRateMap.clear();
+}
+
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === "object" && val !== null && !Array.isArray(val);
+}
+
+function getClientIp(request: Request): string {
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  if (forwardedFor) {
+    const firstIp = forwardedFor.split(",")[0]?.trim();
+    if (firstIp) return firstIp;
+  }
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  return realIp || "unknown";
+}
+
+function checkRedeemRateLimit(key: string, now = Date.now()): {
+  allowed: boolean;
+  retryAfterSeconds: number;
+} {
+  const entry = couponRedeemRateMap.get(key);
+  if (!entry || now > entry.resetAt) {
+    couponRedeemRateMap.set(key, {
+      count: 1,
+      resetAt: now + REDEEM_WINDOW_MS,
+    });
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+  if (entry.count >= REDEEM_MAX_PER_MIN) {
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
+    };
+  }
+  entry.count += 1;
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+function getPrismaErrorCode(err: unknown): string | undefined {
+  if (typeof err === "object" && err !== null && "code" in err) {
+    const code = (err as { code?: unknown }).code;
+    return typeof code === "string" ? code : undefined;
+  }
+  return undefined;
+}
 
 function generateRewardCode(): string {
   const randomPart = crypto.randomBytes(4).toString("hex").toUpperCase();
@@ -19,22 +90,45 @@ function generateRewardCode(): string {
 }
 
 export async function POST(request: Request) {
+  const noStoreHeaders = { "Cache-Control": "no-store" };
+
   try {
     const sessionUserId = await getSessionUserId();
-    if (!sessionUserId || typeof sessionUserId !== "string" || !sessionUserId.trim()) {
+    if (
+      !sessionUserId ||
+      typeof sessionUserId !== "string" ||
+      !sessionUserId.trim()
+    ) {
       return NextResponse.json(
         { success: false, error: "Utente non autenticato" },
-        { status: 401 }
+        { status: 401, headers: noStoreHeaders }
       );
     }
 
     const userId = sessionUserId.trim();
+    const ip = getClientIp(request);
+    const rateCheck = checkRedeemRateLimit(`user:${userId}|ip:${ip}`);
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Troppe richieste di riscatto. Riprova tra poco.",
+        },
+        {
+          status: 429,
+          headers: {
+            ...noStoreHeaders,
+            "Retry-After": String(rateCheck.retryAfterSeconds),
+          },
+        }
+      );
+    }
 
     const rawBody = await request.json().catch(() => null);
-    if (!rawBody || typeof rawBody !== "object") {
+    if (!isPlainRecord(rawBody)) {
       return NextResponse.json(
         { success: false, error: "Corpo della richiesta non valido" },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -45,7 +139,7 @@ export async function POST(request: Request) {
           success: false,
           error: parsed.error.issues[0]?.message || "Template coupon non valido",
         },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -56,7 +150,11 @@ export async function POST(request: Request) {
         where: { id: templateId },
       });
 
-      if (!template || !template.isActive || template.source !== "REWARD_STORE") {
+      if (
+        !template ||
+        !template.isActive ||
+        template.source !== "REWARD_STORE"
+      ) {
         return {
           error: "Coupon non disponibile nel Negozietto Punti",
           status: 400 as const,
@@ -99,7 +197,9 @@ export async function POST(request: Request) {
       });
 
       const validityDays = Math.max(1, Number(template.validityDays ?? 14));
-      const expiresAt = new Date(Date.now() + validityDays * 24 * 60 * 60 * 1000);
+      const expiresAt = new Date(
+        Date.now() + validityDays * 24 * 60 * 60 * 1000
+      );
 
       const createdCoupon = await tx.userCoupon.create({
         data: {
@@ -125,9 +225,13 @@ export async function POST(request: Request) {
     if ("error" in result) {
       return NextResponse.json(
         { success: false, error: result.error },
-        { status: result.status }
+        { status: result.status, headers: noStoreHeaders }
       );
     }
+
+    revalidatePath("/profilo");
+    revalidatePath("/coupon");
+    revalidatePath("/punti");
 
     return NextResponse.json(
       {
@@ -137,25 +241,32 @@ export async function POST(request: Request) {
           remainingPoints: result.remainingPoints,
         },
       },
-      { status: 201 }
+      { status: 201, headers: noStoreHeaders }
     );
-  } catch (error: any) {
-    if (error?.code === "P2025") {
+  } catch (error: unknown) {
+    const code = getPrismaErrorCode(error);
+    if (code === "P2025") {
       return NextResponse.json(
-        { success: false, error: "Punti insufficienti o utente non aggiornato" },
-        { status: 400 }
+        {
+          success: false,
+          error: "Punti insufficienti o utente non aggiornato",
+        },
+        { status: 400, headers: noStoreHeaders }
       );
     }
-    if (error?.code === "P2002") {
+    if (code === "P2002") {
       return NextResponse.json(
-        { success: false, error: "Conflitto nella generazione del codice coupon, riprova" },
-        { status: 409 }
+        {
+          success: false,
+          error: "Conflitto nella generazione del codice coupon, riprova",
+        },
+        { status: 409, headers: noStoreHeaders }
       );
     }
     console.error("❌ ERRORE POST /api/coupons/redeem:", error);
     return NextResponse.json(
       { success: false, error: "Errore durante il riscatto del coupon" },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

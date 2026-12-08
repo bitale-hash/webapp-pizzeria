@@ -1,17 +1,92 @@
 //src/components/admin/promo-e-fedelta/CouponTemplatesManager.tsx
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useId, useState } from "react";
 import styles from "./sconti.module.css";
-import { CouponSource, CouponTemplate } from "../../../types/promo";
+import {
+  CouponSource,
+  CouponTemplate,
+  CreateCouponTemplateInput,
+} from "../../../types/promo";
+import {
+  buildCouponTemplatePayload,
+  getErrorMessage,
+} from "../../../util/promoUtils";
 
 const EURO_PRESETS = [2, 3, 5, 10, 15];
 
+const SOURCE_OPTIONS: ReadonlyArray<{
+  id: CouponSource;
+  title: string;
+  sub: string;
+}> = [
+  {
+    id: "REWARD_STORE",
+    title: "Mini-Market Punti",
+    sub: "Scambia punti fedeltà",
+  },
+  {
+    id: "RE_ENGAGEMENT",
+    title: "Re-engagement",
+    sub: "Inviato a chi non ordina",
+  },
+  {
+    id: "PROMO",
+    title: "Promo / Evento",
+    sub: "Assegnato per campagne",
+  },
+];
+
+const FEEDBACK_BASE_STYLE: React.CSSProperties = { marginBottom: "1rem" };
+const FEEDBACK_ERROR_STYLE: React.CSSProperties = {
+  ...FEEDBACK_BASE_STYLE,
+  borderColor: "#ef4444",
+};
+const FEEDBACK_SUCCESS_STYLE: React.CSSProperties = {
+  ...FEEDBACK_BASE_STYLE,
+  borderColor: "#22c55e",
+};
+const SOURCE_BTN_STYLE: React.CSSProperties = {
+  textAlign: "left",
+  padding: "0.75rem",
+};
+const SOURCE_SUB_STYLE: React.CSSProperties = {
+  fontSize: "0.75rem",
+  marginTop: "0.2rem",
+};
+const TITLE_INPUT_STYLE: React.CSSProperties = { maxWidth: "260px" };
+const DESC_INPUT_STYLE: React.CSSProperties = { maxWidth: "260px" };
+const EURO_INPUT_STYLE: React.CSSProperties = { width: "90px" };
+const SMALL_NUM_INPUT_STYLE: React.CSSProperties = { maxWidth: "140px" };
+const POINTS_INPUT_STYLE: React.CSSProperties = { maxWidth: "160px" };
+const SIDE_TITLE_STYLE: React.CSSProperties = { marginBottom: 0 };
+const SIDE_SUBTITLE_STYLE: React.CSSProperties = { marginTop: "0.35rem" };
+const REENGAGE_WRAP_STYLE: React.CSSProperties = { marginTop: "0.75rem" };
+const ITEM_TITLE_STYLE: React.CSSProperties = {
+  color: "#ffffff",
+  fontSize: "0.95rem",
+};
+const ITEM_SOURCE_STYLE: React.CSSProperties = {
+  fontSize: "0.8rem",
+  marginTop: "0.15rem",
+};
+const ITEM_DESC_STYLE: React.CSSProperties = {
+  fontSize: "0.75rem",
+  marginTop: "0.25rem",
+};
+const TAGS_NO_MARGIN_STYLE: React.CSSProperties = { marginTop: 0 };
+const FOOTER_PADDING_STYLE: React.CSSProperties = { paddingTop: "0.5rem" };
+
 interface Props {
   initialTemplates: CouponTemplate[];
-  onCreate: (data: Omit<CouponTemplate, "id">) => Promise<CouponTemplate>;
+  onCreate: (data: CreateCouponTemplateInput) => Promise<CouponTemplate>;
   onToggle: (id: string, isActive: boolean) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+}
+
+function parseNumberInput(raw: string): number {
+  const val = Number(raw);
+  return Number.isNaN(val) ? 0 : val;
 }
 
 export function CouponTemplatesManager({
@@ -20,6 +95,15 @@ export function CouponTemplatesManager({
   onToggle,
   onDelete,
 }: Props) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const discountAmountId = useId();
+  const minOrderAmountId = useId();
+  const validityDaysId = useId();
+  const pointsCostId = useId();
+  const inactiveDaysId = useId();
+  const cooldownDaysId = useId();
+
   const [templates, setTemplates] = useState<CouponTemplate[]>(initialTemplates);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -31,6 +115,7 @@ export function CouponTemplatesManager({
   const [inactiveDays, setInactiveDays] = useState<number>(30);
   const [cooldownDays, setCooldownDays] = useState<number>(90);
   const [saving, setSaving] = useState(false);
+  const [busyIds, setBusyIds] = useState<Record<string, boolean>>({});
 
   const [runningReEngagement, setRunningReEngagement] = useState(false);
   const [broadcastingId, setBroadcastingId] = useState<string | null>(null);
@@ -43,128 +128,193 @@ export function CouponTemplatesManager({
     setTemplates(initialTemplates);
   }, [initialTemplates]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    setSaving(true);
-    setActionFeedback(null);
-    try {
-      const created = await onCreate({
-        title: title.trim(),
-        description: description.trim() || null,
-        discountAmount: Number.isFinite(discountAmount) && discountAmount > 0 ? discountAmount : 5,
-        minOrderAmount: Number.isFinite(minOrderAmount) && minOrderAmount >= 0 ? minOrderAmount : 0,
-        validityDays: Number.isFinite(validityDays) && validityDays > 0 ? validityDays : 14,
-        source,
-        pointsCost: source === "REWARD_STORE" ? pointsCost : null,
-        inactiveDays: source === "RE_ENGAGEMENT" ? inactiveDays : null,
-        cooldownDays: source === "RE_ENGAGEMENT" ? cooldownDays : null,
-        isActive: true,
-      });
-      setTemplates((prev) => [created, ...prev]);
-      setTitle("");
-      setDescription("");
-      setActionFeedback({
-        type: "success",
-        text: `Modello coupon "${created.title}" creato con successo.`,
-      });
-    } catch (err: any) {
-      setActionFeedback({
-        type: "error",
-        text: err?.message || "Errore durante la creazione del modello coupon.",
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
+  const handleSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (saving) return;
+      const trimmedTitle = title.trim();
+      if (!trimmedTitle) return;
 
-  const handleToggleItem = async (c: CouponTemplate) => {
-    const prevList = templates;
-    const next = !c.isActive;
-    setActionFeedback(null);
-    setTemplates((prev) => prev.map((x) => (x.id === c.id ? { ...x, isActive: next } : x)));
-    try {
-      await onToggle(c.id, next);
-    } catch {
-      setTemplates(prevList);
-      setActionFeedback({
-        type: "error",
-        text: "Impossibile aggiornare lo stato del coupon.",
-      });
-    }
-  };
+      setSaving(true);
+      setActionFeedback(null);
+      try {
+        const payload = buildCouponTemplatePayload({
+          title: trimmedTitle,
+          description: description.trim(),
+          discountAmount,
+          minOrderAmount,
+          validityDays,
+          source,
+          pointsCost,
+          inactiveDays,
+          cooldownDays,
+        });
+        const created = await onCreate(payload);
+        setTemplates((prev) => [created, ...prev]);
+        setTitle("");
+        setDescription("");
+        setActionFeedback({
+          type: "success",
+          text: `Modello coupon "${created.title}" creato con successo.`,
+        });
+      } catch (err: unknown) {
+        setActionFeedback({
+          type: "error",
+          text: getErrorMessage(
+            err,
+            "Errore durante la creazione del modello coupon."
+          ),
+        });
+      } finally {
+        setSaving(false);
+      }
+    },
+    [
+      saving,
+      title,
+      description,
+      discountAmount,
+      minOrderAmount,
+      validityDays,
+      source,
+      pointsCost,
+      inactiveDays,
+      cooldownDays,
+      onCreate,
+    ]
+  );
 
-  const handleDeleteItem = async (id: string) => {
-    const prevList = templates;
-    setActionFeedback(null);
-    setTemplates((prev) => prev.filter((x) => x.id !== id));
-    try {
-      await onDelete(id);
-    } catch {
-      setTemplates(prevList);
-      setActionFeedback({
-        type: "error",
-        text: "Impossibile eliminare il modello coupon.",
-      });
-    }
-  };
+  const handleToggleItem = useCallback(
+    async (c: CouponTemplate) => {
+      if (busyIds[c.id]) return;
+      const prevList = templates;
+      const next = !c.isActive;
+      setActionFeedback(null);
+      setBusyIds((prev) => ({ ...prev, [c.id]: true }));
+      setTemplates((prev) =>
+        prev.map((x) => (x.id === c.id ? { ...x, isActive: next } : x))
+      );
+      try {
+        await onToggle(c.id, next);
+      } catch (err: unknown) {
+        setTemplates(prevList);
+        setActionFeedback({
+          type: "error",
+          text: getErrorMessage(
+            err,
+            "Impossibile aggiornare lo stato del coupon."
+          ),
+        });
+      } finally {
+        setBusyIds((prev) => {
+          const copy = { ...prev };
+          delete copy[c.id];
+          return copy;
+        });
+      }
+    },
+    [busyIds, templates, onToggle]
+  );
 
-  const handleRunReEngagement = async () => {
+  const handleDeleteItem = useCallback(
+    async (id: string) => {
+      if (busyIds[id]) return;
+      const prevList = templates;
+      setActionFeedback(null);
+      setBusyIds((prev) => ({ ...prev, [id]: true }));
+      setTemplates((prev) => prev.filter((x) => x.id !== id));
+      try {
+        await onDelete(id);
+      } catch (err: unknown) {
+        setTemplates(prevList);
+        setActionFeedback({
+          type: "error",
+          text: getErrorMessage(
+            err,
+            "Impossibile eliminare il modello coupon."
+          ),
+        });
+      } finally {
+        setBusyIds((prev) => {
+          const copy = { ...prev };
+          delete copy[id];
+          return copy;
+        });
+      }
+    },
+    [busyIds, templates, onDelete]
+  );
+
+  const handleRunReEngagement = useCallback(async () => {
+    if (runningReEngagement) return;
     setRunningReEngagement(true);
     setActionFeedback(null);
     try {
       const res = await fetch("/api/coupons/re-engagement/run", {
         method: "POST",
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || json?.success === false) {
-        throw new Error(json?.error || "Errore durante l'esecuzione del re-engagement");
+        throw new Error(
+          json?.error || "Errore durante l'esecuzione del re-engagement"
+        );
       }
 
-      const data = json.data || {};
+      const data = json?.data || {};
       setActionFeedback({
         type: "success",
         text: `Re-engagement completato: ${data.issuedCount ?? 0} coupon assegnati (saltati per cooldown/già presenti: ${data.skippedCooldownOrExisting ?? 0}).`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setActionFeedback({
         type: "error",
-        text: err?.message || "Errore durante l'esecuzione del re-engagement.",
+        text: getErrorMessage(
+          err,
+          "Errore durante l'esecuzione del re-engagement."
+        ),
       });
     } finally {
       setRunningReEngagement(false);
     }
-  };
+  }, [runningReEngagement]);
 
-  const handleBroadcastPromo = async (tpl: CouponTemplate) => {
-    if (!tpl.isActive) return;
-    setBroadcastingId(tpl.id);
-    setActionFeedback(null);
-    try {
-      const res = await fetch("/api/coupons/promo/broadcast", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ templateId: tpl.id }),
-      });
-      const json = await res.json();
-      if (!res.ok || json?.success === false) {
-        throw new Error(json?.error || "Errore durante l'invio del coupon promo");
+  const handleBroadcastPromo = useCallback(
+    async (tpl: CouponTemplate) => {
+      if (!tpl.isActive || broadcastingId !== null) return;
+      setBroadcastingId(tpl.id);
+      setActionFeedback(null);
+      try {
+        const res = await fetch("/api/coupons/promo/broadcast", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ templateId: tpl.id }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || json?.success === false) {
+          throw new Error(
+            json?.error || "Errore durante l'invio del coupon promo"
+          );
+        }
+
+        const data = json?.data || {};
+        setActionFeedback({
+          type: "success",
+          text: `Campagna "${tpl.title}" inviata: ${data.issuedCount ?? 0} nuovi coupon assegnati su ${data.totalClients ?? 0} clienti (già assegnati: ${data.skippedAlreadyAssigned ?? 0}).`,
+        });
+      } catch (err: unknown) {
+        setActionFeedback({
+          type: "error",
+          text: getErrorMessage(
+            err,
+            "Errore durante l'invio del coupon promo."
+          ),
+        });
+      } finally {
+        setBroadcastingId(null);
       }
-
-      const data = json.data || {};
-      setActionFeedback({
-        type: "success",
-        text: `Campagna "${tpl.title}" inviata: ${data.issuedCount ?? 0} nuovi coupon assegnati su ${data.totalClients ?? 0} clienti (già assegnati: ${data.skippedAlreadyAssigned ?? 0}).`,
-      });
-    } catch (err: any) {
-      setActionFeedback({
-        type: "error",
-        text: err?.message || "Errore durante l'invio del coupon promo.",
-      });
-    } finally {
-      setBroadcastingId(null);
-    }
-  };
+    },
+    [broadcastingId]
+  );
 
   const getSourceLabel = (s: CouponSource) => {
     if (s === "REWARD_STORE") return "Mini-Market Punti";
@@ -182,10 +332,11 @@ export function CouponTemplatesManager({
         <div
           role={actionFeedback.type === "error" ? "alert" : "status"}
           className={styles.noteBox}
-          style={{
-            marginBottom: "1rem",
-            borderColor: actionFeedback.type === "error" ? "#ef4444" : "#22c55e",
-          }}
+          style={
+            actionFeedback.type === "error"
+              ? FEEDBACK_ERROR_STYLE
+              : FEEDBACK_SUCCESS_STYLE
+          }
         >
           {actionFeedback.text}
         </div>
@@ -196,40 +347,41 @@ export function CouponTemplatesManager({
           <span className={styles.kicker}>Buoni ordine in Euro (€)</span>
           <h2 className="sectionTitle">Nuovo modello di Coupon</h2>
 
-          <form onSubmit={handleSubmit} className="form">
+          <form onSubmit={(e) => void handleSubmit(e)} className="form">
             <div>
-              <label className="label">Come lo ottiene il cliente?</label>
+              <span className="label">Come lo ottiene il cliente?</span>
               <div className={styles.grid3}>
-                {(
-                  [
-                    { id: "REWARD_STORE", title: "Mini-Market Punti", sub: "Scambia punti fedeltà" },
-                    { id: "RE_ENGAGEMENT", title: "Re-engagement", sub: "Inviato a chi non ordina" },
-                    { id: "PROMO", title: "Promo / Evento", sub: "Assegnato per campagne" },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setSource(opt.id)}
-                    className={`${styles.pill} ${source === opt.id ? styles.pillActive : ""}`}
-                    style={{ textAlign: "left", padding: "0.75rem" }}
-                  >
-                    <div className="font-bold">{opt.title}</div>
-                    <div className="subtitle" style={{ fontSize: "0.75rem", marginTop: "0.2rem" }}>
-                      {opt.sub}
-                    </div>
-                  </button>
-                ))}
+                {SOURCE_OPTIONS.map((opt) => {
+                  const selected = source === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setSource(opt.id)}
+                      className={`${styles.pill} ${selected ? styles.pillActive : ""}`}
+                      style={SOURCE_BTN_STYLE}
+                    >
+                      <div className="font-bold">{opt.title}</div>
+                      <div className="subtitle" style={SOURCE_SUB_STYLE}>
+                        {opt.sub}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             <div className={styles.grid2}>
               <div>
-                <label className="label">Titolo Coupon *</label>
+                <label htmlFor={titleId} className="label">
+                  Titolo Coupon *
+                </label>
                 <input
+                  id={titleId}
                   type="text"
                   className="input"
-                  style={{ maxWidth: "260px" }}
+                  style={TITLE_INPUT_STYLE}
                   placeholder="Es. Buono 5€ sulla tua prossima cena"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
@@ -238,11 +390,14 @@ export function CouponTemplatesManager({
               </div>
 
               <div>
-                <label className="label">Descrizione breve</label>
+                <label htmlFor={descriptionId} className="label">
+                  Descrizione breve
+                </label>
                 <input
+                  id={descriptionId}
                   type="text"
                   className="input"
-                  style={{ maxWidth: "260px" }}
+                  style={DESC_INPUT_STYLE}
                   placeholder="Es. Valido su tutto il carrello"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -251,80 +406,92 @@ export function CouponTemplatesManager({
             </div>
 
             <div>
-              <label className="label">Valore del buono (€): -{discountAmount.toFixed(2)} €</label>
+              <label htmlFor={discountAmountId} className="label">
+                Valore del buono (€): -{discountAmount.toFixed(2)} €
+              </label>
               <div className={styles.pillsRow}>
-                {EURO_PRESETS.map((eur) => (
-                  <button
-                    key={eur}
-                    type="button"
-                    onClick={() => setDiscountAmount(eur)}
-                    className={`${styles.pill} ${discountAmount === eur ? styles.pillActive : ""}`}
-                  >
-                    -{eur} €
-                  </button>
-                ))}
+                {EURO_PRESETS.map((eur) => {
+                  const active = discountAmount === eur;
+                  return (
+                    <button
+                      key={eur}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setDiscountAmount(eur)}
+                      className={`${styles.pill} ${active ? styles.pillActive : ""}`}
+                    >
+                      -{eur} €
+                    </button>
+                  );
+                })}
                 <input
+                  id={discountAmountId}
                   type="number"
                   min={1}
                   step={0.5}
                   className="input"
-                  style={{ width: "90px" }}
+                  style={EURO_INPUT_STYLE}
                   value={Number.isNaN(discountAmount) ? "" : discountAmount}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    setDiscountAmount(Number.isNaN(val) ? 0 : val);
-                  }}
+                  onChange={(e) =>
+                    setDiscountAmount(parseNumberInput(e.target.value))
+                  }
                 />
               </div>
             </div>
 
             <div className={styles.grid2}>
               <div>
-                <label className="label">Spesa minima carrello (€)</label>
+                <label htmlFor={minOrderAmountId} className="label">
+                  Spesa minima carrello (€)
+                </label>
                 <input
+                  id={minOrderAmountId}
                   type="number"
                   min={0}
                   step={1}
                   className="input"
-                  style={{ maxWidth: "140px" }}
+                  style={SMALL_NUM_INPUT_STYLE}
                   value={Number.isNaN(minOrderAmount) ? "" : minOrderAmount}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    setMinOrderAmount(Number.isNaN(val) ? 0 : val);
-                  }}
+                  onChange={(e) =>
+                    setMinOrderAmount(parseNumberInput(e.target.value))
+                  }
                 />
               </div>
 
               <div>
-                <label className="label">Validità dal riscatto (giorni)</label>
+                <label htmlFor={validityDaysId} className="label">
+                  Validità dal riscatto (giorni)
+                </label>
                 <input
+                  id={validityDaysId}
                   type="number"
                   min={1}
                   className="input"
-                  style={{ maxWidth: "140px" }}
+                  style={SMALL_NUM_INPUT_STYLE}
                   value={Number.isNaN(validityDays) ? "" : validityDays}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    setValidityDays(Number.isNaN(val) ? 0 : val);
-                  }}
+                  onChange={(e) =>
+                    setValidityDays(parseNumberInput(e.target.value))
+                  }
                 />
               </div>
             </div>
 
             {source === "REWARD_STORE" && (
               <div>
-                <label className="label">Costo nel Mini-Market (Punti Fedeltà)</label>
+                <label htmlFor={pointsCostId} className="label">
+                  Costo nel Mini-Market (Punti Fedeltà)
+                </label>
                 <input
+                  id={pointsCostId}
                   type="number"
                   min={10}
                   step={10}
                   className="input"
-                  style={{ maxWidth: "160px" }}
+                  style={POINTS_INPUT_STYLE}
                   value={Number.isNaN(pointsCost) ? "" : pointsCost}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    setPointsCost(Number.isNaN(val) ? 0 : val);
-                  }}
+                  onChange={(e) =>
+                    setPointsCost(parseNumberInput(e.target.value))
+                  }
                 />
               </div>
             )}
@@ -332,37 +499,46 @@ export function CouponTemplatesManager({
             {source === "RE_ENGAGEMENT" && (
               <div className={styles.grid2}>
                 <div>
-                  <label className="label">Invia dopo X giorni senza ordini</label>
+                  <label htmlFor={inactiveDaysId} className="label">
+                    Invia dopo X giorni senza ordini
+                  </label>
                   <input
+                    id={inactiveDaysId}
                     type="number"
                     min={7}
                     className="input"
-                    style={{ maxWidth: "140px" }}
+                    style={SMALL_NUM_INPUT_STYLE}
                     value={Number.isNaN(inactiveDays) ? "" : inactiveDays}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      setInactiveDays(Number.isNaN(val) ? 0 : val);
-                    }}
+                    onChange={(e) =>
+                      setInactiveDays(parseNumberInput(e.target.value))
+                    }
                   />
                 </div>
                 <div>
-                  <label className="label">Cooldown anti-abuso (giorni)</label>
+                  <label htmlFor={cooldownDaysId} className="label">
+                    Cooldown anti-abuso (giorni)
+                  </label>
                   <input
+                    id={cooldownDaysId}
                     type="number"
                     min={30}
                     className="input"
-                    style={{ maxWidth: "140px" }}
+                    style={SMALL_NUM_INPUT_STYLE}
                     value={Number.isNaN(cooldownDays) ? "" : cooldownDays}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      setCooldownDays(Number.isNaN(val) ? 0 : val);
-                    }}
+                    onChange={(e) =>
+                      setCooldownDays(parseNumberInput(e.target.value))
+                    }
                   />
                 </div>
               </div>
             )}
 
-            <button type="submit" disabled={saving} className="submitButton">
+            <button
+              type="submit"
+              disabled={saving || !title.trim()}
+              aria-busy={saving}
+              className="submitButton"
+            >
               {saving ? "Salvataggio..." : "Crea modello coupon"}
             </button>
           </form>
@@ -370,7 +546,7 @@ export function CouponTemplatesManager({
 
         <aside className="card">
           <div className="flex-between flex-wrap gap-2">
-            <h3 className="cardTitle" style={{ marginBottom: 0 }}>
+            <h3 className="cardTitle" style={SIDE_TITLE_STYLE}>
               Coupon creati ({templates.length})
             </h3>
             <span className="badge">
@@ -378,16 +554,17 @@ export function CouponTemplatesManager({
             </span>
           </div>
 
-          <p className="subtitle" style={{ marginTop: "0.35rem" }}>
-            Visualizza e gestisci i modelli di coupon disponibili per punti, recupero o promo.
+          <p className="subtitle" style={SIDE_SUBTITLE_STYLE}>
+            Visualizza e gestisci i modelli di coupon disponibili per punti,
+            recupero o promo.
           </p>
 
-          <div style={{ marginTop: "0.75rem" }}>
+          <div style={REENGAGE_WRAP_STYLE}>
             <button
               type="button"
               className="buttonToggle"
               disabled={!hasActiveReEngagement || runningReEngagement}
-              onClick={handleRunReEngagement}
+              onClick={() => void handleRunReEngagement()}
             >
               {runningReEngagement
                 ? "Controllo inattività in corso..."
@@ -397,56 +574,77 @@ export function CouponTemplatesManager({
 
           {templates.length === 0 ? (
             <div className={styles.noteBox}>
-              Nessun modello coupon creato finora. Compila il form a sinistra per aggiungerne uno.
+              Nessun modello coupon creato finora. Compila il form a sinistra per
+              aggiungerne uno.
             </div>
           ) : (
             <div className={styles.sideList}>
               {templates.map((c) => {
                 const isBroadcasting = broadcastingId === c.id;
+                const isItemBusy = Boolean(busyIds[c.id]) || isBroadcasting;
                 return (
                   <div key={c.id} className={styles.compactCard}>
                     <div className="flex-between">
-                      <span className="badge">-{c.discountAmount.toFixed(2)} €</span>
-                      <span className={c.isActive ? "badgeAvailable" : "badgeOut"}>
+                      <span className="badge">
+                        -{c.discountAmount.toFixed(2)} €
+                      </span>
+                      <span
+                        className={c.isActive ? "badgeAvailable" : "badgeOut"}
+                      >
                         {c.isActive ? "Attivo" : "Spento"}
                       </span>
                     </div>
 
                     <div>
-                      <div className="font-bold" style={{ color: "#ffffff", fontSize: "0.95rem" }}>
+                      <div className="font-bold" style={ITEM_TITLE_STYLE}>
                         {c.title}
                       </div>
-                      <div className="subtitle" style={{ fontSize: "0.8rem", marginTop: "0.15rem" }}>
+                      <div className="subtitle" style={ITEM_SOURCE_STYLE}>
                         {getSourceLabel(c.source)}
                       </div>
                       {c.description && (
-                        <div className="subtitle" style={{ fontSize: "0.75rem", marginTop: "0.25rem" }}>
+                        <div className="subtitle" style={ITEM_DESC_STYLE}>
                           {c.description}
                         </div>
                       )}
                     </div>
 
-                    <div className={styles.tagsRow} style={{ marginTop: 0 }}>
-                      <span className={styles.tag}>Min. {c.minOrderAmount} €</span>
-                      <span className={styles.tag}>Dura {c.validityDays} gg</span>
+                    <div className={styles.tagsRow} style={TAGS_NO_MARGIN_STYLE}>
+                      <span className={styles.tag}>
+                        Min. {c.minOrderAmount} €
+                      </span>
+                      <span className={styles.tag}>
+                        Dura {c.validityDays} gg
+                      </span>
                       {c.source === "REWARD_STORE" && c.pointsCost && (
                         <span className={styles.tag}>{c.pointsCost} pt</span>
                       )}
                       {c.source === "RE_ENGAGEMENT" && c.inactiveDays && (
-                        <span className={styles.tag}>Dopo {c.inactiveDays} gg</span>
+                        <span className={styles.tag}>
+                          Dopo {c.inactiveDays} gg
+                        </span>
                       )}
                       {c.source === "RE_ENGAGEMENT" && c.cooldownDays && (
-                        <span className={styles.tag}>Cooldown {c.cooldownDays} gg</span>
+                        <span className={styles.tag}>
+                          Cooldown {c.cooldownDays} gg
+                        </span>
                       )}
                     </div>
 
-                    <div className={styles.itemFooter} style={{ paddingTop: "0.5rem" }}>
+                    <div
+                      className={styles.itemFooter}
+                      style={FOOTER_PADDING_STYLE}
+                    >
                       {c.source === "PROMO" && (
                         <button
                           type="button"
                           className="buttonToggle"
-                          disabled={!c.isActive || isBroadcasting || broadcastingId !== null}
-                          onClick={() => handleBroadcastPromo(c)}
+                          disabled={
+                            !c.isActive ||
+                            isBroadcasting ||
+                            broadcastingId !== null
+                          }
+                          onClick={() => void handleBroadcastPromo(c)}
                         >
                           {isBroadcasting ? "Invio..." : "Invia a tutti"}
                         </button>
@@ -454,14 +652,16 @@ export function CouponTemplatesManager({
                       <button
                         type="button"
                         className="buttonToggle"
-                        onClick={() => handleToggleItem(c)}
+                        disabled={isItemBusy}
+                        onClick={() => void handleToggleItem(c)}
                       >
                         {c.isActive ? "Disattiva" : "Attiva"}
                       </button>
                       <button
                         type="button"
                         className="buttonDanger"
-                        onClick={() => handleDeleteItem(c.id)}
+                        disabled={isItemBusy}
+                        onClick={() => void handleDeleteItem(c.id)}
                       >
                         Elimina
                       </button>
@@ -473,7 +673,8 @@ export function CouponTemplatesManager({
           )}
 
           <div className={styles.noteBox}>
-            Nel carrello il cliente potrà selezionare un solo coupon in euro per ordine.
+            Nel carrello il cliente potrà selezionare un solo coupon in euro per
+            ordine.
           </div>
         </aside>
       </div>

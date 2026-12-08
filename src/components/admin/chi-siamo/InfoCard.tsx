@@ -1,6 +1,7 @@
+//src/components/admin/chi-siamo/InfoCard.tsx
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useId, useCallback } from 'react';
 import styles from './AdminChiSiamo.module.css';
 
 interface Props {
@@ -18,6 +19,12 @@ interface Props {
   setQrCodeUrl?: (v: string) => void;
   showQrGenerator?: boolean;
 }
+
+const WRAPPER_STYLE: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '1.25rem',
+};
 
 function normalizeWebAppUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
@@ -42,6 +49,12 @@ export default function InfoAndHoursCard({
   setQrCodeUrl,
   showQrGenerator = true,
 }: Props) {
+  const nameId = useId();
+  const addressId = useId();
+  const phoneId = useId();
+  const emailId = useId();
+  const qrUrlId = useId();
+
   const [localWebAppUrl, setLocalWebAppUrl] = useState(webAppUrl);
   const [localQrCodeUrl, setLocalQrCodeUrl] = useState(qrCodeUrl);
   const [generatedUrl, setGeneratedUrl] = useState(webAppUrl);
@@ -51,21 +64,27 @@ export default function InfoAndHoursCard({
   const activeWebAppUrl = setWebAppUrl ? webAppUrl : localWebAppUrl;
   const activeQrCodeUrl = setQrCodeUrl ? qrCodeUrl : localQrCodeUrl;
 
-  const updateWebAppUrl = (value: string) => {
-    if (setWebAppUrl) {
-      setWebAppUrl(value);
-    } else {
-      setLocalWebAppUrl(value);
-    }
-  };
+  const updateWebAppUrl = useCallback(
+    (value: string) => {
+      if (setWebAppUrl) {
+        setWebAppUrl(value);
+      } else {
+        setLocalWebAppUrl(value);
+      }
+    },
+    [setWebAppUrl]
+  );
 
-  const updateQrCodeUrl = (value: string) => {
-    if (setQrCodeUrl) {
-      setQrCodeUrl(value);
-    } else {
-      setLocalQrCodeUrl(value);
-    }
-  };
+  const updateQrCodeUrl = useCallback(
+    (value: string) => {
+      if (setQrCodeUrl) {
+        setQrCodeUrl(value);
+      } else {
+        setLocalQrCodeUrl(value);
+      }
+    },
+    [setQrCodeUrl]
+  );
 
   useEffect(() => {
     let active = true;
@@ -85,17 +104,19 @@ export default function InfoAndHoursCard({
           updateQrCodeUrl(data.qrCodeUrl);
         }
       } catch (err) {
-        console.error('Errore caricamento /api/general:', err);
+        if (active) {
+          console.error('Errore caricamento /api/general:', err);
+        }
       }
     }
 
-    loadGeneralInfo();
+    void loadGeneralInfo();
     return () => {
       active = false;
     };
-  }, []);
+  }, [updateWebAppUrl, updateQrCodeUrl]);
 
-  const handleGenerateQr = async () => {
+  const handleGenerateQr = useCallback(async () => {
     const normalized = normalizeWebAppUrl(activeWebAppUrl);
     if (!normalized) return;
 
@@ -119,8 +140,8 @@ export default function InfoAndHoursCard({
       });
 
       const result = await res.json();
-      if (!res.ok || !result.success) {
-        throw new Error(result.error || 'Errore salvataggio');
+      if (!res.ok || !result?.success) {
+        throw new Error(result?.error || 'Errore salvataggio');
       }
 
       if (result.data?.qrCodeUrl) {
@@ -136,9 +157,17 @@ export default function InfoAndHoursCard({
     } finally {
       setIsSaving(false);
     }
-  };
+  }, [
+    activeWebAppUrl,
+    updateWebAppUrl,
+    restaurantName,
+    address,
+    phone,
+    email,
+    updateQrCodeUrl,
+  ]);
 
-  const handleDownloadQr = async () => {
+  const handleDownloadQr = useCallback(async () => {
     if (!activeQrCodeUrl) return;
     try {
       const res = await fetch(activeQrCodeUrl);
@@ -150,7 +179,7 @@ export default function InfoAndHoursCard({
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
       link.href = objectUrl;
-      link.download = `qr-${slug}.png`;
+      link.download = `qr-${slug || 'pizzeria'}.png`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -158,17 +187,20 @@ export default function InfoAndHoursCard({
     } catch {
       window.open(activeQrCodeUrl, '_blank', 'noopener,noreferrer');
     }
-  };
+  }, [activeQrCodeUrl, restaurantName]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div style={WRAPPER_STYLE}>
       {/* Blocco 1: Informazioni del Locale */}
       <div className="cardBox">
         <h2 className="cardTitle">3. Informazioni del Locale</h2>
         <div className={styles.gridTwoCols}>
           <div>
-            <label className="label">Nome Attività</label>
+            <label htmlFor={nameId} className="label">
+              Nome Attività
+            </label>
             <input
+              id={nameId}
               type="text"
               value={restaurantName}
               onChange={(e) => setRestaurantName(e.target.value)}
@@ -176,8 +208,11 @@ export default function InfoAndHoursCard({
             />
           </div>
           <div>
-            <label className="label">Indirizzo</label>
+            <label htmlFor={addressId} className="label">
+              Indirizzo
+            </label>
             <input
+              id={addressId}
               type="text"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
@@ -185,8 +220,11 @@ export default function InfoAndHoursCard({
             />
           </div>
           <div>
-            <label className="label">Telefono</label>
+            <label htmlFor={phoneId} className="label">
+              Telefono
+            </label>
             <input
+              id={phoneId}
               type="text"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
@@ -194,8 +232,11 @@ export default function InfoAndHoursCard({
             />
           </div>
           <div>
-            <label className="label">Email</label>
+            <label htmlFor={emailId} className="label">
+              Email
+            </label>
             <input
+              id={emailId}
               type="text"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -212,8 +253,11 @@ export default function InfoAndHoursCard({
 
           <div className={styles.qrLinkRow}>
             <div className={styles.qrInputGroup}>
-              <label className="label">Link WebApp Pizzeria</label>
+              <label htmlFor={qrUrlId} className="label">
+                Link WebApp Pizzeria
+              </label>
               <input
+                id={qrUrlId}
                 type="text"
                 placeholder="ristorante.bluese.com"
                 value={activeWebAppUrl}
@@ -225,7 +269,7 @@ export default function InfoAndHoursCard({
             <button
               type="button"
               className={`button ${styles.qrGenerateButton}`}
-              onClick={handleGenerateQr}
+              onClick={() => void handleGenerateQr()}
               disabled={!activeWebAppUrl.trim() || isSaving}
             >
               {isSaving ? 'Salvataggio...' : 'Genera QR Code'}
@@ -233,7 +277,9 @@ export default function InfoAndHoursCard({
           </div>
 
           {statusMessage && (
-            <span className={styles.qrTargetUrl}>{statusMessage}</span>
+            <span role="status" className={styles.qrTargetUrl}>
+              {statusMessage}
+            </span>
           )}
 
           {activeQrCodeUrl && (
@@ -250,7 +296,7 @@ export default function InfoAndHoursCard({
                 <button
                   type="button"
                   className="buttonToggle"
-                  onClick={handleDownloadQr}
+                  onClick={() => void handleDownloadQr()}
                 >
                   Scarica QR Code
                 </button>

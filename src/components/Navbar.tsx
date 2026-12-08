@@ -1,258 +1,167 @@
 // components/Navbar.tsx
 'use client';
 
+import React from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { UserRole } from '../types';
 import styles from './Navbar.module.css';
 import LoginRegistrationBar from './LoginRegistrationBar';
 
+interface NavItem {
+  label: string;
+  href: string;
+}
+
+const DEV_ROLE_SWITCHES: { role: UserRole; label: string; path: string }[] = [
+  { role: 'cliente', label: 'CLIENTE', path: '/client' },
+  { role: 'pizzaiolo', label: 'PIZZAIOLO', path: '/pizzaiolo' },
+  { role: 'corriere', label: 'CORRIERE', path: '/corriere' },
+  { role: 'cameriere', label: 'CAMERIERE', path: '/cameriere' },
+  { role: 'gestore', label: 'GESTORE', path: '/gestore' },
+  { role: 'admin', label: 'ADMIN', path: '/admin' },
+];
+
+const STAFF_ROLES_WITHOUT_LOGO = new Set<UserRole>([
+  'admin',
+  'pizzaiolo',
+  'corriere',
+  'cameriere',
+]);
+
 export default function Navbar() {
   const { user, login } = useAuth();
   const router = useRouter();
+  const isDevBarVisible = process.env.NODE_ENV !== 'production';
 
-  // Funzione per switchare ruolo e pagina contemporaneamente
   const handleRoleSwitch = (role: UserRole, path: string) => {
-    login(role);          // Aggiorna lo stato globale dell'utente nel contesto
-    router.push(path);    // Sposta l'utente nella pagina specifica
+    login(role);
+    router.push(path);
   };
 
   const handleLogoClick = () => {
     if (!user) {
       router.push('/');
-    } else if (user.role === 'cliente') {
-      router.push('/client');
-    } else if (user.role === 'gestore') {
-      router.push('/gestore');
-    } else if (user.role === 'corriere') {
-      router.push('/corriere');
-    } else if (user.role === 'cameriere') {
-      router.push('/cameriere');
-    } else {
-      router.push('/'); // Fallback generale per altri ruoli
+      return;
+    }
+
+    switch (user.role) {
+      case 'cliente':
+        router.push('/client');
+        break;
+      case 'gestore':
+        router.push('/gestore');
+        break;
+      case 'corriere':
+        router.push('/corriere');
+        break;
+      case 'cameriere':
+        router.push('/cameriere');
+        break;
+      default:
+        router.push('/');
+        break;
     }
   };
 
+  const getRoleNavItems = (): NavItem[] => {
+    if (!user) {
+      return [
+        { label: 'Menu', href: '/' },
+        { label: 'Chi siamo', href: '/chi-siamo' },
+      ];
+    }
+
+    switch (user.role) {
+      case 'cliente':
+        return [
+          { label: 'Menu', href: '/client' },
+          { label: 'Chi siamo', href: '/chi-siamo' },
+          { label: 'I Miei Ordini', href: '/client/my-orders' },
+          { label: 'Il Mio Profilo', href: '/client/profilo' },
+        ];
+      case 'gestore':
+        return [
+          { label: 'Cassa e Sala', href: '/gestore' },
+          { label: 'Ingredienti & Consumi', href: '/gestore/gestione-ingredienti' },
+          { label: 'Open Tab', href: '/gestore/opentab' },
+        ];
+      case 'pizzaiolo':
+        return [{ label: 'KDS Cucina', href: '/pizzaiolo' }];
+      case 'corriere':
+        return [{ label: 'Dashboard Consegne (Rider)', href: '/corriere' }];
+      case 'cameriere':
+        return [
+          { label: 'Dashboard Sala (Tavoli)', href: '/cameriere' },
+          { label: '➕ Nuova Ordinazione Tavolo', href: '/cameriere/ordina' },
+        ];
+      case 'admin':
+        return [
+          { label: 'Gestione "Menu & Categorie"', href: '/admin' },
+          { label: 'Gestione "Chi siamo"', href: '/admin/chi-siamo' },
+          { label: 'Gestione "Configurazioni"', href: '/admin/settings' },
+          { label: 'Gestione Avanzata', href: '/admin/gestione-avanzata' },
+          { label: 'Promo & Fedeltà', href: '/admin/PromoEFedelta' },
+          { label: 'Gestione Staff', href: '/admin/staff' },
+          { label: 'Dati Proprietario', href: '/admin/owner-profile' },
+        ];
+      default:
+        return [];
+    }
+  };
+
+  const showLogo = !user || !STAFF_ROLES_WITHOUT_LOGO.has(user.role);
+  const navItems = getRoleNavItems();
+
   return (
     <header className={styles.navbarHeader}>
-      
-      {/* 1° RIGA: Barra di controllo ruoli (Dev Bar) */}
-      <nav className={styles.devBar}>
-        <div>
-          <span className={styles.devTitle}>
-            🛠️ Dev Bar (Ruoli)
-          </span>
-        </div>
+      {isDevBarVisible && (
+        <nav className={styles.devBar} aria-label="Dev Bar Ruoli">
+          <div>
+            <span className={styles.devTitle}>🛠️ Dev Bar (Ruoli)</span>
+          </div>
 
-        <div className={styles.devControlsContainer}>
-          <span className={styles.devRoleStatus}>
-            Ruolo attuale: <strong>{user?.role || 'nessuno'}</strong>
-          </span>
+          <div className={styles.devControlsContainer}>
+            <span className={styles.devRoleStatus}>
+              Ruolo attuale: <strong>{user?.role || 'nessuno'}</strong>
+            </span>
 
-          <button type="button" className={styles.devRoleBtn} onClick={() => handleRoleSwitch('cliente', '/client')}>
-            CLIENTE
-          </button>
-          <button type="button" className={styles.devRoleBtn} onClick={() => handleRoleSwitch('pizzaiolo', '/pizzaiolo')}>
-            PIZZAIOLO
-          </button>
-          <button type="button" className={styles.devRoleBtn} onClick={() => handleRoleSwitch('corriere', '/corriere')}>
-            CORRIERE
-          </button>
-          <button type="button" className={styles.devRoleBtn} onClick={() => handleRoleSwitch('cameriere', '/cameriere')}>
-            CAMERIERE
-          </button>
-          <button type="button" className={styles.devRoleBtn} onClick={() => handleRoleSwitch('gestore', '/gestore')}>
-            GESTORE
-          </button>
-          <button type="button" className={styles.devRoleBtn} onClick={() => handleRoleSwitch('admin', '/admin')}>
-            ADMIN
-          </button>
-        </div>
-      </nav>
+            {DEV_ROLE_SWITCHES.map((item) => (
+              <button
+                key={item.role}
+                type="button"
+                className={styles.devRoleBtn}
+                onClick={() => handleRoleSwitch(item.role, item.path)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </nav>
+      )}
 
-      {/* 2° RIGA: Barra Login / Registrazione / Stato Sessione */}
       <LoginRegistrationBar />
 
-      {/* 3° RIGA: Navbar Dinamica in base al ruolo */}
       <div className={styles.mainNav}>
-        {/* Lato Sinistro: Logo e Link dinamici */}
         <div className={styles.navLeftGroup}>
-          {(user?.role !== 'admin' && user?.role !== 'pizzaiolo' && user?.role !== 'corriere' && user?.role !== 'cameriere') && (
-            <span 
-              className={styles.logoText} 
-              onClick={handleLogoClick}
-            >
+          {showLogo && (
+            <button type="button" className={styles.logoText}>
               🍕 Pizzeria WebApp
-            </span>
+            </button>
           )}
 
-          {/* LINK PER CLIENTE O OSPITE */}
-          {(!user || user.role === 'cliente') && (
-            <>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push(user ? '/client' : '/')}
-              >
-                Menu
-              </button>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/chi-siamo')}
-              >
-                Chi siamo
-              </button>
-              {user?.role === 'cliente' && (
-                <>
-                  <button 
-                    type="button"
-                    className={styles.navLinkBtn}
-                    onClick={() => router.push('/client/my-orders')}
-                  >
-                    I Miei Ordini
-                  </button>
-                  <button 
-                    type="button"
-                    className={styles.navLinkBtn}
-                    onClick={() => router.push('/client/profilo')}
-                  >
-                    Il Mio Profilo
-                  </button>
-                </>
-              )}
-            </>
-          )}
-
-          {/* LINK PER IL GESTORE */}
-          {user?.role === 'gestore' && (
-            <>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/gestore')}
-              >
-                Cassa e Sala
-              </button>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/gestore/gestione-ingredienti')}
-              >
-                Ingredienti & Consumi
-              </button>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/gestore/opentab')}
-              >
-                Open Tab
-              </button>
-            </>
-          )}
-
-          {/* LINK PER IL PIZZAIOLO */}
-          {user?.role === 'pizzaiolo' && (
-            <>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/pizzaiolo')}
-              >
-                KDS Cucina
-              </button>
-            </>
-          )}
-
-          {/* LINK PER IL CORRIERE */}
-          {user?.role === 'corriere' && (
-            <>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/corriere')}
-              >
-                Dashboard Consegne (Rider)
-              </button>
-            </>
-          )}
-
-          {/* LINK PER IL CAMERIERE */}
-          {user?.role === 'cameriere' && (
-            <>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/cameriere')}
-              >
-                Dashboard Sala (Tavoli)
-              </button>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/cameriere/ordina')}
-              >
-                ➕ Nuova Ordinazione Tavolo
-              </button>
-            </>
-          )}
-
-          {/* LINK PER L'ADMIN */}
-          {user?.role === 'admin' && (
-            <>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/admin')}
-              >
-                Gestione &quot;Menu &amp; Categorie&quot;
-              </button>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/admin/chi-siamo')}
-              >
-                Gestione &quot;Chi siamo&quot;
-              </button>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/admin/settings')}
-              >
-                Gestione &quot;Configurazioni&quot;
-              </button>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/admin/gestione-avanzata')}
-              >
-                Gestione Avanzata
-              </button>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/admin/PromoEFedelta')}
-              >
-                Promo & Fedeltà
-              </button>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/admin/staff')}
-              >
-                Gestione Staff
-              </button>
-              <button 
-                type="button"
-                className={styles.navLinkBtn}
-                onClick={() => router.push('/admin/owner-profile')}
-              >
-                Dati Proprietario
-              </button>
-            </>
-          )}
+          {navItems.map((item) => (
+            <button
+              key={`${item.href}-${item.label}`}
+              type="button"
+              className={styles.navLinkBtn}
+              onClick={() => router.push(item.href)}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
-      </div>     
+      </div>
     </header>
   );
 }

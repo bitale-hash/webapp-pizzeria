@@ -229,7 +229,7 @@ export async function broadcastPromoCoupon(
       continue;
     }
 
-    await prisma.$transaction(async (tx) => {
+    const txOutcome = await prisma.$transaction(async (tx): Promise<"issued" | "skipped"> => {
       const doubleCheck = await tx.userCoupon.findFirst({
         where: {
           userId: client.id,
@@ -241,8 +241,7 @@ export async function broadcastPromoCoupon(
         select: { id: true },
       });
       if (doubleCheck) {
-        skippedAlreadyAssigned += 1;
-        return;
+        return "skipped";
       }
 
       await createCouponWithUniqueCode(tx, {
@@ -253,8 +252,14 @@ export async function broadcastPromoCoupon(
         minOrderAmount: tpl.minOrderAmount,
         expiresAt,
       });
-      issuedCount += 1;
+      return "issued";
     });
+
+    if (txOutcome === "skipped") {
+      skippedAlreadyAssigned += 1;
+    } else {
+      issuedCount += 1;
+    }
   }
 
   return {

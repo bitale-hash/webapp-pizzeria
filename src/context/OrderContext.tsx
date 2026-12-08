@@ -1,13 +1,35 @@
 // src/context/OrderContext.tsx
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from 'react';
+
+export interface OrderItem {
+  id?: string | number;
+  productId?: number;
+  name: string;
+  quantity: number;
+  unitPrice?: number;
+  selectedExtras?: string[];
+  notes?: string | null;
+}
 
 export interface KdsOrder {
-  id: string; 
+  id: string;
   customerName: string;
-  items: any[];
-  status: 'pending' | 'preparing' | 'baking' | 'ready' | 'delivering' | 'completed';
+  items: OrderItem[];
+  status:
+    | 'pending'
+    | 'preparing'
+    | 'baking'
+    | 'ready'
+    | 'delivering'
+    | 'completed';
   time: string;
   totalPrice: number;
   pickupTime: string;
@@ -27,68 +49,137 @@ interface OrderContextType {
   orders: KdsOrder[];
   completedOrders: KdsOrder[];
   ovensConfig: OvenCapacity[];
+  isLoading: boolean;
+  error: string | null;
   setOrders: React.Dispatch<React.SetStateAction<KdsOrder[]>>;
   setCompletedOrders: React.Dispatch<React.SetStateAction<KdsOrder[]>>;
-  advanceOrderStatus: (id: string, targetStatus?: KdsOrder['status']) => Promise<void>;
+  advanceOrderStatus: (
+    id: string,
+    targetStatus?: KdsOrder['status']
+  ) => Promise<void>;
   generateDailyOrderId: () => string;
   fetchOrders: () => Promise<void>;
 }
 
 const OrderContext = createContext<OrderContextType | undefined>(undefined);
 
+function parseOvensFromSettings(
+  settings: Record<string, unknown>
+): OvenCapacity[] {
+  const loadedOvens: OvenCapacity[] = [];
+
+  for (const key of Object.keys(settings)) {
+    if (!key.startsWith('oven_')) continue;
+    const rawCap = settings[key];
+    const capacity = Number(rawCap);
+    if (!Number.isFinite(capacity) || capacity <= 0) continue;
+
+    const suffix = key.slice('oven_'.length).trim();
+    loadedOvens.push({
+      id: key,
+      name: suffix ? `Forno ${suffix}` : 'Forno',
+      capacity,
+    });
+  }
+
+  return loadedOvens;
+}
+
 export const OrderProvider = ({ children }: { children: React.ReactNode }) => {
   const [orders, setOrders] = useState<KdsOrder[]>([]);
   const [completedOrders, setCompletedOrders] = useState<KdsOrder[]>([]);
-  
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
   const [ovensConfig, setOvensConfig] = useState<OvenCapacity[]>([
-    { id: 'oven_1', name: 'Forno 1', capacity: 10 }
+    { id: 'oven_1', name: 'Forno 1', capacity: 10 },
   ]);
 
-  // 🚀 Recupera gli ordini dal DB e li smista in base a 'completed'
   const fetchOrders = useCallback(async () => {
     try {
-      const res = await fetch('/api/orders');
-      const data = await res.json();
-      if (data.success && data.orders) {
-        // Ordini in lavorazione/attivi (tutti tranne 'completed')
-        const active = data.orders.filter((o: KdsOrder) => o.status !== 'completed');
-        // Storico ordini conclusi ('completed')
-        const completed = data.orders.filter((o: KdsOrder) => o.status === 'completed');
-        
+      const res = await fetch('/api/orders', { cache: 'no-store' });
+      const data: unknown = await res.json().catch(() => null);
+
+      if (
+        !res.ok ||
+        typeof data !== 'object' ||
+        data === null ||
+        (data as { success?: boolean }).success === false
+      ) {
+        const msg =
+          typeof data === 'object' &&
+          data !== null &&
+          typeof (data as { error?: unknown }).error === 'string'
+            ? (data as { error: string }).error
+            : 'Errore caricamento ordini dal database';
+        setError(msg);
+        return;
+      }
+
+      const list = (data as { orders?: unknown }).orders;
+      if (Array.isArray(list)) {
+        const typedOrders = list as KdsOrder[];
+        const active = typedOrders.filter((o) => o.status !== 'completed');
+        const completed = typedOrders.filter((o) => o.status === 'completed');
+
         setOrders(active);
         setCompletedOrders(completed);
       }
-    } catch (err) {
-      console.error("❌ Errore caricamento ordini dal database:", err);
+      setError(null);
+    } catch (err: unknown) {
+      console.error('Errore caricamento ordini dal database:', err);
+      setError('Errore di rete nel caricamento degli ordini');
     }
   }, []);
 
   useEffect(() => {
-    fetch('/api/settings')
-      .then(res => res.json())
-      .then(data => {
-        if (data.success && data.settings) {
-          const settings = data.settings;
-          const loadedOvens: OvenCapacity[] = [];
-          
-          Object.keys(settings).forEach(key => {
-            if (key.startsWith('oven_')) {
-              loadedOvens.push({
-                id: key,
-                name: key.replace('oven_', 'Forno '),
-                capacity: Number(settings[key])
-              });
-            }
-          });
+    let active = true;
 
-          if (loadedOvens.length > 0) {
-            setOvensConfig(loadedOvens);
+    const loadInitial = async () => {
+      setIsLoading(true);
+      try {
+        const [settingsRes] = await Promise.all([
+          fetch('/api/settings', { cache: 'no-store' }).catch(() => null),
+          fetchOrders(),
+        ]);
+
+        if (settingsRes && settingsRes.ok) {
+          const settingsData: unknown = await settingsRes
+            .json()
+            .catch(() => null);
+          if (
+            active &&
+            typeof settingsData === 'object' &&
+            settingsData !== null &&
+            (settingsData as { success?: boolean }).success !== false
+          ) {
+            const rawSettings = (settingsData as { settings?: unknown })
+              .settings;
+            if (
+              typeof rawSettings === 'object' &&
+              rawSettings !== null &&
+              !Array.isArray(rawSettings)
+            ) {
+              const parsedOvens = parseOvensFromSettings(
+                rawSettings as Record<string, unknown>
+              );
+              if (parsedOvens.length > 0) {
+                setOvensConfig(parsedOvens);
+              }
+            }
           }
         }
-      })
-      .catch(err => console.error("Errore caricamento forni nel contesto ordini:", err));
+      } catch (err: unknown) {
+        console.error('Errore caricamento forni nel contesto ordini:', err);
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
 
-    fetchOrders();
+    loadInitial();
+    return () => {
+      active = false;
+    };
   }, [fetchOrders]);
 
   const generateDailyOrderId = () => {
@@ -103,7 +194,8 @@ export const OrderProvider = ({ children }: { children: React.ReactNode }) => {
       hour12: false,
     }).formatToParts(now);
 
-    const getPart = (type: string) => parts.find((p) => p.type === type)?.value || '00';
+    const getPart = (type: string) =>
+      parts.find((p) => p.type === type)?.value || '00';
 
     const year = getPart('year');
     const month = getPart('month');
@@ -113,7 +205,14 @@ export const OrderProvider = ({ children }: { children: React.ReactNode }) => {
 
     const todayKey = `${year}${month}${day}`;
     const storedDate = localStorage.getItem('order_date_key');
-    let currentCounter = parseInt(localStorage.getItem('order_daily_counter') || '0', 10);
+    let currentCounter = parseInt(
+      localStorage.getItem('order_daily_counter') || '0',
+      10
+    );
+
+    if (Number.isNaN(currentCounter) || currentCounter < 0) {
+      currentCounter = 0;
+    }
 
     if (storedDate !== todayKey) {
       currentCounter = 0;
@@ -126,21 +225,27 @@ export const OrderProvider = ({ children }: { children: React.ReactNode }) => {
     return `${todayKey}-${hours}${minutes}-${currentCounter}`;
   };
 
-  const advanceOrderStatus = async (id: string, targetStatus?: KdsOrder['status']) => {
-    const orderToUpdate = [...orders, ...completedOrders].find(o => o.id === id);
+  const advanceOrderStatus = async (
+    id: string,
+    targetStatus?: KdsOrder['status']
+  ) => {
+    const orderToUpdate = [...orders, ...completedOrders].find(
+      (o) => o.id === id
+    );
     if (!orderToUpdate) return;
 
     let nextStatus: KdsOrder['status'] = targetStatus || orderToUpdate.status;
 
-    // Logica automatica di avanzamento in base allo stato attuale e al tipo di ordine
     if (!targetStatus) {
       if (orderToUpdate.status === 'pending') {
         nextStatus = 'preparing';
       } else if (orderToUpdate.status === 'preparing') {
         nextStatus = 'baking';
       } else if (orderToUpdate.status === 'baking') {
-        // Se è un ordine da cassa va direttamente a completed, altrimenti a ready per corriere/sala
-        if (orderToUpdate.orderType === 'counter' || orderToUpdate.orderType === 'pickup') {
+        if (
+          orderToUpdate.orderType === 'counter' ||
+          orderToUpdate.orderType === 'pickup'
+        ) {
           nextStatus = 'completed';
         } else {
           nextStatus = 'ready';
@@ -156,47 +261,73 @@ export const OrderProvider = ({ children }: { children: React.ReactNode }) => {
       }
     }
 
-    // Aggiornamento sul backend tramite API PATCH
     try {
       const res = await fetch(`/api/orders/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus })
+        body: JSON.stringify({ status: nextStatus }),
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        console.error("❌ Errore aggiornamento stato nel DB:", data.error);
+      const data: unknown = await res.json().catch(() => null);
+      const isOk =
+        res.ok &&
+        typeof data === 'object' &&
+        data !== null &&
+        (data as { success?: boolean }).success !== false;
+
+      if (!isOk) {
+        const errMsg =
+          typeof data === 'object' &&
+          data !== null &&
+          typeof (data as { error?: unknown }).error === 'string'
+            ? (data as { error: string }).error
+            : 'Errore aggiornamento stato nel DB';
+        console.error('Errore aggiornamento stato nel DB:', errMsg);
+        setError(errMsg);
         return;
       }
-    } catch (e) {
-      console.error("❌ Errore di rete aggiornamento stato ordine sul DB:", e);
+    } catch (e: unknown) {
+      console.error('Errore di rete aggiornamento stato ordine sul DB:', e);
+      setError("Errore di rete nell'aggiornamento dello stato ordine");
       return;
     }
 
-    // Se l'ordine raggiunge lo stato 'completed', viene spostato nello storico
+    setError(null);
+
     if (nextStatus === 'completed') {
-      const finishedOrder = { ...orderToUpdate, status: 'completed' as const };
-      setCompletedOrders(prevCompleted => [finishedOrder, ...prevCompleted.filter(o => o.id !== id)]);
-      setOrders(prevOrders => prevOrders.filter(o => o.id !== id));
+      const finishedOrder: KdsOrder = {
+        ...orderToUpdate,
+        status: 'completed',
+      };
+      setCompletedOrders((prevCompleted) => [
+        finishedOrder,
+        ...prevCompleted.filter((o) => o.id !== id),
+      ]);
+      setOrders((prevOrders) => prevOrders.filter((o) => o.id !== id));
     } else {
-      setOrders(prevOrders => prevOrders.map(order => 
-        order.id === id ? { ...order, status: nextStatus } : order
-      ));
+      setOrders((prevOrders) =>
+        prevOrders.map((order) =>
+          order.id === id ? { ...order, status: nextStatus } : order
+        )
+      );
     }
   };
 
   return (
-    <OrderContext.Provider value={{
-      orders,
-      completedOrders,
-      ovensConfig,
-      setOrders,
-      setCompletedOrders,
-      advanceOrderStatus,
-      generateDailyOrderId,
-      fetchOrders
-    }}>
+    <OrderContext.Provider
+      value={{
+        orders,
+        completedOrders,
+        ovensConfig,
+        isLoading,
+        error,
+        setOrders,
+        setCompletedOrders,
+        advanceOrderStatus,
+        generateDailyOrderId,
+        fetchOrders,
+      }}
+    >
       {children}
     </OrderContext.Provider>
   );
@@ -205,7 +336,9 @@ export const OrderProvider = ({ children }: { children: React.ReactNode }) => {
 export const useOrders = () => {
   const context = useContext(OrderContext);
   if (!context) {
-    throw new Error('useOrders deve essere usato all\'interno di un OrderProvider');
+    throw new Error(
+      'useOrders deve essere usato all\'interno di un OrderProvider'
+    );
   }
   return context;
 };

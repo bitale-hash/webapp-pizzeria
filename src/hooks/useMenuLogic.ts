@@ -1,3 +1,5 @@
+//src/hooks/useMenuLogic
+
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePizzeria, MenuItem } from '../context/PizzeriaContext';
@@ -98,12 +100,15 @@ export function useMenuLogic() {
     return map;
   }, [ingredients]);
 
-  // Prodotti divisi per categoria con controllo stock
+  // Prodotti divisi per categoria con controllo stock 
   const productsByCategory = useMemo(() => {
     const map: { [key: string]: MenuItem[] } = {};
     categories.forEach((cat) => {
       map[cat.slug] = menu.filter((prod) => {
         if (prod.category !== cat.slug) return false;
+        if (typeof isProductAvailable === 'function' && !isProductAvailable(prod)) {
+          return false;
+        }
         if (!prod.ingredientIds || prod.ingredientIds.length === 0) return true;
 
         const allIngredientsInStock = prod.ingredientIds.every((ingId) => {
@@ -117,7 +122,7 @@ export function useMenuLogic() {
       });
     });
     return map;
-  }, [categories, menu, ingredientsMap]);
+  }, [categories, menu, ingredientsMap, isProductAvailable]);
 
   useEffect(() => {
     if (availablePickupSlots && availablePickupSlots.length > 0) {

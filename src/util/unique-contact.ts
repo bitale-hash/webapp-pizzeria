@@ -1,3 +1,4 @@
+//util/unique-contact
 import { NextResponse } from "next/server";
 import { prisma } from "../lib/prisma";
 
@@ -5,10 +6,59 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+/**
+ * Normalizza un numero di telefono verso il formato canonico italiano (+39...)
+ * quando il numero è locale o prefissato con 0039/+39.
+ * Altri prefissi internazionali (es. +41..., +49...) vengono mantenuti con il loro +.
+ */
 export function normalizePhone(phone: string | null | undefined): string | null {
   if (!phone) return null;
-  const cleaned = phone.trim().replace(/[\s()-]/g, "");
-  return cleaned.length > 0 ? cleaned : null;
+
+  let cleaned = phone.trim().replace(/[\s().-]/g, "");
+  if (!cleaned) return null;
+
+  if (cleaned.startsWith("00")) {
+    cleaned = `+${cleaned.slice(2)}`;
+  }
+
+  if (cleaned.startsWith("+")) {
+    // Mantiene '+' solo all'inizio e rimuove eventuali caratteri non numerici residui
+    cleaned = `+${cleaned.slice(1).replace(/\D/g, "")}`;
+    return cleaned.length > 1 ? cleaned : null;
+  }
+
+  const digitsOnly = cleaned.replace(/\D/g, "");
+  if (!digitsOnly) return null;
+
+  // Se inizia già con 39 ed ha lunghezza compatibile con +39 + numero (es. 393331234567)
+  if (digitsOnly.startsWith("39") && digitsOnly.length >= 11) {
+    return `+${digitsOnly}`;
+  }
+
+  // Numero italiano standard (cellulare o fisso) senza prefisso internazionale
+  return `+39${digitsOnly}`;
+}
+
+/**
+ * Restituisce le varianti equivalenti per intercettare eventuali record già presenti
+ * a DB salvati in formati diversi (es. "+393331234567", "3331234567", "00393331234567").
+ */
+export function getPhoneLookupVariants(phone: string | null | undefined): string[] {
+  const normalized = normalizePhone(phone);
+  if (!normalized) return [];
+
+  const variants = new Set<string>([normalized]);
+
+  if (normalized.startsWith("+39")) {
+    const localNumber = normalized.slice(3);
+    if (localNumber) {
+      variants.add(localNumber);
+      variants.add(`39${localNumber}`);
+      variants.add(`0039${localNumber}`);
+    }
+  }
+
+  return Array.from(variants);
 }
 
 /**
@@ -21,7 +71,7 @@ export async function checkDuplicateContact(params: {
   excludeUserId?: string;
 }): Promise<{ field: "email" | "phone"; message: string } | null> {
   const normalizedEmail = params.email ? normalizeEmail(params.email) : null;
-  const normalizedPhone = normalizePhone(params.phone);
+  const phoneVariants = getPhoneLookupVariants(params.phone);
 
   if (normalizedEmail) {
     const existingEmail = await prisma.user.findFirst({
@@ -39,10 +89,10 @@ export async function checkDuplicateContact(params: {
     }
   }
 
-  if (normalizedPhone) {
+  if (phoneVariants.length > 0) {
     const existingPhone = await prisma.user.findFirst({
       where: {
-        phone: normalizedPhone,
+        phone: { in: phoneVariants },
         ...(params.excludeUserId ? { id: { not: params.excludeUserId } } : {}),
       },
       select: { id: true },

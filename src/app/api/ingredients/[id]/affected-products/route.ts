@@ -2,17 +2,33 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '../../../../../lib/prisma';
+import { requireApiRole } from '../../../../../lib/auth';
 
-const ingredientIdSchema = z.coerce
-  .number()
-  .int('ID ingrediente non valido')
-  .positive('ID ingrediente non valido');
+const ingredientIdSchema = z
+  .string()
+  .trim()
+  .min(1, 'ID ingrediente non valido')
+  .regex(/^\d+$/, 'ID ingrediente non valido')
+  .transform((val) => Number(val))
+  .refine(
+    (n) => Number.isSafeInteger(n) && n > 0,
+    'ID ingrediente non valido'
+  );
 
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+
   try {
+    const { errorResponse } = await requireApiRole([
+      'admin',
+      'gestore',
+      'pizzaiolo',
+    ]);
+    if (errorResponse) return errorResponse;
+
     const resolvedParams = await params;
     const parsedId = ingredientIdSchema.safeParse(resolvedParams.id);
 
@@ -21,9 +37,10 @@ export async function GET(
         {
           success: false,
           products: [],
-          error: parsedId.error.issues[0]?.message || 'ID ingrediente non valido',
+          error:
+            parsedId.error.issues[0]?.message || 'ID ingrediente non valido',
         },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -44,16 +61,27 @@ export async function GET(
       new Set(
         relations
           .map((rel) => rel.product?.name)
-          .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+          .filter(
+            (name): name is string =>
+              typeof name === 'string' && name.trim().length > 0
+          )
+          .map((name) => name.trim())
       )
-    );
+    ).sort((a, b) => a.localeCompare(b, 'it'));
 
-    return NextResponse.json({ success: true, products: productNames });
-  } catch (error) {
+    return NextResponse.json(
+      { success: true, products: productNames },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
     console.error('Errore recupero prodotti collegati:', error);
     return NextResponse.json(
-      { success: false, products: [], error: 'Errore recupero prodotti collegati' },
-      { status: 500 }
+      {
+        success: false,
+        products: [],
+        error: 'Errore recupero prodotti collegati',
+      },
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

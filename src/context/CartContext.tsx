@@ -1,8 +1,13 @@
-// context/CartContext.tsx
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { useOrders } from './OrderContext';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from 'react';
+import { useOrders, type OrderItem, type KdsOrder } from './OrderContext';
 import { usePizzeria } from './PizzeriaContext';
 
 export interface CartItem {
@@ -36,6 +41,25 @@ interface DaySchedule {
   dinnerClose: string;
 }
 
+interface DepartmentRecord {
+  id: number | string;
+  maxCapacity?: number;
+  max_capacity?: number;
+  fixedTimeMinutes?: number | null;
+  fixed_time_minutes?: number | null;
+}
+
+interface CalendarExceptionRecord {
+  date?: string;
+  isClosed?: boolean;
+  hasLunch?: boolean;
+  lunchOpen?: string;
+  lunchClose?: string;
+  hasDinner?: boolean;
+  dinnerOpen?: string;
+  dinnerClose?: string;
+}
+
 interface CartContextType {
   cart: CartItem[];
   addToCart: (item: Omit<CartItem, 'id'>) => void;
@@ -45,7 +69,7 @@ interface CartContextType {
   updateQuantity: (id: string, delta: number) => void;
   clearCart: () => void;
   totalPrice: number;
-  calculateFinalTotal: (orderType: string, covers: number) => Promise<number>; // 👈 Metodo per calcolare il totale con le tariffe
+  calculateFinalTotal: (orderType: string, covers: number) => Promise<number>;
   sendOrder: (
     customerName: string,
     selectedPickupTime?: string,
@@ -76,225 +100,316 @@ const DEFAULT_CHECKOUT_META: CheckoutOrderMeta = {
 };
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
-const DAYS_MAPPING = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
+const DAYS_MAPPING = [
+  'sunday',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+] as const;
 
-export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [checkoutMeta, setCheckoutMeta] = useState<CheckoutOrderMeta>(DEFAULT_CHECKOUT_META);
+  const [checkoutMeta, setCheckoutMeta] =
+    useState<CheckoutOrderMeta>(DEFAULT_CHECKOUT_META);
   const { generateDailyOrderId, orders, setOrders } = useOrders();
-  const { menu, categories, ingredients } = usePizzeria();
-  const [departments, setDepartments] = useState<any[]>([]);
+  const { menu, categories } = usePizzeria();
+  const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
   const [availablePickupSlots, setAvailablePickupSlots] = useState<string[]>([]);
   const [cartError, setCartError] = useState<string | null>(null);
 
   // Carica i reparti dinamici dal backend
   useEffect(() => {
-    fetch('/api/departments')
+    fetch('/api/departments', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
-        if (data.success && data.data) {
+        if (data.success && Array.isArray(data.data)) {
           setDepartments(data.data);
         }
       })
       .catch((err) => console.error('❌ Errore caricamento reparti:', err));
-  }, [orders]);
+  }, []);
 
-  const getItemDepartment = (
-    item: any
-  ): { deptId: string | number; maxCapacity: number; isIgnored: boolean; fixedTimeMinutes?: number } => {
-    // 🛡️ 1. Fallback di sicurezza se l'item è vuoto
-    if (!item) {
-      const defaultDept = departments[0] || { id: 1, maxCapacity: 10, fixedTimeMinutes: null };
-      const fixed = Number(defaultDept.fixedTimeMinutes ?? defaultDept.fixed_time_minutes ?? 0);
+  const getItemDepartment = useCallback(
+    (
+      item: any
+    ): {
+      deptId: string | number;
+      maxCapacity: number;
+      isIgnored: boolean;
+      fixedTimeMinutes?: number;
+    } => {
+      // 🛡️ 1. Fallback di sicurezza se l'item è vuoto
+      if (!item) {
+        const defaultDept = departments[0] || {
+          id: 1,
+          maxCapacity: 10,
+          fixedTimeMinutes: null,
+        };
+        const fixed = Number(
+          defaultDept.fixedTimeMinutes ?? defaultDept.fixed_time_minutes ?? 0
+        );
+        return {
+          deptId: defaultDept.id,
+          maxCapacity: Number(
+            defaultDept.maxCapacity ?? defaultDept.max_capacity ?? 10
+          ),
+          isIgnored: fixed > 0,
+          fixedTimeMinutes: fixed,
+        };
+      }
+
+      let catId = Number(
+        item.categoryId || item.category_id || item.product?.categoryId || 0
+      );
+      let deptId = Number(
+        item.departmentId ||
+          item.department_id ||
+          item.product?.category?.departmentId ||
+          0
+      );
+
+      // 🔗 2. Se manca la categoria o il reparto, risaliamo tramite il productId nel menu globale
+      if (
+        (!catId || isNaN(catId) || !deptId || isNaN(deptId)) &&
+        item.productId &&
+        menu.length > 0
+      ) {
+        const foundProduct = menu.find(
+          (p) => Number(p.id) === Number(item.productId)
+        );
+        if (foundProduct) {
+          catId = Number(foundProduct.categoryId || catId);
+        }
+      }
+
+      // 🔗 3. Se abbiamo il categoryId, cerchiamo la categoria per estrarre il department_id
+      if ((!deptId || isNaN(deptId)) && catId && categories.length > 0) {
+        const foundCat = categories.find(
+          (c) => Number(c.id) === Number(catId)
+        );
+        if (foundCat && foundCat.departmentId) {
+          deptId = Number(foundCat.departmentId);
+        }
+      }
+
+      // 🏭 4. Cerchiamo il reparto corrispondente nella tabella `production_departments`
+      let matchedDept = departments.find(
+        (d) => Number(d.id) === Number(deptId)
+      );
+
+      // 🛡️ 5. Fallback pulito se il reparto non viene trovato (es. database appena svuotato)
+      if (!matchedDept && departments.length > 0) {
+        matchedDept = departments[0];
+      }
+
+      const finalDeptId = matchedDept ? matchedDept.id : deptId || 1;
+      const maxCapacity = matchedDept
+        ? Number(matchedDept.maxCapacity ?? matchedDept.max_capacity ?? 10)
+        : 10;
+      const fixedTimeMinutes = matchedDept
+        ? Number(
+            matchedDept.fixedTimeMinutes ?? matchedDept.fixed_time_minutes ?? 0
+          )
+        : 0;
+      const isIgnored = fixedTimeMinutes > 0;
+
       return {
-        deptId: defaultDept.id,
-        maxCapacity: Number(defaultDept.maxCapacity ?? defaultDept.max_capacity ?? 10),
-        isIgnored: fixed > 0,
-        fixedTimeMinutes: fixed,
+        deptId: isIgnored ? 'bevande_ignored' : finalDeptId,
+        maxCapacity: isIgnored ? 1 : maxCapacity,
+        isIgnored,
+        fixedTimeMinutes,
       };
-    }
-
-    let catId = Number(item.categoryId || item.category_id || item.product?.categoryId || 0);
-    let deptId = Number(item.departmentId || item.department_id || item.product?.category?.departmentId || 0);
-
-    // 🔗 2. Se manca la categoria o il reparto, risaliamo tramite il productId nel menu globale
-    if ((!catId || isNaN(catId) || !deptId || isNaN(deptId)) && item.productId && menu.length > 0) {
-      const foundProduct = menu.find((p) => Number(p.id) === Number(item.productId));
-      if (foundProduct) {
-        catId = Number(foundProduct.categoryId || catId);
-      }
-    }
-
-    // 🔗 3. Se abbiamo il categoryId, cerchiamo la categoria per estrarre il department_id
-    if ((!deptId || isNaN(deptId)) && catId && categories.length > 0) {
-      const foundCat = categories.find((c) => Number(c.id) === Number(catId));
-      if (foundCat && foundCat.departmentId) {
-        deptId = Number(foundCat.departmentId);
-      }
-    }
-
-    // 🏭 4. Cerchiamo il reparto corrispondente nella tabella `production_departments`
-    let matchedDept = departments.find((d) => Number(d.id) === Number(deptId));
-
-    // 🛡️ 5. Fallback pulito se il reparto non viene trovato (es. database appena svuotato)
-    if (!matchedDept && departments.length > 0) {
-      matchedDept = departments[0]; // Prende il primo reparto disponibile (es. Pizze)
-    }
-
-    const finalDeptId = matchedDept ? matchedDept.id : deptId || 1;
-
-    // Legge max_capacity gestendo sia camelCase che snake_case
-    const maxCapacity = matchedDept ? Number(matchedDept.maxCapacity ?? matchedDept.max_capacity ?? 10) : 10;
-
-    // Legge fixed_time_minutes (es. Bevande e Dolci hanno un valore > 0, le Pizze ce l'hanno NULL)
-    const fixedTimeMinutes = matchedDept ? Number(matchedDept.fixedTimeMinutes ?? matchedDept.fixed_time_minutes ?? 0) : 0;
-
-    // Se ha un tempo fisso (> 0), significa che è un reparto da ignorare nei turni di cucina a capacità continua (es. Bevande)
-    const isIgnored = fixedTimeMinutes > 0;
-
-    return {
-      deptId: isIgnored ? 'bevande_ignored' : finalDeptId,
-      maxCapacity: isIgnored ? 1 : maxCapacity,
-      isIgnored,
-      fixedTimeMinutes,
-    };
-  };
+    },
+    [departments, menu, categories]
+  );
 
   const getItemQuantity = (item: any): number => {
     if (typeof item === 'string') {
       const match = item.match(/^(\d+)x/);
       return match ? parseInt(match[1], 10) : 1;
     }
-    return Number(item.quantity) || 1;
+    return Number(item?.quantity) || 1;
   };
 
-  const computePoolsSlotsState = (
-    currentOrders: any[],
-    extraCart?: CartItem[],
-    extraPickupTime?: string
-  ) => {
-    const poolsState: Record<string, Record<string, { occupate: number; libere: number }>> = {};
+  const computePoolsSlotsState = useCallback(
+    (
+      currentOrders: any[],
+      extraCart?: CartItem[],
+      extraPickupTime?: string
+    ) => {
+      const poolsState: Record<
+        string,
+        Record<string, { occupate: number; libere: number }>
+      > = {};
 
-    const getPoolSlot = (timeStr: string, deptKey: string, defaultCap: number = 10) => {
-      if (!poolsState[timeStr]) poolsState[timeStr] = {};
-      if (!poolsState[timeStr][deptKey]) {
-        const dept = departments.find((d) => String(d.id) === String(deptKey));
-        const maxCap = dept ? Number(dept.maxCapacity) || Number(dept.max_capacity) || defaultCap : defaultCap;
+      const getPoolSlot = (
+        timeStr: string,
+        deptKey: string,
+        defaultCap: number = 10
+      ) => {
+        if (!poolsState[timeStr]) poolsState[timeStr] = {};
+        if (!poolsState[timeStr][deptKey]) {
+          const dept = departments.find(
+            (d) => String(d.id) === String(deptKey)
+          );
+          const maxCap = dept
+            ? Number(dept.maxCapacity) ||
+              Number(dept.max_capacity) ||
+              defaultCap
+            : defaultCap;
 
-        poolsState[timeStr][deptKey] = {
-          occupate: 0,
-          libere: maxCap,
-        };
-      }
-      return poolsState[timeStr][deptKey];
-    };
+          poolsState[timeStr][deptKey] = {
+            occupate: 0,
+            libere: maxCap,
+          };
+        }
+        return poolsState[timeStr][deptKey];
+      };
 
-    const applyToPoolSlotLimited = (deptKey: string, maxCap: number, quantity: number, pickupSlot: string) => {
-      let remaining = quantity;
-      const [sh, sm] = pickupSlot.split(':').map(Number);
-      const targetMins = sh * 60 + sm;
-      const prevMins = targetMins - 15;
+      const applyToPoolSlotLimited = (
+        deptKey: string,
+        maxCap: number,
+        quantity: number,
+        pickupSlot: string
+      ) => {
+        let remaining = quantity;
+        const [sh, sm] = pickupSlot.split(':').map(Number);
+        const targetMins = sh * 60 + sm;
+        const prevMins = targetMins - 15;
 
-      const slotsToCheck = [targetMins];
-      if (prevMins >= 0) slotsToCheck.push(prevMins);
+        const slotsToCheck = [targetMins];
+        if (prevMins >= 0) slotsToCheck.push(prevMins);
 
-      for (const mins of slotsToCheck) {
-        if (remaining <= 0) break;
-        const h = Math.floor(mins / 60) % 24;
-        const m = mins % 60;
-        const timeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        for (const mins of slotsToCheck) {
+          if (remaining <= 0) break;
+          const h = Math.floor(mins / 60) % 24;
+          const m = mins % 60;
+          const timeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(
+            2,
+            '0'
+          )}`;
 
-        const slot = getPoolSlot(timeStr, deptKey, maxCap);
-        const libereArray = slot.libere;
+          const slot = getPoolSlot(timeStr, deptKey, maxCap);
+          const libereArray = slot.libere;
 
-        if (libereArray >= remaining) {
-          slot.occupate += remaining;
-          slot.libere -= remaining;
-          remaining = 0;
-        } else {
-          const spaceToTake = libereArray;
-          if (spaceToTake > 0) {
-            slot.libere = 0;
-            slot.occupate += spaceToTake;
-            remaining -= spaceToTake;
+          if (libereArray >= remaining) {
+            slot.occupate += remaining;
+            slot.libere -= remaining;
+            remaining = 0;
+          } else {
+            const spaceToTake = libereArray;
+            if (spaceToTake > 0) {
+              slot.libere = 0;
+              slot.occupate += spaceToTake;
+              remaining -= spaceToTake;
+            }
           }
         }
-      }
-    };
+      };
 
-    const chronologicalOrders = [...currentOrders].reverse();
-    chronologicalOrders.forEach((order) => {
-      const orderItems = Array.isArray(order.items) ? order.items : [];
-      orderItems.forEach((item: any) => {
-        const { deptId, maxCapacity, isIgnored } = getItemDepartment(item);
-        if (!isIgnored) {
-          const qty = getItemQuantity(item);
-          if (order.pickupTime) {
-            applyToPoolSlotLimited(String(deptId), maxCapacity, qty, order.pickupTime);
+      const chronologicalOrders = [...currentOrders].reverse();
+      chronologicalOrders.forEach((order) => {
+        const orderItems = Array.isArray(order.items) ? order.items : [];
+        orderItems.forEach((item: any) => {
+          const { deptId, maxCapacity, isIgnored } = getItemDepartment(item);
+          if (!isIgnored) {
+            const qty = getItemQuantity(item);
+            if (order.pickupTime) {
+              applyToPoolSlotLimited(
+                String(deptId),
+                maxCapacity,
+                qty,
+                order.pickupTime
+              );
+            }
           }
-        }
+        });
       });
-    });
 
-    if (extraCart && extraCart.length > 0 && extraPickupTime) {
+      if (extraCart && extraCart.length > 0 && extraPickupTime) {
+        const cartByDept: Record<string, { qty: number; maxCap: number }> = {};
+        extraCart.forEach((item) => {
+          const { deptId, maxCapacity, isIgnored } = getItemDepartment(item);
+          if (!isIgnored) {
+            const key = String(deptId);
+            if (!cartByDept[key])
+              cartByDept[key] = { qty: 0, maxCap: maxCapacity };
+            cartByDept[key].qty += item.quantity;
+          }
+        });
+
+        Object.entries(cartByDept).forEach(([deptKey, data]) => {
+          if (data.qty > 0) {
+            applyToPoolSlotLimited(
+              deptKey,
+              data.maxCap,
+              data.qty,
+              extraPickupTime
+            );
+          }
+        });
+      }
+
+      return poolsState;
+    },
+    [departments, getItemDepartment]
+  );
+
+  const canCartFitAtSlot = useCallback(
+    (currentOrders: any[], cartItems: CartItem[], targetSlot: string) => {
       const cartByDept: Record<string, { qty: number; maxCap: number }> = {};
-      extraCart.forEach((item) => {
+      cartItems.forEach((item) => {
         const { deptId, maxCapacity, isIgnored } = getItemDepartment(item);
         if (!isIgnored) {
           const key = String(deptId);
-          if (!cartByDept[key]) cartByDept[key] = { qty: 0, maxCap: maxCapacity };
+          if (!cartByDept[key])
+            cartByDept[key] = { qty: 0, maxCap: maxCapacity };
           cartByDept[key].qty += item.quantity;
         }
       });
 
-      Object.entries(cartByDept).forEach(([deptKey, data]) => {
-        if (data.qty > 0) {
-          applyToPoolSlotLimited(deptKey, data.maxCap, data.qty, extraPickupTime);
+      const basePoolsState = computePoolsSlotsState(currentOrders);
+
+      for (const [deptKey, data] of Object.entries(cartByDept)) {
+        const maxCap = data.maxCap;
+        const [sh, sm] = targetSlot.split(':').map(Number);
+        const targetMins = sh * 60 + sm;
+        const prevMins = targetMins - 15;
+
+        const targetSlotData = basePoolsState[targetSlot]?.[deptKey] || {
+          occupate: 0,
+          libere: maxCap,
+        };
+
+        if (targetSlotData.libere <= 0) return false;
+
+        let totalAvailableInWindow = targetSlotData.libere;
+
+        if (prevMins >= 0) {
+          const h = Math.floor(prevMins / 60) % 24;
+          const m = prevMins % 60;
+          const prevTimeStr = `${String(h).padStart(2, '0')}:${String(
+            m
+          ).padStart(2, '0')}`;
+          const prevSlotData = basePoolsState[prevTimeStr]?.[deptKey] || {
+            occupate: 0,
+            libere: maxCap,
+          };
+          totalAvailableInWindow += prevSlotData.libere;
         }
-      });
-    }
 
-    return poolsState;
-  };
-
-  const canCartFitAtSlot = (currentOrders: any[], cartItems: CartItem[], targetSlot: string) => {
-    const cartByDept: Record<string, { qty: number; maxCap: number }> = {};
-    cartItems.forEach((item) => {
-      const { deptId, maxCapacity, isIgnored } = getItemDepartment(item);
-      if (!isIgnored) {
-        const key = String(deptId);
-        if (!cartByDept[key]) cartByDept[key] = { qty: 0, maxCap: maxCapacity };
-        cartByDept[key].qty += item.quantity;
-      }
-    });
-
-    const basePoolsState = computePoolsSlotsState(currentOrders);
-
-    for (const [deptKey, data] of Object.entries(cartByDept)) {
-      const maxCap = data.maxCap;
-      const [sh, sm] = targetSlot.split(':').map(Number);
-      const targetMins = sh * 60 + sm;
-      const prevMins = targetMins - 15;
-
-      const targetSlotData = basePoolsState[targetSlot]?.[deptKey] || { occupate: 0, libere: maxCap };
-
-      if (targetSlotData.libere <= 0) return false;
-
-      let totalAvailableInWindow = targetSlotData.libere;
-
-      if (prevMins >= 0) {
-        const h = Math.floor(prevMins / 60) % 24;
-        const m = prevMins % 60;
-        const prevTimeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-        const prevSlotData = basePoolsState[prevTimeStr]?.[deptKey] || { occupate: 0, libere: maxCap };
-        totalAvailableInWindow += prevSlotData.libere;
+        if (data.qty > totalAvailableInWindow) return false;
       }
 
-      if (data.qty > totalAvailableInWindow) return false;
-    }
-
-    return true;
-  };
+      return true;
+    },
+    [computePoolsSlotsState, getItemDepartment]
+  );
 
   // 🚀 useEffect aggiornato per integrare le eccezioni del calendario nel calcolo degli slot
   useEffect(() => {
@@ -305,12 +420,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       let settingsMap: Record<string, string> = {};
-      let calendarExceptions: any[] = [];
+      let calendarExceptions: CalendarExceptionRecord[] = [];
 
       try {
         const [resSettings, resCalendar] = await Promise.all([
-          fetch('/api/settings'),
-          fetch('/api/calendar'),
+          fetch('/api/settings', { cache: 'no-store' }),
+          fetch('/api/calendar', { cache: 'no-store' }),
         ]);
 
         const dataSettings = await resSettings.json();
@@ -319,7 +434,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         const dataCalendar = await resCalendar.json();
-        if (dataCalendar.success && dataCalendar.exceptions) {
+        if (dataCalendar.success && Array.isArray(dataCalendar.exceptions)) {
           calendarExceptions = dataCalendar.exceptions;
         }
       } catch (e) {
@@ -359,7 +474,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         Fri: 'friday',
         Sat: 'saturday',
       };
-      const todayKey = weekdayMap[getRomePart('weekday')] || DAYS_MAPPING[now.getDay()];
+      const todayKey =
+        weekdayMap[getRomePart('weekday')] || DAYS_MAPPING[now.getDay()];
 
       const todayException = calendarExceptions.find((ex) => {
         if (!ex.date) return false;
@@ -407,7 +523,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      if (daySchedule.isClosed || (!daySchedule.hasLunch && !daySchedule.hasDinner)) {
+      if (
+        daySchedule.isClosed ||
+        (!daySchedule.hasLunch && !daySchedule.hasDinner)
+      ) {
         setAvailablePickupSlots([]);
         return;
       }
@@ -437,12 +556,17 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         const rangeStartMinutes = openH * 60 + openM;
         const rangeEndMinutes = closeH * 60 + closeM;
-        const effectiveStartMinutes = Math.max(rangeStartMinutes, roundedMinStart);
+        const effectiveStartMinutes = Math.max(
+          rangeStartMinutes,
+          roundedMinStart
+        );
 
         for (let m = effectiveStartMinutes; m <= rangeEndMinutes; m += 15) {
           const h = Math.floor(m / 60) % 24;
           const min = m % 60;
-          rawSlots.push(`${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`);
+          rawSlots.push(
+            `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+          );
         }
       };
 
@@ -463,7 +587,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAvailablePickupSlots(Array.from(new Set(validSlots)));
     };
     updateSlots();
-  }, [cart, orders, menu, categories, departments]);
+  }, [cart, orders, menu, categories, departments, canCartFitAtSlot, getItemDepartment]);
 
   const addToCart = (newItemData: Omit<CartItem, 'id'>) => {
     const { deptId, maxCapacity, isIgnored } = getItemDepartment(newItemData);
@@ -479,7 +603,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const maxOrderLimit = maxCapacity * 2;
       if (cartByDeptQty + newItemData.quantity > maxOrderLimit) {
-        alert(`⚠️ Non puoi ordinare più di ${maxOrderLimit} pezzi per questo reparto in un singolo ordine.`);
+        alert(
+          `⚠️ Non puoi ordinare più di ${maxOrderLimit} pezzi per questo reparto in un singolo ordine.`
+        );
         return;
       }
     }
@@ -499,7 +625,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             : item
         );
       } else {
-        const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const uniqueSuffix = `${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2, 7)}`;
         const id = `${newItemData.productId}-${uniqueSuffix}`;
         return [...prev, { ...newItemData, id }];
       }
@@ -535,12 +663,15 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, 0);
 
   // 🚀 Metodo per calcolare il totale comprensivo di costi extra (coperto o consegna)
-  const calculateFinalTotal = async (orderType: string, covers: number): Promise<number> => {
+  const calculateFinalTotal = async (
+    orderType: string,
+    covers: number
+  ): Promise<number> => {
     let subtotal = totalPrice;
     if (subtotal <= 0) return 0;
 
     try {
-      const res = await fetch('/api/settings');
+      const res = await fetch('/api/settings', { cache: 'no-store' });
       const data = await res.json();
       if (data.success && data.settings && data.settings.order_types_config) {
         const config = JSON.parse(data.settings.order_types_config);
@@ -570,11 +701,15 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       couponCode?: string | null;
     }
   ) => {
-    console.log('🔍 [sendOrder] availablePickupSlots attuali:', availablePickupSlots);
+    console.log(
+      '🔍 [sendOrder] availablePickupSlots attuali:',
+      availablePickupSlots
+    );
     if (cart.length === 0) return null;
 
     if (!availablePickupSlots || availablePickupSlots.length === 0) {
-      const msg = 'Il locale è attualmente chiuso o non ci sono slot disponibili.';
+      const msg =
+        'Il locale è attualmente chiuso o non ci sono slot disponibili.';
       setCartError(msg);
       return `ERRORE: ${msg}`;
     }
@@ -586,20 +721,31 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // 🚀 1. CONTROLLO SPECIFICO PER LA CONSEGNA A DOMICILIO (Indirizzo e Distanza Max)
     if (orderMeta?.orderType === 'delivery') {
-      if (!orderMeta.deliveryAddress || orderMeta.deliveryAddress.trim() === '') {
-        const errorMsg = 'Inserisci un indirizzo di consegna valido per la consegna a domicilio.';
+      if (
+        !orderMeta.deliveryAddress ||
+        orderMeta.deliveryAddress.trim() === ''
+      ) {
+        const errorMsg =
+          'Inserisci un indirizzo di consegna valido per la consegna a domicilio.';
         setCartError(errorMsg);
         return `ERRORE: ${errorMsg}`;
       }
 
       try {
-        const [resGeneral, resSettings] = await Promise.all([fetch('/api/general'), fetch('/api/settings')]);
+        const [resGeneral, resSettings] = await Promise.all([
+          fetch('/api/general', { cache: 'no-store' }),
+          fetch('/api/settings', { cache: 'no-store' }),
+        ]);
 
         const generalData = await resGeneral.json();
         const settingsData = await resSettings.json();
 
         let maxDeliveryDistance = 2; // Valore di fallback
-        if (settingsData.success && settingsData.settings && settingsData.settings.order_types_config) {
+        if (
+          settingsData.success &&
+          settingsData.settings &&
+          settingsData.settings.order_types_config
+        ) {
           try {
             const config = JSON.parse(settingsData.settings.order_types_config);
             if (config.maxDeliveryDistance !== undefined) {
@@ -610,18 +756,27 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }
         console.log('maxDeliveryDistance:', maxDeliveryDistance);
-        const restaurantAddress = generalData?.address ? generalData.address.trim() : '';
+        const restaurantAddress = generalData?.address
+          ? generalData.address.trim()
+          : '';
         const customerDeliveryAddress = orderMeta.deliveryAddress.trim();
 
         if (restaurantAddress) {
-          if (customerDeliveryAddress.toLowerCase() === restaurantAddress.toLowerCase()) {
-            const errorMsg = "Non puoi inserire l'indirizzo del ristorante come indirizzo di consegna!";
+          if (
+            customerDeliveryAddress.toLowerCase() ===
+            restaurantAddress.toLowerCase()
+          ) {
+            const errorMsg =
+              "Non puoi inserire l'indirizzo del ristorante come indirizzo di consegna!";
             setCartError(errorMsg);
             return `ERRORE: ${errorMsg}`;
           }
 
           // Calcolo della distanza reale in km
-          const distanceKm = await calculateDistance(restaurantAddress, customerDeliveryAddress);
+          const distanceKm = await calculateDistance(
+            restaurantAddress,
+            customerDeliveryAddress
+          );
 
           if (distanceKm > maxDeliveryDistance) {
             const errorMsg = `Ci dispiace, l'indirizzo inserito è troppo distante (${distanceKm} km). La distanza massima consentita è ${maxDeliveryDistance} km.`;
@@ -630,7 +785,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }
       } catch (err) {
-        console.error('⚠️ Errore durante il controllo della distanza di consegna:', err);
+        console.error(
+          '⚠️ Errore durante il controllo della distanza di consegna:',
+          err
+        );
       }
     }
 
@@ -638,20 +796,29 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     if (ENABLE_EXTRA_CHECKS) {
       try {
-        const resIng = await fetch('/api/ingredients');
+        const resIng = await fetch('/api/ingredients', { cache: 'no-store' });
         const ingData = await resIng.json();
-        const freshIngredients = ingData.success && Array.isArray(ingData.data) ? ingData.data : [];
+        const freshIngredients =
+          ingData.success && Array.isArray(ingData.data) ? ingData.data : [];
 
         for (const item of cart) {
           const targetProductId = item.productId || item.id;
-          const productInMenu = menu.find((p) => Number(p.id) === Number(targetProductId));
+          const productInMenu = menu.find(
+            (p) => Number(p.id) === Number(targetProductId)
+          );
 
           if (productInMenu && productInMenu.ingredientIds) {
             for (const ingId of productInMenu.ingredientIds) {
-              const ingredientObj = freshIngredients.find((ing: any) => Number(ing.id) === Number(ingId));
+              const ingredientObj = freshIngredients.find(
+                (ing: any) => Number(ing.id) === Number(ingId)
+              );
               if (ingredientObj) {
                 const isAvailable = ingredientObj.inStock;
-                if (isAvailable === false || isAvailable === 0 || String(isAvailable) === 'false') {
+                if (
+                  isAvailable === false ||
+                  isAvailable === 0 ||
+                  String(isAvailable) === 'false'
+                ) {
                   const errorMessage = `Non è possibile ordinare "${item.name}": l'ingrediente "${ingredientObj.name}" è esaurito.`;
                   setCartError(errorMessage);
                   return `ERRORE: ${errorMessage}`;
@@ -662,10 +829,16 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           if (item.extras && item.extras.length > 0) {
             for (const extra of item.extras) {
-              const ingredientObj = freshIngredients.find((ing: any) => Number(ing.id) === Number(extra.id));
+              const ingredientObj = freshIngredients.find(
+                (ing: any) => Number(ing.id) === Number(extra.id)
+              );
               if (ingredientObj) {
                 const isAvailable = ingredientObj.inStock;
-                if (isAvailable === false || isAvailable === 0 || String(isAvailable) === 'false') {
+                if (
+                  isAvailable === false ||
+                  isAvailable === 0 ||
+                  String(isAvailable) === 'false'
+                ) {
                   const errorMessage = `Non è possibile ordinare "${item.name}": l'extra selezionato "${ingredientObj.name}" è esaurito.`;
                   setCartError(errorMessage);
                   return `ERRORE: ${errorMessage}`;
@@ -678,7 +851,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.error('⚠️ Errore durante il controllo remoto delle scorte:', err);
       }
 
-      if (typeof canCartFitAtSlot === 'function' && !canCartFitAtSlot(orders, cart, finalPickupTime)) {
+      if (
+        typeof canCartFitAtSlot === 'function' &&
+        !canCartFitAtSlot(orders, cart, finalPickupTime)
+      ) {
         const slotError = `Lo slot orario selezionato (${finalPickupTime}) si è appena riempito.`;
         setCartError(slotError);
         return `ERRORE: ${slotError}`;
@@ -688,14 +864,20 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const newOrderId = generateDailyOrderId();
 
     // Calcoliamo il totale effettivo con le tariffe prima di inviare
-    const effectiveTotal = await calculateFinalTotal(orderMeta?.orderType || 'counter', orderMeta?.covers || 1);
+    const effectiveTotal = await calculateFinalTotal(
+      orderMeta?.orderType || 'counter',
+      orderMeta?.covers || 1
+    );
 
-    const formattedItems = cart.map((item) => {
-      const extraText =
-        item.extras && item.extras.length > 0 ? ` (Extra: ${item.extras.map((e) => e.name).join(', ')})` : '';
-      const notesText = item.notes ? ` [Note: ${item.notes}]` : '';
-      return `${item.quantity}x ${item.name}${extraText}${notesText}`;
-    });
+    const kdsItems: OrderItem[] = cart.map((item) => ({
+      id: item.id,
+      productId: item.productId,
+      name: item.name,
+      quantity: item.quantity,
+      unitPrice: item.price,
+      selectedExtras: item.extras.map((e) => e.name),
+      notes: item.notes || null,
+    }));
 
     // Oggetto completo pronto da inviare all'API POST /api/orders
     const newOrderPayload = {
@@ -725,21 +907,32 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return `ERRORE: ${errMsg}`;
       }
     } catch (error) {
-      console.error("❌ Errore di rete durante il salvataggio dell'ordine:", error);
+      console.error(
+        "❌ Errore di rete durante il salvataggio dell'ordine:",
+        error
+      );
       const netError = "Errore di connessione durante l'invio dell'ordine.";
       setCartError(netError);
       return `ERRORE: ${netError}`;
     }
 
-    const localOrderForKds = {
+    const localOrderForKds: KdsOrder = {
       id: newOrderId,
       customerName,
-      items: formattedItems,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      items: kdsItems,
+      time: new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      }),
       pickupTime: finalPickupTime,
-      status: 'pending' as const,
+      status: 'pending',
       totalPrice: effectiveTotal,
-      orderType: (orderMeta?.orderType || 'counter') as 'counter' | 'table' | 'delivery',
+      orderType: (orderMeta?.orderType || 'counter') as
+        | 'counter'
+        | 'table'
+        | 'delivery'
+        | 'pickup',
       tableNumber: orderMeta?.tableNumber ? Number(orderMeta.tableNumber) : null,
       deliveryAddress: orderMeta?.deliveryAddress || null,
       covers: orderMeta?.covers ? Number(orderMeta.covers) : null,
@@ -780,9 +973,17 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
-const calculateDistance = async (address1: string, address2: string): Promise<number> => {
+const calculateDistance = async (
+  address1: string,
+  address2: string
+): Promise<number> => {
   try {
-    console.log("🤖 [AI Distance] Chiedo all'AI la distanza tra:", address1, 'e', address2);
+    console.log(
+      "🤖 [AI Distance] Chiedo all'AI la distanza tra:",
+      address1,
+      'e',
+      address2
+    );
 
     const response = await fetch('/api/calculate-distance-ai', {
       method: 'POST',
@@ -793,7 +994,9 @@ const calculateDistance = async (address1: string, address2: string): Promise<nu
     const data = await response.json();
 
     if (data.success) {
-      console.log(`✅ [AI Distance] Distanza stimata dall'AI: ${data.distance} km`);
+      console.log(
+        `✅ [AI Distance] Distanza stimata dall'AI: ${data.distance} km`
+      );
       return data.distance;
     } else {
       console.warn('⚠️ [AI Distance] Errore dal server:', data.error);

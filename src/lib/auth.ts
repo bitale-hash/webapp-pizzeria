@@ -12,6 +12,11 @@ const DEV_FALLBACK_SECRET = "pizzeria-dev-secret-key-cambia-in-produzione";
 function getAuthSecret(): string {
   const secret = process.env.AUTH_SECRET?.trim();
   if (secret) {
+    if (process.env.NODE_ENV === "production" && secret.length < 32) {
+      throw new Error(
+        "AUTH_SECRET troppo debole in produzione (usa almeno 32 caratteri casuali)."
+      );
+    }
     return secret;
   }
 
@@ -70,7 +75,10 @@ export function signSessionUserId(userId: string | number): string {
 export function verifySessionToken(token: string | undefined): string | null {
   if (!token) return null;
 
-  const [payload, signature] = token.split(".");
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+
+  const [payload, signature] = parts;
   if (!payload || !signature) return null;
 
   const secret = getAuthSecret();
@@ -112,10 +120,14 @@ export async function getSessionUser() {
   });
 }
 
+/**
+ * Attivo solo in sviluppo locale se esplicitamente abilitato con ALLOW_DEV_AUTH_BYPASS="true".
+ * Mai attivo in produzione.
+ */
 export function isDevAuthBypassEnabled(): boolean {
   return (
     process.env.NODE_ENV === "development" &&
-    process.env.NEXT_PUBLIC_DEV_AUTH === "true"
+    process.env.ALLOW_DEV_AUTH_BYPASS === "true"
   );
 }
 

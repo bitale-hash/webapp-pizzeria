@@ -2,7 +2,7 @@
 import React from 'react';
 import styles from './chi-siamo.module.css';
 
-interface GeneralData {
+export interface GeneralData {
   title?: string;
   subtitle?: string;
   presentationImage?: string;
@@ -11,28 +11,39 @@ interface GeneralData {
 }
 
 interface Props {
-  generalData: GeneralData;
+  generalData?: GeneralData | null;
 }
 
 export default function PresentationSection({ generalData }: Props) {
+  const data = generalData ?? {};
+  const imageAlt = data.restaurantName?.trim()
+    ? `Immagine di ${data.restaurantName.trim()}`
+    : 'Locale';
+
   return (
     <section className={styles.presentationSection}>
       <div className={styles.presentationHeader}>
-        <h1 className={styles.presentationTitle}>{generalData.title}</h1>
-        <p className={styles.presentationSubtitle}>{generalData.subtitle}</p>
+        {data.title && <h1 className={styles.presentationTitle}>{data.title}</h1>}
+        {data.subtitle && (
+          <p className={styles.presentationSubtitle}>{data.subtitle}</p>
+        )}
       </div>
 
       <div className={styles.presentationGrid}>
         <div className={styles.imageWrapper}>
-          {generalData.presentationImage ? (
-            <img src={generalData.presentationImage} alt="Locale" className={styles.presentationImage} />
+          {data.presentationImage ? (
+            <img
+              src={data.presentationImage}
+              alt={imageAlt}
+              className={styles.presentationImage}
+            />
           ) : (
             <div className={styles.imagePlaceholder}>Nessuna immagine</div>
           )}
         </div>
         <div className={styles.presentationContent}>
-          <h2>{generalData.restaurantName}</h2>
-          <p>{generalData.description}</p>
+          {data.restaurantName && <h2>{data.restaurantName}</h2>}
+          {data.description && <p>{data.description}</p>}
         </div>
       </div>
     </section>

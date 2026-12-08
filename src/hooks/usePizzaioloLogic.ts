@@ -1,8 +1,35 @@
 // src/hooks/usePizzaioloLogic.ts
+
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePizzeria } from '../context/PizzeriaContext';
 import { useOrders } from '../context/OrderContext';
+
+export interface PizzaioloOrderItem {
+  id?: number | string;
+  name?: string;
+  quantity?: number;
+  departmentId?: number | string | null;
+  categoryId?: number | string | null;
+  productId?: number | string | null;
+  [key: string]: unknown;
+}
+
+export interface PizzaioloOrder {
+  id: string;
+  status: string;
+  time: string;
+  pickupTime?: string;
+  customerName: string;
+  orderType?: string;
+  tableNumber?: string | number | null;
+  covers?: number | null;
+  deliveryAddress?: string | null;
+  delivery_address?: string | null;
+  items: PizzaioloOrderItem[];
+  totalPrice?: number;
+  [key: string]: unknown;
+}
 
 const EXCLUDED_DELAY_STATUSES = ['completed', 'ready', 'delivering'];
 
@@ -31,11 +58,14 @@ export function usePizzaioloLogic() {
   const prevPendingCount = useRef<number>(0);
 
   const playAlertSound = useCallback(() => {
+    let ctx: AudioContext | null = null;
     try {
       const AudioContextWindow =
-        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
       if (!AudioContextWindow) return;
-      const ctx = new AudioContextWindow();
+      ctx = new AudioContextWindow();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -49,6 +79,10 @@ export function usePizzaioloLogic() {
       osc.stop(ctx.currentTime + 0.4);
     } catch (e) {
       console.error('Errore riproduzione audio:', e);
+    } finally {
+      if (ctx && typeof ctx.close === 'function') {
+        void ctx.close().catch(() => {});
+      }
     }
   }, []);
 
@@ -69,7 +103,6 @@ export function usePizzaioloLogic() {
     return () => clearInterval(interval);
   }, [fetchOrders]);
 
-  // Apre il modal di conferma conteggiando solo gli ordini non 'completed', 'ready' o 'delivering'
   const handleDelayAllOrders = () => {
     const eligibleOrders = orders.filter(
       (order) => !EXCLUDED_DELAY_STATUSES.includes(String(order.status || '').toLowerCase())
@@ -112,15 +145,17 @@ export function usePizzaioloLogic() {
           orderIds: eligibleIds,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
 
-      if (data.success) {
+      if (res.ok && data?.success) {
         if (typeof fetchOrders === 'function') {
           await fetchOrders();
         }
         setDelayModal((prev) => ({ ...prev, isOpen: false }));
       } else {
-        setDelayFeedback(data.error || 'Errore durante il posticipo degli ordini.');
+        setDelayFeedback(
+          data?.error || 'Errore durante il posticipo degli ordini.'
+        );
       }
     } catch (err) {
       console.error('Errore di rete:', err);

@@ -20,8 +20,8 @@
 
    PROFILI CLIENTE
    1) Continua con Google   -> Giulia Verdi (Google)
-   2) Continua con email    -> email: test2@test.com   password:Alessandro1
-   3) Continua con telefono -> telefono:+393408990000    +   Codice OTP    
+   2) Continua con email -> 
+   3) Continua con telefono ->   
 
   PROFILO PIZZAIOLO (Pizzaioli Emanuele e Mario)
    1) Continua con email ->     email: emanuele@test.com   password:Pizzailo1
@@ -30,21 +30,21 @@
   1) Continua con email ->     email: mario@test.com   password:Pizzaiolo1
   2) Continua con telefono -> telefono:+393408993333   +   Codice OTP  
 
-   PROFILO GESTORE (Gestore Luigi)
+   PROFILO GESTORE (Gestore Luigi)3
   1) Continua con email ->     email: luigi@test.com   password:Gestore1
-  2) Continua con telefono -> telefono:+393408994444   +   Codice OTP  
+  2) Continua con telefono -> telefono:+393408994444    +   Codice OTP  
 
-    PROFILO CORRIERE (Corriere Antonio)
+    PROFILO CORRIERE (Corriere Antonio)3
   1) Continua con email ->     email: antonio@test.com   password:Corriere1
   2) Continua con telefono -> telefono:+3934089955555   +   Codice OTP  
   
   PROFILO CAMERIERE (Cameriere Giuseppe)
   1) Continua con email ->     email: giuseppe@test.com   password:Cameriere1
-  2) Continua con telefono -> telefono:+393408996666   +   Codice OTP  
+  2) Continua con telefono -> telefono:+393408996666    +   Codice OTP  
 
- PROFILO ADMIN  (Cameriere Giuseppe)
-  1) Continua con email ->     email: bitontiale@gmail.com   password:Alessandro1
-   
+ PROFILO ADMIN  (Admin Pizzeria (bitontiale@gmail.com))
+  1) Continua con email ->     email: bitontiale@gmail.com   password:Alessandro2
+  2) Continua con telefono -> telefono:+393330000000    +   Codice OTP
 
 
    ## 🛠️ Requisiti di Sistema

@@ -45,7 +45,13 @@ export function verifyOtpChallenge(
     const parsed = JSON.parse(
       Buffer.from(payload, "base64url").toString("utf8")
     );
-    if (Date.now() > Number(parsed.expiresAt)) {
+    if (
+      typeof parsed?.expiresAt !== "number" ||
+      !Number.isFinite(parsed.expiresAt)
+    ) {
+      return { ok: false, error: "Errore nella verifica del codice." };
+    }
+    if (Date.now() > parsed.expiresAt) {
       return { ok: false, error: "Il codice è scaduto. Richiedine uno nuovo." };
     }
     if (

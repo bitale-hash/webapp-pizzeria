@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export interface AppliedCoupon {
   id: string;
@@ -8,6 +8,18 @@ export interface AppliedCoupon {
   title: string;
   discountAmount: number;
   minOrderAmount: number;
+}
+
+interface RawProfileCoupon {
+  id?: string | number;
+  code?: string;
+  discountAmount?: number | string;
+  minOrderAmount?: number | string;
+  expiresAt?: string | null;
+  usedAt?: string | null;
+  couponTemplate?: {
+    title?: string;
+  };
 }
 
 interface AvailableUserCoupon {
@@ -22,11 +34,17 @@ interface AvailableUserCoupon {
   };
 }
 
-interface CartCouponBoxProps {
+export interface CartCouponBoxProps {
   orderSubtotal: number;
   appliedCoupon: AppliedCoupon | null;
   onApplyCoupon: (coupon: AppliedCoupon | null) => void;
   disabled?: boolean;
+}
+
+function toSafeNonNegative(value: unknown, fallback = 0): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num) || num < 0) return fallback;
+  return num;
 }
 
 export default function CartCouponBox({
@@ -41,30 +59,46 @@ export default function CartCouponBox({
   const [validating, setValidating] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
 
+  const validateAbortRef = useRef<AbortController | null>(null);
+
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
 
     async function fetchAvailableCoupons() {
       setLoadingCoupons(true);
       try {
-        const res = await fetch('/api/profile', { cache: 'no-store' });
+        const res = await fetch('/api/profile', {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
         const json = await res.json();
-        if (!active || !res.ok || !json?.success || !Array.isArray(json?.data?.coupons)) {
+        if (
+          !active ||
+          !res.ok ||
+          !json?.success ||
+          !Array.isArray(json?.data?.coupons)
+        ) {
           return;
         }
 
         const now = Date.now();
-        const usable = json.data.coupons
-          .filter((c: any) => {
-            if (c.usedAt) return false;
-            if (c.expiresAt && new Date(c.expiresAt).getTime() < now) return false;
+        const usable: AvailableUserCoupon[] = (
+          json.data.coupons as RawProfileCoupon[]
+        )
+          .filter((c) => {
+            if (!c || !c.code || c.usedAt) return false;
+            if (c.expiresAt) {
+              const expTime = new Date(c.expiresAt).getTime();
+              if (Number.isFinite(expTime) && expTime < now) return false;
+            }
             return true;
           })
-          .map((c: any) => ({
-            id: String(c.id),
-            code: String(c.code),
-            discountAmount: Number(c.discountAmount ?? 0),
-            minOrderAmount: Number(c.minOrderAmount ?? 0),
+          .map((c) => ({
+            id: String(c.id ?? c.code),
+            code: String(c.code).trim().toUpperCase(),
+            discountAmount: toSafeNonNegative(c.discountAmount, 0),
+            minOrderAmount: toSafeNonNegative(c.minOrderAmount, 0),
             expiresAt: c.expiresAt ?? null,
             usedAt: c.usedAt ?? null,
             couponTemplate: c.couponTemplate,
@@ -81,6 +115,13 @@ export default function CartCouponBox({
     fetchAvailableCoupons();
     return () => {
       active = false;
+      controller.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      validateAbortRef.current?.abort();
     };
   }, []);
 
@@ -106,6 +147,10 @@ export default function CartCouponBox({
       return;
     }
 
+    validateAbortRef.current?.abort();
+    const controller = new AbortController();
+    validateAbortRef.current = controller;
+
     setValidating(true);
     setCouponError(null);
 
@@ -113,6 +158,7 @@ export default function CartCouponBox({
       const res = await fetch('/api/coupons/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           code,
           orderSubtotal,
@@ -120,6 +166,8 @@ export default function CartCouponBox({
       });
 
       const json = await res.json();
+      if (controller.signal.aborted) return;
+
       if (!res.ok || !json?.success || !json?.data) {
         setCouponError(json?.error || 'Coupon non valido o non applicabile.');
         return;
@@ -127,23 +175,27 @@ export default function CartCouponBox({
 
       const validCoupon: AppliedCoupon = {
         id: String(json.data.id),
-        code: String(json.data.code),
+        code: String(json.data.code).trim().toUpperCase(),
         title: String(json.data.title || json.data.code),
-        discountAmount: Number(json.data.discountAmount ?? 0),
-        minOrderAmount: Number(json.data.minOrderAmount ?? 0),
+        discountAmount: toSafeNonNegative(json.data.discountAmount, 0),
+        minOrderAmount: toSafeNonNegative(json.data.minOrderAmount, 0),
       };
 
       onApplyCoupon(validCoupon);
       setCouponInput(validCoupon.code);
       setCouponError(null);
-    } catch {
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
       setCouponError('Errore di rete durante la verifica del coupon.');
     } finally {
-      setValidating(false);
+      if (!controller.signal.aborted) {
+        setValidating(false);
+      }
     }
   };
 
   const handleRemoveCoupon = () => {
+    validateAbortRef.current?.abort();
     onApplyCoupon(null);
     setCouponInput('');
     setCouponError(null);
@@ -178,11 +230,15 @@ export default function CartCouponBox({
               }
             }}
           >
-            <option value="">-- Seleziona un coupon ({myCoupons.length}) --</option>
+            <option value="">
+              -- Seleziona un coupon ({myCoupons.length}) --
+            </option>
             {myCoupons.map((c) => {
               const title = c.couponTemplate?.title || c.code;
               const minTxt =
-                c.minOrderAmount > 0 ? ` · min. €${c.minOrderAmount.toFixed(2)}` : '';
+                c.minOrderAmount > 0
+                  ? ` · min. €${c.minOrderAmount.toFixed(2)}`
+                  : '';
               return (
                 <option key={c.id} value={c.code}>
                   {title} (-€{c.discountAmount.toFixed(2)}
@@ -217,15 +273,25 @@ export default function CartCouponBox({
         <div className="flex gap-2">
           <input
             type="text"
+            aria-label="Codice coupon"
             className="input flex-grow"
             value={couponInput}
             onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                if (!disabled && !validating && couponInput.trim()) {
+                  validateAndApply(couponInput);
+                }
+              }
+            }}
             placeholder="Codice coupon (es. PUNTI-5CE984)"
             disabled={disabled || validating}
           />
           <button
             type="button"
             className="buttonToggle"
+            aria-busy={validating}
             onClick={() => validateAndApply(couponInput)}
             disabled={disabled || validating || !couponInput.trim()}
           >

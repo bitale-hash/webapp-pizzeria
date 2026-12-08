@@ -1,12 +1,12 @@
 // src/app/client/page.tsx
 'use client';
-  
-import { useMenuLogic } from '@/src/hooks/useMenuLogic';
+ 
+import { useMenuLogic } from '../../..//src/hooks/useMenuLogic';
 import styles from '../MenuPage.module.css';
-import MenuHeader from '@/src/components/client/MenuHeader';
-import CategoryAccordion from '@/src/components/client/CategoryAccordion';
-import ProductCustomizationModal from '@/src/components/client/ProductCustomizationModal';
-import CartModal from '@/src/components/client/CartModal';
+import MenuHeader from '../../..//src/components/client/MenuHeader';
+import CategoryAccordion from '../../..//src/components/client/CategoryAccordion';
+import ProductCustomizationModal from '../../..//src/components/client/ProductCustomizationModal';
+import CartModal from '../../../src/components/client/CartModal';
 
 export default function ClientHomePage() {
   const {
@@ -44,7 +44,17 @@ export default function ClientHomePage() {
   } = useMenuLogic();
 
   if (loading) {
-    return <div className={styles.loadingMessage}>Caricamento menu in corso... 🍕</div>;
+    return (
+      <main className="container">
+        <div
+          role="status"
+          aria-live="polite"
+          className={styles.loadingMessage}
+        >
+          Caricamento menu in corso... 🍕
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -60,27 +70,36 @@ export default function ClientHomePage() {
         onOpenCart={() => setIsCartOpen(true)}
       />
 
-      <div className={styles.categoriesContainer}>
-        {categories.map((category) => {
-          const isOpen = openCategories[category.id];
-          const categoryProducts = productsByCategory[category.slug] || [];
+      {categories.length === 0 ? (
+        <p className={styles.loadingMessage}>
+          Nessuna categoria disponibile al momento.
+        </p>
+      ) : (
+        <div
+          aria-label="Categorie del menu"
+          className={styles.categoriesContainer}
+        >
+          {categories.map((category) => {
+            const isOpen = Boolean(openCategories?.[category.id]);
+            const categoryProducts = productsByCategory[category.slug] || [];
 
-          return (
-            <CategoryAccordion
-              key={category.id}
-              category={category}
-              isOpen={isOpen}
-              categoryProducts={categoryProducts}
-              ingredientsMap={ingredientsMap}
-              isProductAvailable={isProductAvailable}
-              onToggleCategory={toggleCategory}
-              onProductClick={handleProductClick}
-              productButtonText="🛒 Aggiungi"
-              getProductPricing={getProductPricing}
-            />
-          );
-        })}
-      </div>
+            return (
+              <CategoryAccordion
+                key={category.id}
+                category={category}
+                isOpen={isOpen}
+                categoryProducts={categoryProducts}
+                ingredientsMap={ingredientsMap}
+                isProductAvailable={isProductAvailable}
+                onToggleCategory={toggleCategory}
+                onProductClick={handleProductClick}
+                productButtonText="🛒 Aggiungi"
+                getProductPricing={getProductPricing}
+              />
+            );
+          })}
+        </div>
+      )}
 
       {selectedProduct && (
         <ProductCustomizationModal

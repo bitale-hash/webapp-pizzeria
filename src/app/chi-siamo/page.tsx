@@ -1,36 +1,35 @@
- 'use client';
+ 
+ //src/app/chi-siamo/page.tsx
+'use client';
 
-import { useGeneral } from '../../context/GeneralContext';
+import React, { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { useGeneral } from '../../context/GeneralContext';
 import { useAuth } from '../../context/AuthContext';
-
 import PresentationSection from '../../components/chi-siamo/PresentationSection';
 import BookingSection from '../../components/chi-siamo/BookingSection';
 import InfoAndHoursSection from '../../components/chi-siamo/InfoAndHoursSection';
- 
 
 export default function ClientChiSiamoPage() {
   const { generalData } = useGeneral();
   const router = useRouter();
   const { user } = useAuth();
 
-  const handleBooking = () => {
+  const handleBooking = useCallback(() => {
     if (user) {
       router.push('/client');
     } else {
       router.push('/');
     }
-  };
+  }, [user, router]);
 
   return (
-    <div className="container">
-
+    <main className="container">
       <PresentationSection generalData={generalData} />
 
       <BookingSection generalData={generalData} onBooking={handleBooking} />
-      
+
       <InfoAndHoursSection generalData={generalData} />
-   
-    </div>
+    </main>
   );
 }

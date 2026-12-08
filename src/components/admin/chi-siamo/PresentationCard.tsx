@@ -1,4 +1,8 @@
-import React from 'react';
+//src/components/admin/chi-siamo/PresentationCard.tsx
+
+'use client';
+
+import React, { useId } from 'react';
 import styles from './AdminChiSiamo.module.css';
 
 interface Props {
@@ -24,28 +28,48 @@ export default function PresentationCard({
   onImageUpload,
   onRemoveImage,
 }: Props) {
+  const titleId = useId();
+  const subtitleId = useId();
+  const descriptionId = useId();
+
+  const hasPresentationImage = Boolean(
+    presentationImage && presentationImage.trim().length > 0
+  );
+  const previewAlt = title.trim()
+    ? `Anteprima immagine di ${title.trim()}`
+    : 'Anteprima immagine di presentazione';
+
   return (
     <div className="cardBox">
       <h2 className="cardTitle">Sezione Presentazione</h2>
       <div className="flex flex-col gap-3">
-        <label className="label">Titolo Principale</label>
+        <label htmlFor={titleId} className="label">
+          Titolo Principale
+        </label>
         <input
+          id={titleId}
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           className={`input ${styles.presentationInput}`}
         />
 
-        <label className="label">Sottotitolo</label>
+        <label htmlFor={subtitleId} className="label">
+          Sottotitolo
+        </label>
         <input
+          id={subtitleId}
           type="text"
           value={subtitle}
           onChange={(e) => setSubtitle(e.target.value)}
           className={`input ${styles.presentationInput}`}
         />
 
-        <label className="label">Descrizione</label>
+        <label htmlFor={descriptionId} className="label">
+          Descrizione
+        </label>
         <textarea
+          id={descriptionId}
           rows={3}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
@@ -63,12 +87,12 @@ export default function PresentationCard({
           className={`${styles.fileInput} ${styles.presentationInput}`}
         />
 
-        {presentationImage && (
+        {hasPresentationImage && (
           <div className="flex flex-col gap-2">
             <div className={styles.imagePreviewWrapper}>
               <img
                 src={presentationImage}
-                alt="Anteprima"
+                alt={previewAlt}
                 className={styles.imagePreview}
               />
             </div>
@@ -76,6 +100,7 @@ export default function PresentationCard({
               <button
                 type="button"
                 onClick={onRemoveImage}
+                aria-label="Rimuovi Immagine"
                 className={styles.removeImageButton}
               >
                 🗑️ Rimuovi Immagine

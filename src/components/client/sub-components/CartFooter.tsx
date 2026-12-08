@@ -6,7 +6,7 @@ import styles from '../Cart.module.css';
 import OrderTypeSelector from './OrderTypeSelector';
 import PickupScheduleSection from './PickupScheduleSection';
 
-interface AdditionalInfo {
+export interface CartAdditionalInfo {
   tableNumber: string;
   deliveryAddress: string;
   covers: string;
@@ -21,7 +21,7 @@ interface Props {
   deliveryFee?: number;
   orderType: string;
   setOrderType: (type: string) => void;
-  additionalInfo: AdditionalInfo;
+  additionalInfo: CartAdditionalInfo;
   handleInfoChange: (field: string, value: string) => void;
   hasOnlyFixedTime: boolean;
   fixedMinutes: number;
@@ -32,6 +32,16 @@ interface Props {
   isSubmitting: boolean;
   onClose: () => void;
   onSubmitOrder: () => void;
+}
+
+function toSafeNonNegative(value: unknown, fallback = 0): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num) || num < 0) return fallback;
+  return num;
+}
+
+function roundCurrency(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 export default function CartFooter({
@@ -53,53 +63,74 @@ export default function CartFooter({
   user,
   isSubmitting,
   onClose,
-  onSubmitOrder
+  onSubmitOrder,
 }: Props) {
-  const safeDiscount = Math.max(0, Number(discountAmount) || 0);
+  const safeDiscount = roundCurrency(toSafeNonNegative(discountAmount, 0));
+  const safeNetTotal = roundCurrency(toSafeNonNegative(displayTotal, 0));
   const safeGross =
     grossTotal !== undefined
-      ? Math.max(0, Number(grossTotal) || 0)
-      : Math.max(0, Number(displayTotal) + safeDiscount);
-  const safeNetTotal = Math.max(0, Number(displayTotal) || 0);
+      ? roundCurrency(toSafeNonNegative(grossTotal, 0))
+      : roundCurrency(safeNetTotal + safeDiscount);
 
-  const coversCount = Math.max(1, parseInt(additionalInfo.covers, 10) || 1);
-  const safeTableFee = Math.max(0, Number(tableServiceFee) || 0);
-  const totalTableFee = Number((safeTableFee * coversCount).toFixed(2));
-  const safeDeliveryFee = Math.max(0, Number(deliveryFee) || 0);
+  const rawCovers =
+    typeof additionalInfo?.covers === 'string' ? additionalInfo.covers : '1';
+  const parsedCovers = Number.parseInt(rawCovers, 10);
+  const coversCount =
+    Number.isFinite(parsedCovers) && parsedCovers >= 1 ? parsedCovers : 1;
+
+  const safeTableFee = toSafeNonNegative(tableServiceFee, 0);
+  const totalTableFee = roundCurrency(safeTableFee * coversCount);
+  const safeDeliveryFee = roundCurrency(toSafeNonNegative(deliveryFee, 0));
 
   const hasExtraCost =
     (orderType === 'table' && totalTableFee > 0) ||
     (orderType === 'delivery' && safeDeliveryFee > 0);
+
+  const canSubmit = Boolean(user) && !isSubmitting;
+  const submitButtonLabel = isSubmitting
+    ? 'Invio in corso...'
+    : user
+      ? '🚀 Invia al Pizzaiolo'
+      : '🔒 Accedi per Ordinare';
 
   return (
     <div className={styles.cartFooterSection}>
       {orderType === 'table' && totalTableFee > 0 && (
         <div className={styles.cartTotalRow}>
           <span className={styles.cartTotalLabel}>
-            Coperto ({coversCount} {coversCount === 1 ? 'persona' : 'persone'} × €{safeTableFee.toFixed(2)}):
+            Coperto ({coversCount}{' '}
+            {coversCount === 1 ? 'persona' : 'persone'} × €
+            {safeTableFee.toFixed(2)}):
           </span>
-          <span className={styles.cartTotalLabel}>€ {totalTableFee.toFixed(2)}</span>
+          <span className={styles.cartTotalLabel}>
+            € {totalTableFee.toFixed(2)}
+          </span>
         </div>
       )}
 
       {orderType === 'delivery' && safeDeliveryFee > 0 && (
         <div className={styles.cartTotalRow}>
           <span className={styles.cartTotalLabel}>Spese di consegna:</span>
-          <span className={styles.cartTotalLabel}>€ {safeDeliveryFee.toFixed(2)}</span>
+          <span className={styles.cartTotalLabel}>
+            € {safeDeliveryFee.toFixed(2)}
+          </span>
         </div>
       )}
 
       {(safeDiscount > 0 || hasExtraCost) && (
         <div className={styles.cartTotalRow}>
           <span className={styles.cartTotalLabel}>Parziale:</span>
-          <span className={styles.cartTotalLabel}>€ {safeGross.toFixed(2)}</span>
+          <span className={styles.cartTotalLabel}>
+            € {safeGross.toFixed(2)}
+          </span>
         </div>
       )}
 
       {safeDiscount > 0 && (
         <div className={styles.cartTotalRow}>
           <span className={styles.cartTotalLabel}>
-            Sconto Coupon{appliedCouponCode ? ` (${appliedCouponCode})` : ''}:
+            Sconto Coupon
+            {appliedCouponCode ? ` (${appliedCouponCode})` : ''}:
           </span>
           <span className="badgePaid">-€ {safeDiscount.toFixed(2)}</span>
         </div>
@@ -107,10 +138,12 @@ export default function CartFooter({
 
       <div className={styles.cartTotalRow}>
         <span className={styles.cartTotalLabel}>Totale Complessivo:</span>
-        <span className={styles.cartTotalValue}>€ {safeNetTotal.toFixed(2)}</span>
+        <span className={styles.cartTotalValue}>
+          € {safeNetTotal.toFixed(2)}
+        </span>
       </div>
 
-      <OrderTypeSelector 
+      <OrderTypeSelector
         selectedType={orderType}
         onSelectType={setOrderType}
         additionalInfo={additionalInfo}
@@ -119,21 +152,22 @@ export default function CartFooter({
 
       {orderType === 'table' && (
         <div className={`${styles.customQuantityBox} ${styles.marginTopSmall}`}>
-          <label className={styles.customLabel}>
+          <label htmlFor="cart-covers-input" className={styles.customLabel}>
             👥 Numero di Coperti (Costo coperto a persona):
           </label>
           <input
+            id="cart-covers-input"
             type="number"
             min="1"
             max="50"
-            value={additionalInfo.covers}
+            value={rawCovers}
             onChange={(e) => handleInfoChange('covers', e.target.value)}
             className={`${styles.customTextarea} ${styles.textAlignCenterBold}`}
           />
         </div>
       )}
 
-      <PickupScheduleSection 
+      <PickupScheduleSection
         hasOnlyFixedTime={hasOnlyFixedTime}
         fixedMinutes={fixedMinutes}
         pickupTime={pickupTime}
@@ -142,17 +176,24 @@ export default function CartFooter({
       />
 
       <div className={styles.customActionButtonsRow}>
-        <button type="button" onClick={onClose} className={styles.customSecondaryButton}>
+        <button
+          type="button"
+          onClick={onClose}
+          className={styles.customSecondaryButton}
+        >
           Continua gli acquisti
         </button>
 
-        <button 
+        <button
           type="button"
           onClick={onSubmitOrder}
-          disabled={!user || isSubmitting}
-          className={`${styles.customPrimaryButton} ${(!user || isSubmitting) ? styles.productButtonDisabled : ''}`}
+          disabled={!canSubmit}
+          aria-busy={isSubmitting}
+          className={`${styles.customPrimaryButton} ${
+            !canSubmit ? styles.productButtonDisabled : ''
+          }`}
         >
-          {isSubmitting ? 'Invio in corso...' : (user ? '🚀 Invia al Pizzaiolo' : '🔒 Accedi per Ordinare')}
+          {submitButtonLabel}
         </button>
       </div>
     </div>

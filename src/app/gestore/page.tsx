@@ -1,12 +1,12 @@
-// src/app/gestore/page.tsx
+// src/app/gestore/page.tsx  
 'use client';
 
-import { useMenuLogic } from '@/src/hooks/useMenuLogic';
-import MenuHeader from '@/src/components/client/MenuHeader';
-import CategoryAccordion from '@/src/components/client/CategoryAccordion';
+import React from 'react';
+import { useMenuLogic } from '../../hooks/useMenuLogic';
+import MenuHeader from '../../components/client/MenuHeader';
+import CategoryAccordion from '../../components/client/CategoryAccordion';
 import ProductCustomizationModal from '../../components/client/ProductCustomizationModal';
 import CartModal from '../../components/client/CartModal';
-
 import styles from '../MenuPage.module.css';
 
 export default function GestoreMenuPage() {
@@ -44,8 +44,29 @@ export default function GestoreMenuPage() {
     totalCartItemsCount,
   } = useMenuLogic();
 
+  if (user && user.role !== 'gestore' && user.role !== 'admin') {
+    return (
+      <main className="container">
+        <div role="alert" className={styles.loadingMessage}>
+          <h1>🚫 Accesso Negato</h1>
+          <p>Devi essere un gestore per accedere al punto cassa.</p>
+        </div>
+      </main>
+    );
+  }
+
   if (loading) {
-    return <div className={styles.loadingMessage}>Caricamento Cassa in corso... 🍕</div>;
+    return (
+      <main className="container">
+        <div
+          role="status"
+          aria-live="polite"
+          className={styles.loadingMessage}
+        >
+          Caricamento Cassa in corso... 🍕
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -58,27 +79,36 @@ export default function GestoreMenuPage() {
         cartButtonText="Carrello Cassa"
       />
 
-      <div className={styles.categoriesContainer}>
-        {categories.map((category) => {
-          const isOpen = openCategories[category.id];
-          const categoryProducts = productsByCategory[category.slug] || [];
+      {categories.length === 0 ? (
+        <p className={styles.loadingMessage}>
+          Nessuna categoria disponibile al momento.
+        </p>
+      ) : (
+        <div
+          aria-label="Categorie del menu cassa"
+          className={styles.categoriesContainer}
+        >
+          {categories.map((category) => {
+            const isOpen = Boolean(openCategories?.[category.id]);
+            const categoryProducts = productsByCategory[category.slug] || [];
 
-          return (
-            <CategoryAccordion
-              key={category.id}
-              category={category}
-              isOpen={isOpen}
-              categoryProducts={categoryProducts}
-              ingredientsMap={ingredientsMap}
-              isProductAvailable={isProductAvailable}
-              onToggleCategory={toggleCategory}
-              onProductClick={handleProductClick}
-              productButtonText="🛒 Aggiungi all'ordine"
-              getProductPricing={getProductPricing}
-            />
-          );
-        })}
-      </div>
+            return (
+              <CategoryAccordion
+                key={category.id}
+                category={category}
+                isOpen={isOpen}
+                categoryProducts={categoryProducts}
+                ingredientsMap={ingredientsMap}
+                isProductAvailable={isProductAvailable}
+                onToggleCategory={toggleCategory}
+                onProductClick={handleProductClick}
+                productButtonText="🛒 Aggiungi all'ordine"
+                getProductPricing={getProductPricing}
+              />
+            );
+          })}
+        </div>
+      )}
 
       {selectedProduct && (
         <ProductCustomizationModal

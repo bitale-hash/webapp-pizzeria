@@ -1,5 +1,6 @@
 // api/orders/route.ts
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { prisma } from '../../../lib/prisma';
 import { getSessionUserId, requireApiRole } from '../../../lib/auth';
@@ -8,41 +9,97 @@ const orderCreatorRoleSchema = z
   .enum(['client', 'gestore', 'cameriere'])
   .optional();
 
+function strictNumberSchema(
+  minVal: number,
+  maxVal: number,
+  integerOnly = false
+) {
+  return z.union([
+    z
+      .number()
+      .finite('Valore numerico non valido')
+      .refine(
+        (n) => (!integerOnly || Number.isInteger(n)) && n >= minVal && n <= maxVal,
+        'Valore numerico fuori limite'
+      ),
+    z
+      .string()
+      .trim()
+      .min(1, 'Valore numerico non valido')
+      .regex(
+        integerOnly ? /^\d+$/ : /^\d+(\.\d+)?$/,
+        'Valore numerico non valido'
+      )
+      .transform((val) => Number(val))
+      .refine(
+        (n) =>
+          Number.isFinite(n) &&
+          (!integerOnly || Number.isSafeInteger(n)) &&
+          n >= minVal &&
+          n <= maxVal,
+        'Valore numerico fuori limite'
+      ),
+  ]);
+}
+
+const nullableStrictIntSchema = (minVal: number, maxVal: number) =>
+  strictNumberSchema(minVal, maxVal, true).nullable().optional();
+
 const orderItemInputSchema = z.object({
-  productId: z.coerce.number().int().positive().nullable().optional(),
-  categoryId: z.coerce.number().int().positive().nullable().optional(),
-  category_id: z.coerce.number().int().positive().nullable().optional(),
-  quantity: z.coerce.number().int().min(1).max(500).optional().default(1),
-  quantityPaid: z.coerce.number().min(0).max(500).nullable().optional(),
-  price: z.coerce.number().finite().min(0).max(100000).optional(),
-  extras: z.array(z.any()).optional(),
+  productId: nullableStrictIntSchema(1, 2147483647),
+  categoryId: nullableStrictIntSchema(1, 2147483647),
+  category_id: nullableStrictIntSchema(1, 2147483647),
+  quantity: strictNumberSchema(1, 500, true).optional().default(1),
+  quantityPaid: strictNumberSchema(0, 500, false).nullable().optional(),
+  price: strictNumberSchema(0, 100000, false).optional(),
+  extras: z.array(z.unknown()).optional(),
   selectedIngredients: z.array(z.string()).optional(),
   notes: z.string().max(500).nullable().optional(),
 });
 
+const orderMetaSchema = z
+  .object({
+    orderType: z.enum(['counter', 'table', 'delivery']).optional(),
+    tableNumber: nullableStrictIntSchema(1, 10000),
+    deliveryAddress: z.string().trim().max(300).nullable().optional(),
+    covers: nullableStrictIntSchema(1, 100),
+    couponCode: z.string().trim().max(64).nullable().optional(),
+    role: orderCreatorRoleSchema,
+  })
+  .optional();
+
 const createOrderSchema = z.object({
-  id: z.string().trim().min(1, 'ID ordine obbligatorio').max(128),
-  customerName: z.string().trim().min(1, 'Nome cliente obbligatorio').max(150),
-  totalPrice: z.coerce.number().finite().min(0).max(100000).optional(),
-  pickupTime: z.string().trim().min(1, 'Orario di ritiro obbligatorio').max(50),
+  id: z
+    .string()
+    .trim()
+    .min(1, 'ID ordine obbligatorio')
+    .max(128)
+    .refine(
+      (val) => !val.includes('/') && !val.includes('\\') && !val.includes('..'),
+      'ID ordine non valido'
+    ),
+  customerName: z
+    .string()
+    .trim()
+    .min(1, 'Nome cliente obbligatorio')
+    .max(150),
+  totalPrice: strictNumberSchema(0, 100000, false).optional(),
+  pickupTime: z
+    .string()
+    .trim()
+    .min(1, 'Orario di ritiro obbligatorio')
+    .max(50),
   status: z.string().trim().min(1).max(50).optional().default('pending'),
-  items: z.array(orderItemInputSchema).min(1, 'Inserisci almeno un articolo nell’ordine'),
+  items: z
+    .array(orderItemInputSchema)
+    .min(1, 'Inserisci almeno un articolo nell’ordine'),
   orderType: z.enum(['counter', 'table', 'delivery']).optional(),
-  tableNumber: z.coerce.number().int().positive().nullable().optional(),
+  tableNumber: nullableStrictIntSchema(1, 10000),
   deliveryAddress: z.string().trim().max(300).nullable().optional(),
-  covers: z.coerce.number().int().min(1).max(100).nullable().optional(),
+  covers: nullableStrictIntSchema(1, 100),
   couponCode: z.string().trim().max(64).nullable().optional(),
   role: orderCreatorRoleSchema,
-  orderMeta: z
-    .object({
-      orderType: z.enum(['counter', 'table', 'delivery']).optional(),
-      tableNumber: z.coerce.number().int().positive().nullable().optional(),
-      deliveryAddress: z.string().trim().max(300).nullable().optional(),
-      covers: z.coerce.number().int().min(1).max(100).nullable().optional(),
-      couponCode: z.string().trim().max(64).nullable().optional(),
-      role: orderCreatorRoleSchema,
-    })
-    .optional(),
+  orderMeta: orderMetaSchema,
 });
 
 type DayScheduleConfig = {
@@ -54,6 +111,38 @@ type DayScheduleConfig = {
   dinnerOpen?: string;
   dinnerClose?: string;
 };
+
+type OrderItemWithRelations = {
+  id: number | string;
+  productId: number | null;
+  categoryId: number | null;
+  quantity: number;
+  quantityPaid: number;
+  unitPrice: unknown;
+  selectedExtras: string | null;
+  selectedExtrasIds: string | null;
+  notes: string | null;
+  product?: {
+    name?: string | null;
+    categoryId?: number | null;
+    departmentId?: number | null;
+    category?: {
+      departmentId?: number | null;
+    } | null;
+  } | null;
+};
+
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === 'object' && val !== null && !Array.isArray(val);
+}
+
+function getPrismaErrorCode(err: unknown): string | undefined {
+  if (typeof err === 'object' && err !== null && 'code' in err) {
+    const code = (err as { code?: unknown }).code;
+    return typeof code === 'string' ? code : undefined;
+  }
+  return undefined;
+}
 
 function getRomeDateAndScheduleInfo(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -70,7 +159,8 @@ function getRomeDateAndScheduleInfo(date = new Date()) {
   const year = parts.find((p) => p.type === 'year')?.value ?? '1970';
   const month = parts.find((p) => p.type === 'month')?.value ?? '01';
   const day = parts.find((p) => p.type === 'day')?.value ?? '01';
-  const weekday = parts.find((p) => p.type === 'weekday')?.value.toLowerCase() ?? '';
+  const weekday =
+    parts.find((p) => p.type === 'weekday')?.value.toLowerCase() ?? '';
   const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
   const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
 
@@ -114,16 +204,23 @@ function isDayOpenAtAll(cfg: DayScheduleConfig | null): boolean {
   return validLunch || validDinner;
 }
 
-function isScheduleOpenAtMinutes(cfg: DayScheduleConfig | null, minutes: number): boolean {
+function isScheduleOpenAtMinutes(
+  cfg: DayScheduleConfig | null,
+  minutes: number
+): boolean {
   if (!cfg || cfg.isClosed) return false;
   const lunchOpen =
-    Boolean(cfg.hasLunch) && isWithinWindow(minutes, cfg.lunchOpen, cfg.lunchClose);
+    Boolean(cfg.hasLunch) &&
+    isWithinWindow(minutes, cfg.lunchOpen, cfg.lunchClose);
   const dinnerOpen =
-    Boolean(cfg.hasDinner) && isWithinWindow(minutes, cfg.dinnerOpen, cfg.dinnerClose);
+    Boolean(cfg.hasDinner) &&
+    isWithinWindow(minutes, cfg.dinnerOpen, cfg.dinnerClose);
   return lunchOpen || dinnerOpen;
 }
 
 export async function GET() {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+
   try {
     const { errorResponse } = await requireApiRole([
       'admin',
@@ -157,7 +254,7 @@ export async function GET() {
       ...order,
       totalPrice: Number(order.totalPrice),
       discountApplied: Number(order.discountApplied ?? 0),
-      items: order.items.map((i: any) => {
+      items: (order.items as OrderItemWithRelations[]).map((i) => {
         const productName =
           i.product?.name || (i.notes === 'Coperto' ? 'Coperto' : 'Prodotto');
         const departmentId =
@@ -165,10 +262,14 @@ export async function GET() {
         const categoryId = i.categoryId || i.product?.categoryId || null;
 
         const cleanedExtras = i.selectedExtras
-          ? i.selectedExtras.replace(/⚠️/g, '').replace(/,\s*,/g, ',').trim()
+          ? i.selectedExtras
+              .replace(/⚠️/g, '')
+              .replace(/,\s*,/g, ',')
+              .trim()
           : '';
         const extras = cleanedExtras ? ` (Extra: ${cleanedExtras})` : '';
-        const notes = i.notes && i.notes !== 'Coperto' ? ` [Note: ${i.notes}]` : '';
+        const notes =
+          i.notes && i.notes !== 'Coperto' ? ` [Note: ${i.notes}]` : '';
 
         const extraIds = i.selectedExtrasIds
           ? i.selectedExtrasIds
@@ -200,17 +301,22 @@ export async function GET() {
       }),
     }));
 
-    return NextResponse.json({ success: true, orders });
-  } catch (error) {
+    return NextResponse.json(
+      { success: true, orders },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
     console.error('❌ ERRORE GET /api/orders:', error);
     return NextResponse.json(
       { success: false, error: 'Impossibile caricare gli ordini' },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }
 
 export async function POST(request: Request) {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+
   try {
     const { errorResponse } = await requireApiRole([
       'cliente',
@@ -241,9 +347,13 @@ export async function POST(request: Request) {
       });
       if (scheduleSetting?.value) {
         try {
-          activeSchedule = JSON.parse(scheduleSetting.value) as DayScheduleConfig;
+          activeSchedule = JSON.parse(
+            scheduleSetting.value
+          ) as DayScheduleConfig;
         } catch {
-          console.warn(`Configurazione ${dayKey} non JSON, locale considerato chiuso`);
+          console.warn(
+            `Configurazione ${dayKey} non JSON, locale considerato chiuso`
+          );
           activeSchedule = null;
         }
       }
@@ -255,15 +365,15 @@ export async function POST(request: Request) {
           success: false,
           error: 'Il locale è chiuso oggi: non è possibile inviare ordini.',
         },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
     const rawBody = await request.json().catch(() => null);
-    if (!rawBody || typeof rawBody !== 'object') {
+    if (!isPlainRecord(rawBody)) {
       return NextResponse.json(
         { success: false, error: 'Corpo della richiesta non valido' },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -274,19 +384,23 @@ export async function POST(request: Request) {
           success: false,
           error: parsed.error.issues[0]?.message || 'Dati ordine non validi',
         },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
     const body = parsed.data;
     const pickupMinutes = parseHhMmToMinutes(body.pickupTime);
-    if (pickupMinutes !== null && !isScheduleOpenAtMinutes(activeSchedule, pickupMinutes)) {
+    if (
+      pickupMinutes !== null &&
+      !isScheduleOpenAtMinutes(activeSchedule, pickupMinutes)
+    ) {
       return NextResponse.json(
         {
           success: false,
-          error: "L'orario di ritiro selezionato non rientra negli orari di apertura del locale.",
+          error:
+            "L'orario di ritiro selezionato non rientra negli orari di apertura del locale.",
         },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -302,11 +416,14 @@ export async function POST(request: Request) {
     const status = body.status || 'pending';
     const items = body.items;
 
-    const resolvedOrderType = body.orderType || body.orderMeta?.orderType || 'counter';
+    const resolvedOrderType =
+      body.orderType || body.orderMeta?.orderType || 'counter';
     const tableNumber = body.tableNumber ?? body.orderMeta?.tableNumber ?? null;
-    const deliveryAddress = body.deliveryAddress ?? body.orderMeta?.deliveryAddress ?? null;
+    const deliveryAddress =
+      body.deliveryAddress ?? body.orderMeta?.deliveryAddress ?? null;
     const covers = body.covers ?? body.orderMeta?.covers ?? null;
-    const rawCouponCode = body.couponCode ?? body.orderMeta?.couponCode ?? null;
+    const rawCouponCode =
+      body.couponCode ?? body.orderMeta?.couponCode ?? null;
     const normalizedCouponCode =
       typeof rawCouponCode === 'string' && rawCouponCode.trim()
         ? rawCouponCode.trim().toUpperCase()
@@ -337,24 +454,41 @@ export async function POST(request: Request) {
 
         const extraNames =
           (item.extras || [])
-            .map((e: any) => {
-              const name = typeof e === 'object' ? e?.name : e;
-              return typeof name === 'string' ? name.replace(/⚠️/g, '').trim() : '';
+            .map((e: unknown) => {
+              const name =
+                typeof e === 'object' && e !== null && 'name' in e
+                  ? (e as { name?: unknown }).name
+                  : e;
+              return typeof name === 'string'
+                ? name.replace(/⚠️/g, '').trim()
+                : '';
             })
             .filter(Boolean)
             .join(', ') ||
           (item.selectedIngredients
-            ? item.selectedIngredients.map((i) => i.replace(/⚠️/g, '').trim()).join(', ')
+            ? item.selectedIngredients
+                .map((i) => i.replace(/⚠️/g, '').trim())
+                .join(', ')
             : null);
 
         const extraIds = (item.extras || [])
-          .map((e: any) =>
-            typeof e === 'object' && (e?.id || e?.ingredientId)
-              ? Number(e.id || e.ingredientId)
-              : null
-          )
+          .map((e: unknown) => {
+            if (typeof e === 'object' && e !== null) {
+              const rawId =
+                'id' in e && (e as { id?: unknown }).id !== undefined
+                  ? (e as { id?: unknown }).id
+                  : 'ingredientId' in e
+                    ? (e as { ingredientId?: unknown }).ingredientId
+                    : null;
+              return rawId !== null && rawId !== undefined
+                ? Number(rawId)
+                : null;
+            }
+            return null;
+          })
           .filter(
-            (val): val is number => typeof val === 'number' && Number.isFinite(val) && val > 0
+            (val): val is number =>
+              typeof val === 'number' && Number.isFinite(val) && val > 0
           )
           .join(', ');
 
@@ -378,7 +512,8 @@ export async function POST(request: Request) {
           categoryId: catId ?? null,
           quantity: qty,
           quantityPaid: qPaid,
-          unitPrice: Number.isFinite(unitPrice) && unitPrice >= 0 ? unitPrice : 0,
+          unitPrice:
+            Number.isFinite(unitPrice) && unitPrice >= 0 ? unitPrice : 0,
           selectedExtras: extraNames || null,
           selectedExtrasIds: extraIds || null,
           notes: item.notes ?? null,
@@ -401,7 +536,9 @@ export async function POST(request: Request) {
       try {
         orderConfig = { ...orderConfig, ...JSON.parse(settingsRecord.value) };
       } catch {
-        console.warn('Configurazione order_types_config non JSON, uso valori predefiniti');
+        console.warn(
+          'Configurazione order_types_config non JSON, uso valori predefiniti'
+        );
       }
     }
 
@@ -419,7 +556,7 @@ export async function POST(request: Request) {
       if (!tableNum || tableNum <= 0) {
         return NextResponse.json(
           { success: false, error: 'Numero di tavolo non valido.' },
-          { status: 400 }
+          { status: 400, headers: noStoreHeaders }
         );
       }
 
@@ -429,7 +566,7 @@ export async function POST(request: Request) {
             success: false,
             error: `Il tavolo n. ${tableNum} non esiste. (Il locale ha ${maxTables} tavoli totali).`,
           },
-          { status: 400 }
+          { status: 400, headers: noStoreHeaders }
         );
       }
 
@@ -456,8 +593,11 @@ export async function POST(request: Request) {
     } else if (resolvedOrderType === 'delivery') {
       if (!deliveryAddress || deliveryAddress.trim() === '') {
         return NextResponse.json(
-          { success: false, error: "L'indirizzo di consegna è obbligatorio." },
-          { status: 400 }
+          {
+            success: false,
+            error: "L'indirizzo di consegna è obbligatorio.",
+          },
+          { status: 400, headers: noStoreHeaders }
         );
       }
 
@@ -470,7 +610,7 @@ export async function POST(request: Request) {
             success: false,
             error: `Spesa minima non raggiunta. Il minimo per la consegna è € ${minDeliveryOrder.toFixed(2)}`,
           },
-          { status: 400 }
+          { status: 400, headers: noStoreHeaders }
         );
       }
 
@@ -515,7 +655,10 @@ export async function POST(request: Request) {
           };
         }
 
-        if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() <= Date.now()) {
+        if (
+          coupon.expiresAt &&
+          new Date(coupon.expiresAt).getTime() <= Date.now()
+        ) {
           return {
             error: 'Questo coupon è scaduto.',
             status: 400 as const,
@@ -532,7 +675,10 @@ export async function POST(request: Request) {
 
         const rawDiscount = Number(coupon.discountAmount ?? 0);
         discountApplied = Number(
-          Math.min(Math.max(0, finalTotalPrice), Math.max(0, rawDiscount)).toFixed(2)
+          Math.min(
+            Math.max(0, finalTotalPrice),
+            Math.max(0, rawDiscount)
+          ).toFixed(2)
         );
         validCouponId = coupon.id;
       }
@@ -592,28 +738,40 @@ export async function POST(request: Request) {
     if ('error' in createdResult) {
       return NextResponse.json(
         { success: false, error: createdResult.error },
-        { status: createdResult.status }
+        { status: createdResult.status, headers: noStoreHeaders }
       );
     }
 
-    return NextResponse.json({ success: true, order: createdResult.order });
-  } catch (error: any) {
-    if (error?.code === 'P2002') {
+    revalidatePath('/cucina');
+    revalidatePath('/admin/orders');
+    revalidatePath('/ordini');
+    revalidatePath('/profilo');
+
+    return NextResponse.json(
+      { success: true, order: createdResult.order },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
+    const code = getPrismaErrorCode(error);
+    if (code === 'P2002') {
       return NextResponse.json(
         { success: false, error: 'Esiste già un ordine con questo ID' },
-        { status: 409 }
+        { status: 409, headers: noStoreHeaders }
       );
     }
-    if (error?.code === 'P2003') {
+    if (code === 'P2003') {
       return NextResponse.json(
-        { success: false, error: 'Prodotto o categoria non validi nell’ordine' },
-        { status: 400 }
+        {
+          success: false,
+          error: 'Prodotto o categoria non validi nell’ordine',
+        },
+        { status: 400, headers: noStoreHeaders }
       );
     }
     console.error('❌ ERRORE POST /api/orders:', error);
     return NextResponse.json(
       { success: false, error: "Impossibile salvare l'ordine" },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

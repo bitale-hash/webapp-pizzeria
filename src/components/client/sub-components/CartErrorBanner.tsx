@@ -4,26 +4,35 @@
 import React from 'react';
 import styles from '../Cart.module.css';
 
-interface Props {
-  cartError: string | null;
+export interface CartErrorBannerProps {
+  cartError: string | null | undefined;
   onClearError: () => void;
 }
 
-export default function CartErrorBanner({ cartError, onClearError }: Props) {
-  if (!cartError) return null;
+export default function CartErrorBanner({
+  cartError,
+  onClearError,
+}: CartErrorBannerProps) {
+  const message = typeof cartError === 'string' ? cartError.trim() : '';
+  if (!message) return null;
 
   return (
-    <div className={`${styles.cartItemCard} ${styles.errorBannerContainer}`}>
+    <div
+      role="alert"
+      aria-live="assertive"
+      className={`${styles.cartItemCard} ${styles.errorBannerContainer}`}
+    >
       <div className={styles.errorBannerRow}>
         <div className={styles.errorBannerContent}>
-          <span>⚠️</span>
+          <span aria-hidden="true">⚠️</span>
           <p className={`${styles.cartItemNotes} ${styles.errorText}`}>
-            {cartError}
+            {message}
           </p>
         </div>
-        <button 
+        <button
           type="button"
-          onClick={onClearError} 
+          onClick={onClearError}
+          aria-label="Chiudi errore"
           className={`${styles.customCloseButton} ${styles.errorCloseBtn}`}
         >
           ✕

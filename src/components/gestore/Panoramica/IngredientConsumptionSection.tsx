@@ -1,14 +1,27 @@
+// components/gestore/Panoramica/IngredientConsumptionSection.tsx
 'use client';
 
 import React, { useEffect, useState } from 'react';
 import PeriodSelector from './sub-components/PeriodSelector';
 import styles from './IngredientConsumptionSection.module.css';
 
-interface IngredientConsumption {
-  ingredient_id: number;
+export interface IngredientConsumption {
+  ingredient_id: number | string;
   ingredient_name: string;
   totale_grammi_consumati: number;
   price_per_kg: number;
+}
+
+function toSafeNumber(value: unknown): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(num) && num >= 0 ? num : 0;
+}
+
+function formatIngredientName(rawName?: string | null): string {
+  if (!rawName) return 'Ingrediente';
+  const trimmed = rawName.trim();
+  if (!trimmed) return 'Ingrediente';
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
 
 export default function IngredientConsumptionSection() {
@@ -18,30 +31,53 @@ export default function IngredientConsumptionSection() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+
     async function fetchConsumption() {
       try {
         setLoading(true);
-        const res = await fetch(`/api/stats/ingredient-consumption?period=${period}`);
-        const json = await res.json();
+        setError(null);
 
-        if (json.success) {
+        const res = await fetch(
+          `/api/stats/ingredient-consumption?period=${encodeURIComponent(period)}`,
+          { cache: 'no-store' }
+        );
+        const json = await res.json().catch(() => null);
+
+        if (!active) return;
+
+        if (res.ok && json?.success && Array.isArray(json.consumptions)) {
           setData(json.consumptions);
         } else {
-          setError(json.error || 'Errore nel recupero dei dati di consumo');
+          setData([]);
+          setError(
+            json?.error || 'Errore nel recupero dei dati di consumo'
+          );
         }
       } catch (err: unknown) {
-        const errorMessage = err instanceof Error ? err.message : 'Errore di rete';
+        if (!active) return;
+        const errorMessage =
+          err instanceof Error ? err.message : 'Errore di rete';
+        setData([]);
         setError(errorMessage);
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
     fetchConsumption();
+    return () => {
+      active = false;
+    };
   }, [period]);
 
   return (
-    <section className={styles.consumptionSection}>
+    <section
+      className={styles.consumptionSection}
+      aria-label="Consumo Ingredienti"
+    >
       <div className={styles.sectionHeader}>
         <h2 className={styles.sectionTitle}>
           <span>📊</span> Consumo Ingredienti (Base + Extra)
@@ -52,28 +88,32 @@ export default function IngredientConsumptionSection() {
       <PeriodSelector selectedPeriod={period} onSelectPeriod={setPeriod} />
 
       {loading ? (
-        <div className={styles.loadingContainer}>
-          <div className={styles.spinner}></div>
+        <div className={styles.loadingContainer} role="status" aria-live="polite">
+          <div className={styles.spinner} />
           <p>Caricamento consumi...</p>
         </div>
       ) : error ? (
-        <div className={styles.messageBoxError}>Errore: {error}</div>
+        <div className={styles.messageBoxError} role="alert">
+          Errore: {error}
+        </div>
       ) : data.length === 0 ? (
-        <p className={styles.noDataText}>Nessun consumo registrato per il periodo selezionato.</p>
+        <p className={styles.noDataText}>
+          Nessun consumo registrato per il periodo selezionato.
+        </p>
       ) : (
         <div className={styles.consumptionListContainer}>
           {data.map((row) => {
-            const totalGrams = Number(row.totale_grammi_consumati || 0);
-            const pricePerKg = Number(row.price_per_kg || 0);
+            const totalGrams = toSafeNumber(row.totale_grammi_consumati);
+            const pricePerKg = toSafeNumber(row.price_per_kg);
             const estimatedCost = (totalGrams / 1000) * pricePerKg;
-            const formattedName = row.ingredient_name
-              ? row.ingredient_name.charAt(0).toUpperCase() + row.ingredient_name.slice(1)
-              : 'Ingrediente';
+            const formattedName = formatIngredientName(row.ingredient_name);
 
             return (
               <div key={row.ingredient_id} className={styles.consumptionRow}>
                 <div className={styles.ingredientInfo}>
-                  <span className={styles.ingredientMainText}>{formattedName}</span>
+                  <span className={styles.ingredientMainText}>
+                    {formattedName}
+                  </span>
                   <span className={styles.ingredientPrice}>
                     Prezzo al Kg: € {pricePerKg.toFixed(2)}
                   </span>
@@ -81,11 +121,15 @@ export default function IngredientConsumptionSection() {
 
                 <div className={styles.consumptionDetailsRow}>
                   <div className={styles.textRight}>
-                    <div className={styles.ingredientMainText}>{totalGrams.toLocaleString()} g</div>
+                    <div className={styles.ingredientMainText}>
+                      {totalGrams.toLocaleString()} g
+                    </div>
                     <div className={styles.unitLabel}>Totale Consumato</div>
                   </div>
                   <div className={styles.textRight}>
-                    <div className={styles.revenueText}>€ {estimatedCost.toFixed(2)}</div>
+                    <div className={styles.revenueText}>
+                      € {estimatedCost.toFixed(2)}
+                    </div>
                     <div className={styles.unitLabel}>Costo Stimato</div>
                   </div>
                 </div>

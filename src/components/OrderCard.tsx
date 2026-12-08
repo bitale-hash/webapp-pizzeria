@@ -2,25 +2,31 @@
 import React from 'react';
 import styles from './OrderCard.module.css';
 
-interface OrderItem {
+export interface OrderItem {
   id?: number | string;
   name?: string;
   quantity?: number;
   [key: string]: unknown;
 }
 
-interface Order {
+export interface Order {
   id: string;
-  status: 'pending' | 'preparing' | 'baking' | 'ready' | 'delivering' | 'delivered' | string;
+  status:
+    | 'pending'
+    | 'preparing'
+    | 'baking'
+    | 'ready'
+    | 'delivering'
+    | 'delivered'
+    | string;
   time: string;
   pickupTime?: string;
   customerName: string;
   orderType?: 'table' | 'delivery' | 'counter' | 'pickup' | string;
   tableNumber?: string | number | null;
-  
-  covers?: number| null;
-  deliveryAddress?: string| null;
-  delivery_address?: string| null;
+  covers?: number | null;
+  deliveryAddress?: string | null;
+  delivery_address?: string | null;
   items: OrderItem[];
   totalPrice?: number;
 }
@@ -46,24 +52,35 @@ export default function OrderCard({
   formatDateTime,
   renderItemText,
   onAdvanceClick,
-  onRevertClick
+  onRevertClick,
 }: Props) {
-  const isPreparing = order.status === 'preparing' || order.status === 'baking';
-  const cardBg = !isHistory && isPreparing && getStableColorForOrder ? getStableColorForOrder(order.id) : undefined;
-  
-  // Nota: se la variabile dinamica `--dynamic-bg` è necessaria per il colore randomico della card,
-  // possiamo mantenerla o gestirla tramite classe. Qui usiamo CSSProperties in modo sicuro.
-  const cardStyle = cardBg ? ({ '--dynamic-bg': cardBg } as React.CSSProperties) : undefined;
+  const isPreparing =
+    order.status === 'preparing' || order.status === 'baking';
+  const cardBg =
+    !isHistory && isPreparing && getStableColorForOrder
+      ? getStableColorForOrder(order.id)
+      : undefined;
+
+  const cardStyle = cardBg
+    ? ({ '--dynamic-bg': cardBg } as React.CSSProperties)
+    : undefined;
 
   const getStatusLabel = () => {
     switch (order.status) {
-      case 'pending': return '🔴 In Attesa';
-      case 'preparing': return '🟡 In Preparazione';
-      case 'baking': return '🟠 Nel Forno';
-      case 'ready': return '🟢 Pronto';
-      case 'delivering': return '🛵 In Viaggio';
-      case 'delivered': return '✅ Consegnato / Servito';
-      default: return order.status;
+      case 'pending':
+        return '🔴 In Attesa';
+      case 'preparing':
+        return '🟡 In Preparazione';
+      case 'baking':
+        return '🟠 Nel Forno';
+      case 'ready':
+        return '🟢 Pronto';
+      case 'delivering':
+        return '🛵 In Viaggio';
+      case 'delivered':
+        return '✅ Consegnato / Servito';
+      default:
+        return order.status;
     }
   };
 
@@ -83,7 +100,6 @@ export default function OrderCard({
     return 'Avanza';
   };
 
-  // Determinazione classe pulsante avanzamento (zero stili inline)
   let advanceButtonModifier = '';
   if (role === 'corriere' && order.status === 'ready') {
     advanceButtonModifier = styles.buttonCourierReady;
@@ -91,9 +107,15 @@ export default function OrderCard({
     advanceButtonModifier = styles.buttonWaiter;
   }
 
+  const safeItems = Array.isArray(order.items) ? order.items : [];
+  const hasValidPrice =
+    typeof order.totalPrice === 'number' && Number.isFinite(order.totalPrice);
+
   return (
-    <div 
-      className={`${styles.card} ${!isHistory && isPreparing ? styles.cardActiveState : ''} ${isHistory ? styles.cardCompleted : ''}`}
+    <div
+      className={`${styles.card} ${
+        !isHistory && isPreparing ? styles.cardActiveState : ''
+      } ${isHistory ? styles.cardCompleted : ''}`}
       style={cardStyle}
     >
       <div>
@@ -102,41 +124,66 @@ export default function OrderCard({
             <span className={styles.cardOrderLabel}>ORDINE</span>
             {renderOrderNumberOnly(order.id)}
           </div>
-          
+
           <div className={styles.cardMetaSection}>
             <span className={styles.cardCreatedAt}>
-              Creato: <strong className={styles.whiteText}>{formatDateTime(order.id, order.time)}</strong>
+              Creato:{' '}
+              <strong className={styles.whiteText}>
+                {formatDateTime(order.id, order.time)}
+              </strong>
             </span>
-            
+
             {order.pickupTime && (
               <div className={styles.pickupRow}>
-                <span className={isHistory ? styles.pickupBadgeCompleted : styles.pickupBadge}>
+                <span
+                  className={
+                    isHistory ? styles.pickupBadgeCompleted : styles.pickupBadge
+                  }
+                >
                   🕒 Ritiro: {order.pickupTime}
                 </span>
               </div>
             )}
           </div>
         </div>
-        
-        <p className={styles.customer}>Cliente: <strong>{order.customerName}</strong></p>
-        
+
+        <p className={styles.customer}>
+          Cliente: <strong>{order.customerName}</strong>
+        </p>
+
         <div className={styles.orderTypeInfo}>
           {order.orderType === 'table' && (
-            <span>📍 <strong>Servizio al Tavolo</strong> (Tavolo #{order.tableNumber  || 'N/D'}{order.covers ? ` • ${order.covers} coperti` : ''})</span>
+            <span>
+              📍 <strong>Servizio al Tavolo</strong> (Tavolo #
+              {order.tableNumber || 'N/D'}
+              {order.covers ? ` • ${order.covers} coperti` : ''})
+            </span>
           )}
           {order.orderType === 'delivery' && (
-            <span>🏠 <strong>Consegna a Indirizzo</strong>: {order.deliveryAddress || order.delivery_address || 'Indirizzo non specificato'}</span>
+            <span>
+              🏠 <strong>Consegna a Indirizzo</strong>:{' '}
+              {order.deliveryAddress ||
+                order.delivery_address ||
+                'Indirizzo non specificato'}
+            </span>
           )}
-          {(!order.orderType || order.orderType === 'counter' || order.orderType === 'pickup') && (
+          {(!order.orderType ||
+            order.orderType === 'counter' ||
+            order.orderType === 'pickup') && (
             <span>🛍️ <strong>Ritiro alla Cassa / Locale</strong></span>
           )}
         </div>
-        
+
         <div className={styles.itemsBox}>
           <ul className={styles.itemsList}>
-            {order.items.map((item: OrderItem, idx: number) => (
-              <li key={idx} className={`${styles.itemLine} ${isHistory ? styles.itemHistoryLine : styles.itemNormal}`}>
-                • {renderItemText(item)}
+            {safeItems.map((item: OrderItem, idx: number) => (
+              <li
+                key={item.id !== undefined ? `${item.id}-${idx}` : idx}
+                className={`${styles.itemLine} ${
+                  isHistory ? styles.itemHistoryLine : styles.itemNormal
+                }`}
+              >
+                - {renderItemText(item)}
               </li>
             ))}
           </ul>
@@ -148,7 +195,7 @@ export default function OrderCard({
           <span className={styles.completedLabelText}>
             🟢 Completato e Consegnato
           </span>
-          {order.totalPrice && (
+          {hasValidPrice && (
             <span className={styles.historyPrice}>
               € {Number(order.totalPrice).toFixed(2)}
             </span>
@@ -161,9 +208,9 @@ export default function OrderCard({
           </div>
 
           <div className={styles.cardActionRow}>
-            {onRevertClick && (
-              ((role === 'pizzaiolo' && order.status === 'preparing') || 
-               (role === 'corriere' && order.status === 'delivering')) && (
+            {onRevertClick &&
+              ((role === 'pizzaiolo' && order.status === 'preparing') ||
+                (role === 'corriere' && order.status === 'delivering')) && (
                 <button
                   type="button"
                   onClick={() => onRevertClick(order.id)}
@@ -172,11 +219,10 @@ export default function OrderCard({
                 >
                   ↩️
                 </button>
-              )
-            )}
+              )}
 
             {onAdvanceClick && (
-              <button 
+              <button
                 type="button"
                 onClick={() => onAdvanceClick(order.id, order.status)}
                 className={`${styles.button} ${advanceButtonModifier}`}

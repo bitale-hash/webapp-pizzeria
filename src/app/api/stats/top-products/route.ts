@@ -12,6 +12,8 @@ const periodSchema = z
   .default('1month');
 
 export async function GET(request: Request) {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+
   try {
     const { errorResponse } = await requireApiRole(['admin']);
     if (errorResponse) return errorResponse;
@@ -23,7 +25,7 @@ export async function GET(request: Request) {
     if (!parsedPeriod.success) {
       return NextResponse.json(
         { success: false, error: 'Periodo non valido' },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -58,23 +60,30 @@ export async function GET(request: Request) {
           status: 'completed',
         },
       },
-      include: {
-        order: true,
+      select: {
+        productId: true,
+        quantity: true,
+        unitPrice: true,
       },
     });
 
-    const productStats: {
-      [key: number]: { productId: number; totalSold: number; totalRevenue: number };
-    } = {};
+    const productStats: Record<
+      number,
+      { productId: number; totalSold: number; totalRevenue: number }
+    > = {};
 
-    for (const item of orderItems as any[]) {
+    for (const item of orderItems) {
       const pId = item.productId;
-      const qty = item.quantity || 0;
-      const price = Number(item.unitPrice || 0);
+      const qty = Number(item.quantity ?? 0);
+      const price = Number(item.unitPrice ?? 0);
 
-      if (pId) {
+      if (typeof pId === 'number' && pId > 0) {
         if (!productStats[pId]) {
-          productStats[pId] = { productId: pId, totalSold: 0, totalRevenue: 0 };
+          productStats[pId] = {
+            productId: pId,
+            totalSold: 0,
+            totalRevenue: 0,
+          };
         }
         productStats[pId].totalSold += qty;
         productStats[pId].totalRevenue += qty * price;
@@ -105,12 +114,18 @@ export async function GET(request: Request) {
       totalRevenue: Number(item.totalRevenue.toFixed(2)),
     }));
 
-    return NextResponse.json({ success: true, products: result });
-  } catch (error) {
+    return NextResponse.json(
+      { success: true, products: result },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
     console.error('Errore API top products:', error);
     return NextResponse.json(
-      { success: false, error: 'Errore nel recupero dei prodotti più venduti' },
-      { status: 500 }
+      {
+        success: false,
+        error: 'Errore nel recupero dei prodotti più venduti',
+      },
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

@@ -59,10 +59,15 @@
 }
 
 .logoText {
-  font-size: 1.25rem;
-  font-weight: bold;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font: inherit;
   cursor: pointer;
-  color: #f97316;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #e2e8f0;
 }
 
 .navLinkBtn {

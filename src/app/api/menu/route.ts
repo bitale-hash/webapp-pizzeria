@@ -6,6 +6,8 @@ import { requireApiRole } from '../../../lib/auth';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+
   try {
     const { errorResponse } = await requireApiRole([
       'cliente',
@@ -31,12 +33,15 @@ export async function GET() {
       },
     });
 
-    return NextResponse.json({ success: true, data: categories });
-  } catch (error) {
+    return NextResponse.json(
+      { success: true, data: categories },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
     console.error('Errore GET /api/menu:', error);
     return NextResponse.json(
       { success: false, error: 'Errore nel caricamento del menù' },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

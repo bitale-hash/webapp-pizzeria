@@ -1,4 +1,7 @@
-import React from 'react';
+// src/components/client/CategoryAccordion.tsx
+'use client';
+
+import React, { useId } from 'react';
 import { MenuItem, Ingredient } from '../../context/PizzeriaContext';
 import ProductCard, { ProductPricingInfo } from './ProductCard';
 import styles from './CategoryAccordion.module.css';
@@ -30,37 +33,55 @@ export default function CategoryAccordion({
   productButtonText,
   getProductPricing,
 }: CategoryAccordionProps) {
+  const panelId = useId();
+  const headerId = useId();
+
+  const safeProducts = Array.isArray(categoryProducts) ? categoryProducts : [];
+  const hasIngredientsMap =
+    ingredientsMap && typeof ingredientsMap.get === 'function';
+
   return (
-    <div className={styles.categoryCard}>
-      <div
-        onClick={() => onToggleCategory(category.id)}
-        className={styles.categoryHeader}
-      >
-        <h2 className={styles.categoryTitle}>
-          {category.name}{' '}
-          <span className={styles.categoryCount}>({categoryProducts.length})</span>
-        </h2>
-        <span className={styles.categoryToggleText}>
-          {isOpen ? 'Chiudi ▲' : 'Apri ▼'}
-        </span>
-      </div>
+    <section className={styles.categoryCard} aria-labelledby={headerId}>
+      <h2 id={headerId} className={styles.categoryTitle}>
+        <button
+          type="button"
+          aria-expanded={Boolean(isOpen)}
+          aria-controls={panelId}
+          onClick={() => onToggleCategory(category.id)}
+          className={styles.categoryHeader}
+        >
+          <span>
+            {category.name}{' '}
+            <span className={styles.categoryCount}>
+              ({safeProducts.length})
+            </span>
+          </span>
+          <span className={styles.categoryToggleText} aria-hidden="true">
+            {isOpen ? 'Chiudi ▲' : 'Apri ▼'}
+          </span>
+        </button>
+      </h2>
 
       {isOpen && (
-        <div className={styles.categoryBody}>
-          {categoryProducts.length === 0 ? (
+        <div id={panelId} className={styles.categoryBody}>
+          {safeProducts.length === 0 ? (
             <p className={styles.emptyCategoryMessage}>
               Nessun prodotto in questa categoria.
             </p>
           ) : (
             <div className={styles.productsGrid}>
-              {categoryProducts.map((product) => {
-                const available = isProductAvailable(product);
+              {safeProducts.map((product) => {
+                const available =
+                  typeof isProductAvailable === 'function'
+                    ? Boolean(isProductAvailable(product))
+                    : true;
 
-                const productIngredients = product.ingredientIds
-                  ? product.ingredientIds
-                      .map((id) => ingredientsMap.get(id))
-                      .filter((ing): ing is Ingredient => Boolean(ing))
-                  : [];
+                const productIngredients =
+                  hasIngredientsMap && Array.isArray(product.ingredientIds)
+                    ? product.ingredientIds
+                        .map((id) => ingredientsMap.get(id))
+                        .filter((ing): ing is Ingredient => Boolean(ing))
+                    : [];
 
                 return (
                   <ProductCard
@@ -70,7 +91,11 @@ export default function CategoryAccordion({
                     productIngredients={productIngredients}
                     onProductClick={onProductClick}
                     buttonText={productButtonText}
-                    pricing={getProductPricing ? getProductPricing(product) : undefined}
+                    pricing={
+                      getProductPricing
+                        ? getProductPricing(product)
+                        : undefined
+                    }
                   />
                 );
               })}
@@ -78,6 +103,6 @@ export default function CategoryAccordion({
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }

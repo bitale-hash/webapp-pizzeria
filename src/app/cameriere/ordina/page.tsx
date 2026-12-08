@@ -1,12 +1,13 @@
 // src/app/cameriere/ordina/page.tsx
 'use client';
 
-import { useMenuLogic } from '@/src/hooks/useMenuLogic';
-import { useWaiterCheckout } from '@/src/hooks/useWaiterCheckout';
-import MenuHeader from '@/src/components/client/MenuHeader';
-import CategoryAccordion from '@/src/components/client/CategoryAccordion';
-import ProductCustomizationModal from '@/src/components/client/ProductCustomizationModal';
-import WaiterCartModal from '@/src/components/cameriere/WaiterCartModal';
+import React, { useCallback } from 'react';
+import { useMenuLogic } from '../../../hooks/useMenuLogic';
+import { useWaiterCheckout } from '../../../hooks/useWaiterCheckout';
+import MenuHeader from '../../../components/client/MenuHeader';
+import CategoryAccordion from '../../../components/client/CategoryAccordion';
+import ProductCustomizationModal from '../../../components/client/ProductCustomizationModal';
+import WaiterCartModal from '../../../components/cameriere/WaiterCartModal';
 
 import styles from '../../MenuPage.module.css';
 
@@ -49,8 +50,24 @@ export default function CameriereOrderPage() {
     handleWaiterSendOrder,
   } = useWaiterCheckout(totalPrice, sendOrder, availablePickupSlots);
 
+  const handleOpenCart = useCallback(() => {
+    setIsCartOpen(true);
+  }, [setIsCartOpen]);
+
+  const handleCloseCart = useCallback(() => {
+    setIsCartOpen(false);
+  }, [setIsCartOpen]);
+
+  const handleCloseCustomization = useCallback(() => {
+    setSelectedProduct(null);
+  }, [setSelectedProduct]);
+
   if (loading) {
-    return <div className={styles.loadingMessage}>Caricamento Menu Sala in corso... 📋</div>;
+    return (
+      <div role="status" aria-live="polite" className={styles.loadingMessage}>
+        Caricamento Menu Sala in corso... 📋
+      </div>
+    );
   }
 
   return (
@@ -59,7 +76,7 @@ export default function CameriereOrderPage() {
         title="📋 Ordinazione Sala (Cameriere)"
         subtitle="Prendi le ordinazioni per i Tavoli e inviale in cucina"
         totalCartItemsCount={totalCartItemsCount}
-        onOpenCart={() => setIsCartOpen(true)}
+        onOpenCart={handleOpenCart}
         cartButtonText="Carrello Tavolo"
       />
 
@@ -96,14 +113,14 @@ export default function CameriereOrderPage() {
           handleToggleExtra={handleToggleExtra}
           quantity={quantity}
           setQuantity={setQuantity}
-          onClose={() => setSelectedProduct(null)}
+          onClose={handleCloseCustomization}
           onConfirm={handleConfirmAddToCart}
         />
       )}
 
       <WaiterCartModal
         isOpen={isCartOpen}
-        onClose={() => setIsCartOpen(false)}
+        onClose={handleCloseCart}
         cart={cart}
         updateQuantity={updateQuantity}
         removeFromCart={removeFromCart}
@@ -114,12 +131,14 @@ export default function CameriereOrderPage() {
       />
 
       {isSubmitting && (
-        <div className={styles.loadingMessage}>Invio ordine in corso...</div>
+        <div role="status" aria-live="polite" className={styles.loadingMessage}>
+          Invio ordine in corso...
+        </div>
       )}
 
       <button
         type="button"
-        onClick={() => handleWaiterSendOrder(setIsCartOpen)}
+        onClick={() => void handleWaiterSendOrder(setIsCartOpen)}
         className={styles.hiddenActionTrigger}
         aria-hidden="true"
         tabIndex={-1}

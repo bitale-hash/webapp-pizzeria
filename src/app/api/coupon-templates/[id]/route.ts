@@ -1,5 +1,6 @@
 // src/app/api/coupon-templates/[id]/route.ts
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "../../../../lib/prisma";
 import { requireApiRole } from "../../../../lib/auth";
@@ -8,7 +9,11 @@ const templateIdSchema = z
   .string()
   .trim()
   .min(1, "ID non valido")
-  .max(120, "ID non valido");
+  .max(120, "ID non valido")
+  .refine(
+    (val) => !val.includes("/") && !val.includes("\\") && !val.includes(".."),
+    "ID non valido"
+  );
 
 const patchTemplateSchema = z.object({
   isActive: z.boolean().optional(),
@@ -20,7 +25,33 @@ const patchTemplateSchema = z.object({
     .optional(),
 });
 
-function serializeTemplate(c: any) {
+type CouponTemplateRecord = {
+  id: string | number;
+  title: string;
+  description?: string | null;
+  discountAmount: unknown;
+  minOrderAmount?: unknown;
+  validityDays?: unknown;
+  source: string;
+  pointsCost?: number | null;
+  inactiveDays?: number | null;
+  cooldownDays?: number | null;
+  isActive: unknown;
+};
+
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === "object" && val !== null && !Array.isArray(val);
+}
+
+function getPrismaErrorCode(err: unknown): string | undefined {
+  if (typeof err === "object" && err !== null && "code" in err) {
+    const code = (err as { code?: unknown }).code;
+    return typeof code === "string" ? code : undefined;
+  }
+  return undefined;
+}
+
+function serializeTemplate(c: CouponTemplateRecord) {
   return {
     id: String(c.id),
     title: c.title,
@@ -36,10 +67,17 @@ function serializeTemplate(c: any) {
   };
 }
 
+function revalidateCouponPaths() {
+  revalidatePath("/admin/coupons");
+  revalidatePath("/admin/gestione-avanzata");
+}
+
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const noStoreHeaders = { "Cache-Control": "no-store" };
+
   try {
     const { errorResponse } = await requireApiRole(["admin"]);
     if (errorResponse) return errorResponse;
@@ -49,15 +87,15 @@ export async function PATCH(
     if (!parsedId.success) {
       return NextResponse.json(
         { success: false, error: "ID non valido" },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
     const rawBody = await request.json().catch(() => null);
-    if (!rawBody || typeof rawBody !== "object") {
+    if (!isPlainRecord(rawBody)) {
       return NextResponse.json(
         { success: false, error: "Corpo della richiesta non valido" },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -68,7 +106,7 @@ export async function PATCH(
           success: false,
           error: parsedBody.error.issues[0]?.message || "Dati non validi",
         },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -80,26 +118,38 @@ export async function PATCH(
       dataToUpdate.title = parsedBody.data.title;
     }
 
+    if (Object.keys(dataToUpdate).length === 0) {
+      return NextResponse.json(
+        { success: false, error: "Nessun dato da aggiornare" },
+        { status: 400, headers: noStoreHeaders }
+      );
+    }
+
     const updated = await prisma.couponTemplate.update({
       where: { id: parsedId.data },
       data: dataToUpdate,
     });
 
-    return NextResponse.json({
-      success: true,
-      data: serializeTemplate(updated),
-    });
-  } catch (error: any) {
-    if (error?.code === "P2025") {
+    revalidateCouponPaths();
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: serializeTemplate(updated),
+      },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
+    if (getPrismaErrorCode(error) === "P2025") {
       return NextResponse.json(
         { success: false, error: "Template coupon non trovato" },
-        { status: 404 }
+        { status: 404, headers: noStoreHeaders }
       );
     }
     console.error("Errore PATCH /api/coupon-templates/[id]:", error);
     return NextResponse.json(
       { success: false, error: "Errore nell'aggiornamento del coupon" },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }
@@ -108,6 +158,8 @@ export async function DELETE(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const noStoreHeaders = { "Cache-Control": "no-store" };
+
   try {
     const { errorResponse } = await requireApiRole(["admin"]);
     if (errorResponse) return errorResponse;
@@ -117,7 +169,7 @@ export async function DELETE(
     if (!parsedId.success) {
       return NextResponse.json(
         { success: false, error: "ID non valido" },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -125,27 +177,31 @@ export async function DELETE(
       where: { id: parsedId.data },
     });
 
-    return NextResponse.json({ success: true });
-  } catch (error: any) {
-    if (error?.code === "P2025") {
+    revalidateCouponPaths();
+
+    return NextResponse.json({ success: true }, { headers: noStoreHeaders });
+  } catch (error: unknown) {
+    const code = getPrismaErrorCode(error);
+    if (code === "P2025") {
       return NextResponse.json(
         { success: false, error: "Template coupon non trovato" },
-        { status: 404 }
+        { status: 404, headers: noStoreHeaders }
       );
     }
-    if (error?.code === "P2003") {
+    if (code === "P2003") {
       return NextResponse.json(
         {
           success: false,
-          error: "Impossibile eliminare il template: esistono coupon collegati",
+          error:
+            "Impossibile eliminare il template: esistono coupon collegati",
         },
-        { status: 409 }
+        { status: 409, headers: noStoreHeaders }
       );
     }
     console.error("Errore DELETE /api/coupon-templates/[id]:", error);
     return NextResponse.json(
       { success: false, error: "Errore nell'eliminazione del coupon" },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

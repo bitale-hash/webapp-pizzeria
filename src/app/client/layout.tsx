@@ -4,7 +4,7 @@ import RoleGuard from '../../components/RoleGuard';
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   return (
     <RoleGuard
-      allowedRoles={['cliente']}
+      allowedRoles={['cliente','admin']}
     >
       {children}
     </RoleGuard>

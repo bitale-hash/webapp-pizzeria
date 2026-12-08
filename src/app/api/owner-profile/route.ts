@@ -1,7 +1,13 @@
+// src/app/api/owner-profile/route
+
 import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/prisma";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
+  const noStoreHeaders = { "Cache-Control": "no-store" };
+
   try {
     const profile = await prisma.ownerProfile.findFirst({
       orderBy: { createdAt: "asc" },
@@ -20,15 +26,18 @@ export async function GET() {
       },
     });
 
-    return NextResponse.json({
-      success: true,
-      profile: profile ?? null,
-    });
-  } catch (err) {
-    console.error("Errore lettura dati fiscali pubblici:", err);
+    return NextResponse.json(
+      {
+        success: true,
+        profile: profile ?? null,
+      },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
+    console.error("Errore lettura dati fiscali pubblici:", error);
     return NextResponse.json(
       { success: false, error: "Errore caricamento dati societari." },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

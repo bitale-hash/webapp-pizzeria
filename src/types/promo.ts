@@ -1,5 +1,5 @@
-
-//types/promo.ts
+ 
+// src/types/promo.ts
 
 export type ProductTargetType = "ALL" | "CATEGORY" | "PRODUCT";
 
@@ -18,6 +18,8 @@ export interface ProductDiscount {
   isActive: boolean;
 }
 
+export type CreateProductDiscountInput = Omit<ProductDiscount, "id">;
+
 export type CouponSource = "REWARD_STORE" | "RE_ENGAGEMENT" | "PROMO";
 
 export interface CouponTemplate {
@@ -34,6 +36,8 @@ export interface CouponTemplate {
   cooldownDays?: number | null; // usato se source === "RE_ENGAGEMENT"
   isActive: boolean;
 }
+
+export type CreateCouponTemplateInput = Omit<CouponTemplate, "id">;
 
 export interface SelectOption {
   id: string;
@@ -61,4 +65,3 @@ export interface UserCoupon {
   createdAt: string;
   couponTemplate?: UserCouponTemplateSummary;
 }
- 

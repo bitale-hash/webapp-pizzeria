@@ -1,3 +1,6 @@
+// src/components/client/ProductCard.tsx
+'use client';
+
 import React from 'react';
 import { MenuItem, Ingredient } from '../../context/PizzeriaContext';
 import styles from './ProductCard.module.css';
@@ -17,6 +20,11 @@ interface ProductCardProps {
   pricing?: ProductPricingInfo;
 }
 
+function toSafeNumber(value: unknown, fallback = 0): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(num) ? num : fallback;
+}
+
 export default function ProductCard({
   product,
   available,
@@ -25,16 +33,42 @@ export default function ProductCard({
   buttonText = '🛒 Aggiungi',
   pricing,
 }: ProductCardProps) {
-  const basePrice = Number(product.price) || 0;
+  const isAvailable = Boolean(available);
+  const basePrice = toSafeNumber(product.price, 0);
+
+  const rawOriginalPrice = pricing
+    ? toSafeNumber(pricing.originalPrice, basePrice)
+    : basePrice;
+  const rawFinalPrice = pricing
+    ? toSafeNumber(pricing.finalPrice, basePrice)
+    : basePrice;
+  const rawDiscountPercent = pricing
+    ? toSafeNumber(pricing.discountPercent, 0)
+    : 0;
+
   const hasDiscount = Boolean(
-    pricing && pricing.discountPercent > 0 && pricing.finalPrice < pricing.originalPrice
+    pricing &&
+      rawDiscountPercent > 0 &&
+      rawFinalPrice < rawOriginalPrice
   );
-  const displayPrice = hasDiscount ? pricing!.finalPrice : basePrice;
+  const displayPrice = hasDiscount ? rawFinalPrice : basePrice;
+
+  const safeIngredients = Array.isArray(productIngredients)
+    ? productIngredients.filter((ing): ing is Ingredient => Boolean(ing))
+    : [];
 
   return (
-    <div className={`${styles.productCard} ${!available ? styles.productCardUnavailable : ''}`}>
+    <article
+      className={`${styles.productCard} ${
+        !isAvailable ? styles.productCardUnavailable : ''
+      }`}
+    >
       {product.image ? (
-        <img src={product.image} alt={product.name} className={styles.productImage} />
+        <img
+          src={product.image}
+          alt={product.name}
+          className={styles.productImage}
+        />
       ) : (
         <div className={styles.productImagePlaceholder}>🍕 Nessuna foto</div>
       )}
@@ -43,52 +77,44 @@ export default function ProductCard({
         <div className={styles.productHeaderFlex}>
           <h3 className={styles.productName}>{product.name}</h3>
 
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
+          <div className={styles.productPriceBox}>
             {hasDiscount ? (
               <>
-                <span
-                  style={{
-                    fontSize: '0.8rem',
-                    textDecoration: 'line-through',
-                    opacity: 0.65,
-                  }}
-                >
-                  € {pricing!.originalPrice.toFixed(2)}
+                <span className={styles.productOriginalPrice}>
+                  € {rawOriginalPrice.toFixed(2)}
                 </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span
-                    style={{
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      padding: '1px 6px',
-                      borderRadius: '999px',
-                      backgroundColor: '#dc2626',
-                      color: '#fff',
-                    }}
-                  >
-                    -{pricing!.discountPercent}%
+                <div className={styles.productDiscountRow}>
+                  <span className={styles.productDiscountBadge}>
+                    -{rawDiscountPercent}%
                   </span>
-                  <span className={styles.productPrice}>€ {displayPrice.toFixed(2)}</span>
+                  <span className={styles.productPrice}>
+                    € {displayPrice.toFixed(2)}
+                  </span>
                 </div>
               </>
             ) : (
-              <span className={styles.productPrice}>€ {displayPrice.toFixed(2)}</span>
+              <span className={styles.productPrice}>
+                € {displayPrice.toFixed(2)}
+              </span>
             )}
           </div>
         </div>
 
         <p className={styles.productDesc}>{product.description || ''}</p>
 
-        {productIngredients.length > 0 && (
+        {safeIngredients.length > 0 && (
           <div className={styles.productIngredientsList}>
-            {productIngredients.map((ing) => ing && (
+            {safeIngredients.map((ing) => (
               <span
                 key={ing.id}
                 className={`${styles.productIngredientTag} ${
-                  ing.isSpecial ? styles.productIngredientSpecial : styles.productIngredientNormal
+                  ing.isSpecial
+                    ? styles.productIngredientSpecial
+                    : styles.productIngredientNormal
                 }`}
               >
-                {ing.isSpecial ? '⚠️' : ''}{ing.name}
+                {ing.isSpecial ? '⚠️' : ''}
+                {ing.name}
               </span>
             ))}
           </div>
@@ -96,13 +122,20 @@ export default function ProductCard({
 
         <button
           type="button"
-          disabled={!available}
-          className={`${styles.productButton} ${!available ? styles.productButtonDisabled : ''}`}
+          disabled={!isAvailable}
+          aria-label={
+            isAvailable
+              ? `${buttonText} - ${product.name}`
+              : `${product.name} - Esaurito`
+          }
+          className={`${styles.productButton} ${
+            !isAvailable ? styles.productButtonDisabled : ''
+          }`}
           onClick={() => onProductClick(product)}
         >
-          {available ? buttonText : 'Esaurito'}
+          {isAvailable ? buttonText : 'Esaurito'}
         </button>
       </div>
-    </div>
+    </article>
   );
 }

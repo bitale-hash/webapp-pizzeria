@@ -1,9 +1,14 @@
+//api/admin/owner-profile/[id]/route
+ 
+
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "../../../../../lib/prisma";
 import { requireApiRole } from "../../../../../lib/auth";
 
 export const dynamic = "force-dynamic";
+
+const MAX_PROFILE_ID_LENGTH = 128;
 
 const emptyToNull = (val: unknown) => {
   if (typeof val !== "string") return val;
@@ -80,6 +85,14 @@ type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
+function normalizeProfileId(rawId?: string): string | null {
+  const cleanId = rawId?.trim();
+  if (!cleanId || cleanId.length > MAX_PROFILE_ID_LENGTH) {
+    return null;
+  }
+  return cleanId;
+}
+
 async function parseJsonBody(req: NextRequest) {
   const rawBody = await req.json().catch(() => null);
   if (!rawBody || typeof rawBody !== "object") {
@@ -95,7 +108,7 @@ export async function GET(_req: NextRequest, context: RouteContext) {
 
   try {
     const { id } = await context.params;
-    const cleanId = id?.trim();
+    const cleanId = normalizeProfileId(id);
 
     if (!cleanId) {
       return NextResponse.json(
@@ -132,7 +145,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
 
   try {
     const { id } = await context.params;
-    const cleanId = id?.trim();
+    const cleanId = normalizeProfileId(id);
 
     if (!cleanId) {
       return NextResponse.json(
@@ -178,6 +191,19 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
 
     return NextResponse.json({ success: true, profile });
   } catch (error) {
+    const prismaError = error as { code?: string };
+    if (prismaError?.code === "P2025") {
+      return NextResponse.json(
+        { success: false, error: "Profilo proprietario non trovato" },
+        { status: 404 }
+      );
+    }
+    if (prismaError?.code === "P2003") {
+      return NextResponse.json(
+        { success: false, error: "Impossibile aggiornare il profilo: dati collegati non validi" },
+        { status: 409 }
+      );
+    }
     console.error("Errore PATCH /api/admin/owner-profile/[id]:", error);
     return NextResponse.json(
       { success: false, error: "Errore aggiornamento profilo proprietario" },
@@ -193,7 +219,7 @@ export async function DELETE(_req: NextRequest, context: RouteContext) {
 
   try {
     const { id } = await context.params;
-    const cleanId = id?.trim();
+    const cleanId = normalizeProfileId(id);
 
     if (!cleanId) {
       return NextResponse.json(
@@ -219,6 +245,19 @@ export async function DELETE(_req: NextRequest, context: RouteContext) {
 
     return NextResponse.json({ success: true, deletedId: cleanId });
   } catch (error) {
+    const prismaError = error as { code?: string };
+    if (prismaError?.code === "P2025") {
+      return NextResponse.json(
+        { success: false, error: "Profilo proprietario non trovato" },
+        { status: 404 }
+      );
+    }
+    if (prismaError?.code === "P2003") {
+      return NextResponse.json(
+        { success: false, error: "Impossibile eliminare il profilo: dati collegati presenti" },
+        { status: 409 }
+      );
+    }
     console.error("Errore DELETE /api/admin/owner-profile/[id]:", error);
     return NextResponse.json(
       { success: false, error: "Errore eliminazione profilo proprietario" },

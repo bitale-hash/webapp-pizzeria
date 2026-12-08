@@ -3,11 +3,15 @@
 
 import React, { useMemo } from 'react';
 import { usePizzaioloLogic } from '../../hooks/usePizzaioloLogic';
+import type { KdsOrder } from '../../context/OrderContext';
 import styles from '../showOrders.module.css';
 
 import PizzaioloHeader from '../../components/pizzaiolo/PizzaioloHeader';
 import DepartmentFilterBar from '../../components/pizzaiolo/DepartmentFilterBar';
-import OrderCard from '../../components/OrderCard';
+import OrderCard, {
+  type Order,
+  type OrderItem,
+} from '../../components/OrderCard';
 import OrderStatusModal from '../../components/pizzaiolo/OrderStatusModal';
 import ConfirmModal from '../../components/ConfirmModal';
 import {
@@ -18,6 +22,16 @@ import {
 } from '../../util/orderHelpers';
 
 const EXCLUDED_DELAY_STATUSES = ['completed', 'ready', 'delivering'];
+
+function toCardOrder(kdsOrder: KdsOrder): Order {
+  return {
+    ...(kdsOrder as unknown as Order),
+    id: kdsOrder.id,
+    items: Array.isArray(kdsOrder.items)
+      ? kdsOrder.items.map((item) => item as unknown as OrderItem)
+      : [],
+  };
+}
 
 export default function PizzaioloPage() {
   const {
@@ -46,7 +60,10 @@ export default function PizzaioloPage() {
   const eligibleDelayOrders = useMemo(
     () =>
       orders.filter(
-        (order) => !EXCLUDED_DELAY_STATUSES.includes(String(order.status || '').toLowerCase())
+        (order) =>
+          !EXCLUDED_DELAY_STATUSES.includes(
+            String(order.status || '').toLowerCase()
+          )
       ),
     [orders]
   );
@@ -56,7 +73,9 @@ export default function PizzaioloPage() {
       <main>
         <div className={styles.container}>
           <h1 className={styles.title}>Accesso Negato</h1>
-          <p className={styles.emptyText}>Questa sezione è riservata esclusivamente ai Pizzaioli.</p>
+          <p className={styles.emptyText}>
+            Questa sezione è riservata esclusivamente ai Pizzaioli.
+          </p>
         </div>
       </main>
     );
@@ -71,6 +90,7 @@ export default function PizzaioloPage() {
           showHistory={showHistory}
           setShowHistory={setShowHistory}
           onDelayAll={handleDelayAllOrders}
+          isDelaying={isDelayingOrders}
         />
 
         {!showHistory && departments && departments.length > 0 && (
@@ -84,12 +104,14 @@ export default function PizzaioloPage() {
         {!showHistory ? (
           <div className={styles.grid}>
             {sortedOrders.length === 0 ? (
-              <p className={styles.emptyText}>Nessun ordine attivo trovato per il reparto selezionato.</p>
+              <p className={styles.emptyText}>
+                Nessun ordine attivo trovato per il reparto selezionato.
+              </p>
             ) : (
               sortedOrders.map((order) => (
                 <OrderCard
                   key={order.id}
-                  order={order}
+                  order={toCardOrder(order)}
                   getStableColorForOrder={getStableColorForOrder}
                   renderOrderNumberOnly={renderOrderNumberOnly}
                   formatDateTime={formatDateTime}
@@ -104,17 +126,21 @@ export default function PizzaioloPage() {
           <div>
             <div className={styles.historyHeader}>
               <h2 className={styles.historyTitle}>Storico Ordini Completati</h2>
-              <span className={styles.historyCount}>Totale archiviati: {completedOrders.length}</span>
+              <span className={styles.historyCount}>
+                Totale archiviati: {completedOrders.length}
+              </span>
             </div>
 
             {completedOrders.length === 0 ? (
-              <p className={styles.emptyText}>Nessun ordine completato nello storico.</p>
+              <p className={styles.emptyText}>
+                Nessun ordine completato nello storico.
+              </p>
             ) : (
               <div className={styles.grid}>
                 {completedOrders.map((order) => (
                   <OrderCard
                     key={order.id}
-                    order={order}
+                    order={toCardOrder(order)}
                     isHistory={true}
                     getStableColorForOrder={getStableColorForOrder}
                     renderOrderNumberOnly={renderOrderNumberOnly}
@@ -131,7 +157,9 @@ export default function PizzaioloPage() {
       <OrderStatusModal
         isOpen={confirmModal.isOpen}
         targetStatus={confirmModal.targetStatus}
-        onClose={() => setConfirmModal({ isOpen: false, orderId: null, targetStatus: null })}
+        onClose={() =>
+          setConfirmModal({ isOpen: false, orderId: null, targetStatus: null })
+        }
         onConfirm={handleConfirmAction}
       />
 
@@ -142,7 +170,9 @@ export default function PizzaioloPage() {
           delayFeedback
             ? delayFeedback
             : `Verranno spostati di ${delayModal.minutes} minuti ${delayModal.eligibleCount} ${
-                delayModal.eligibleCount === 1 ? 'ordine attivo' : 'ordini attivi'
+                delayModal.eligibleCount === 1
+                  ? 'ordine attivo'
+                  : 'ordini attivi'
               }. Gli ordini già Pronti o Completati verranno esclusi.`
         }
         itemsList={eligibleDelayOrders.map(

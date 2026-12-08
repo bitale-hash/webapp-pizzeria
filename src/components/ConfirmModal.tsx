@@ -1,5 +1,7 @@
 // components/ConfirmModal.tsx
-import React from 'react';
+'use client';
+
+import React, { useEffect, useId } from 'react';
 import styles from './ConfirmModal.module.css';
 
 interface ConfirmModalProps {
@@ -8,6 +10,7 @@ interface ConfirmModalProps {
   message: string;
   itemsList?: string[];
   confirmText?: string;
+  cancelText?: string;
   isLoading?: boolean;
   onConfirm: () => void;
   onClose: () => void;
@@ -20,26 +23,50 @@ export default function ConfirmModal({
   message,
   itemsList = [],
   confirmText = 'Conferma',
+  cancelText = 'Annulla',
   isLoading = false,
   onConfirm,
   onClose,
   variant = 'primary',
 }: ConfirmModalProps) {
+  const headingId = useId();
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isLoading) {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isLoading, onClose]);
+
   if (!isOpen) return null;
 
-  // Selezione della classe CSS in base alla variante (zero stili inline)
-  const variantClass = variant === 'danger' ? styles.confirmBtnDanger : styles.confirmBtnPrimary;
+  const variantClass =
+    variant === 'danger' ? styles.confirmBtnDanger : styles.confirmBtnPrimary;
+  const safeItems = Array.isArray(itemsList) ? itemsList : [];
 
   return (
     <div className={styles.overlay}>
-      <div className={styles.modalCard}>
-        <h3 className={styles.title}>{title}</h3>
+      <div
+        className={styles.modalCard}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={headingId}
+      >
+        <h3 id={headingId} className={styles.title}>
+          {title}
+        </h3>
         <p className={styles.message}>{message}</p>
 
-        {itemsList.length > 0 && (
+        {safeItems.length > 0 && (
           <ul className={styles.list}>
-            {itemsList.map((item, index) => (
-              <li key={index}>{item}</li>
+            {safeItems.map((item, index) => (
+              <li key={`${item}-${index}`}>{item}</li>
             ))}
           </ul>
         )}
@@ -51,7 +78,7 @@ export default function ConfirmModal({
             disabled={isLoading}
             className={styles.cancelBtn}
           >
-            Annulla
+            {cancelText}
           </button>
           <button
             type="button"

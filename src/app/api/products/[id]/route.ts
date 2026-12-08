@@ -1,5 +1,6 @@
 //api/product/[id]/route
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { prisma } from '../../../../lib/prisma';
 import { uploadFileToStorage } from '../../../../lib/storage';
@@ -14,10 +15,34 @@ const ALLOWED_IMAGE_TYPES = new Set([
   'image/gif',
 ]);
 
-const productIdSchema = z.coerce
-  .number()
-  .int('ID prodotto non valido')
-  .positive('ID prodotto non valido');
+const productIdSchema = z
+  .string()
+  .trim()
+  .min(1, 'ID prodotto non valido')
+  .regex(/^\d+$/, 'ID prodotto non valido')
+  .transform((val) => Number(val))
+  .refine(
+    (n) => Number.isSafeInteger(n) && n > 0,
+    'ID prodotto non valido'
+  );
+
+const strictPriceSchema = z.union([
+  z
+    .number()
+    .finite('Prezzo non valido')
+    .min(0, 'Il prezzo non può essere negativo')
+    .max(100000, 'Prezzo fuori limite'),
+  z
+    .string()
+    .trim()
+    .min(1, 'Prezzo non valido')
+    .regex(/^\d+(\.\d+)?$/, 'Prezzo non valido')
+    .transform((val) => Number(val))
+    .refine(
+      (n) => Number.isFinite(n) && n >= 0 && n <= 100000,
+      'Prezzo fuori limite'
+    ),
+]);
 
 const patchProductSchema = z.object({
   name: z
@@ -31,21 +56,33 @@ const patchProductSchema = z.object({
     .trim()
     .max(1000, 'La descrizione è troppo lunga')
     .optional(),
-  price: z.coerce
-    .number()
-    .finite('Prezzo non valido')
-    .min(0, 'Il prezzo non può essere negativo')
-    .max(100000, 'Prezzo fuori limite')
-    .optional(),
+  price: strictPriceSchema.optional(),
   categorySlug: z.string().trim().min(1).max(120).optional().nullable(),
   removeImage: z.boolean().optional().default(false),
 });
+
+function getPrismaErrorCode(err: unknown): string | undefined {
+  if (typeof err === 'object' && err !== null && 'code' in err) {
+    const code = (err as { code?: unknown }).code;
+    return typeof code === 'string' ? code : undefined;
+  }
+  return undefined;
+}
+
+function revalidateProductPaths() {
+  revalidatePath('/admin/menu');
+  revalidatePath('/admin/products');
+  revalidatePath('/menu');
+  revalidatePath('/');
+}
 
 // PATCH: Modifica un prodotto esistente
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+
   try {
     const { errorResponse } = await requireApiRole(['admin']);
     if (errorResponse) return errorResponse;
@@ -54,8 +91,11 @@ export async function PATCH(
     const parsedId = productIdSchema.safeParse(rawId);
     if (!parsedId.success) {
       return NextResponse.json(
-        { success: false, error: parsedId.error.issues[0]?.message || 'ID prodotto non valido' },
-        { status: 400 }
+        {
+          success: false,
+          error: parsedId.error.issues[0]?.message || 'ID prodotto non valido',
+        },
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -68,7 +108,7 @@ export async function PATCH(
     if (!existingProduct) {
       return NextResponse.json(
         { success: false, error: 'Prodotto non trovato' },
-        { status: 404 }
+        { status: 404, headers: noStoreHeaders }
       );
     }
 
@@ -76,7 +116,7 @@ export async function PATCH(
     if (!formData) {
       return NextResponse.json(
         { success: false, error: 'Formato dati non valido' },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -89,8 +129,12 @@ export async function PATCH(
 
     const parsedFields = patchProductSchema.safeParse({
       name: typeof rawName === 'string' ? rawName : undefined,
-      description: typeof rawDescription === 'string' ? rawDescription : undefined,
-      price: typeof rawPrice === 'string' && rawPrice.trim() !== '' ? rawPrice : undefined,
+      description:
+        typeof rawDescription === 'string' ? rawDescription : undefined,
+      price:
+        typeof rawPrice === 'string' && rawPrice.trim() !== ''
+          ? rawPrice
+          : undefined,
       categorySlug:
         typeof rawCategorySlug === 'string' && rawCategorySlug.trim() !== ''
           ? rawCategorySlug
@@ -102,9 +146,10 @@ export async function PATCH(
       return NextResponse.json(
         {
           success: false,
-          error: parsedFields.error.issues[0]?.message || 'Dati prodotto non validi',
+          error:
+            parsedFields.error.issues[0]?.message || 'Dati prodotto non validi',
         },
-        { status: 400 }
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
@@ -125,13 +170,13 @@ export async function PATCH(
       if (!ALLOWED_IMAGE_TYPES.has(imageEntry.type)) {
         return NextResponse.json(
           { success: false, error: 'Formato immagine non supportato' },
-          { status: 400 }
+          { status: 400, headers: noStoreHeaders }
         );
       }
       if (imageEntry.size > MAX_IMAGE_BYTES) {
         return NextResponse.json(
           { success: false, error: 'Immagine troppo grande (massimo 5 MB)' },
-          { status: 400 }
+          { status: 400, headers: noStoreHeaders }
         );
       }
       imageUrl = await uploadFileToStorage(imageEntry, 'prodotti');
@@ -141,11 +186,13 @@ export async function PATCH(
 
     let categoryId = existingProduct.categoryId;
     if (categorySlug) {
-      const category = await prisma.category.findUnique({ where: { slug: categorySlug } });
+      const category = await prisma.category.findUnique({
+        where: { slug: categorySlug },
+      });
       if (!category) {
         return NextResponse.json(
           { success: false, error: 'Categoria non trovata' },
-          { status: 404 }
+          { status: 404, headers: noStoreHeaders }
         );
       }
       categoryId = category.id;
@@ -168,47 +215,71 @@ export async function PATCH(
       },
     });
 
-    return NextResponse.json({ success: true, data: updatedProduct });
-  } catch (error: any) {
-    if (error?.code === 'P2025') {
+    revalidateProductPaths();
+
+    return NextResponse.json(
+      { success: true, data: updatedProduct },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
+    const code = getPrismaErrorCode(error);
+    if (code === 'P2025') {
       return NextResponse.json(
         { success: false, error: 'Prodotto non trovato' },
-        { status: 404 }
+        { status: 404, headers: noStoreHeaders }
       );
     }
-    if (error?.code === 'P2002') {
+    if (code === 'P2002') {
       return NextResponse.json(
         { success: false, error: 'Conflitto sui dati del prodotto' },
-        { status: 409 }
+        { status: 409, headers: noStoreHeaders }
       );
     }
     console.error('Errore PATCH /api/product/[id]:', error);
     return NextResponse.json(
       { success: false, error: "Errore nell'aggiornamento del prodotto" },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }
 
 // DELETE: Elimina un prodotto dal database
+// DELETE: Elimina un prodotto dal database
 export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const noStoreHeaders = { 'Cache-Control': 'no-store' };
+  console.error('HIT DELETE FILE:', __filename);
+
   try {
-    const { errorResponse } = await requireApiRole(['admin']);
-    if (errorResponse) return errorResponse;
+    const authResult = await requireApiRole(['admin']);
+    console.error('[DEBUG DELETE /api/product/[id]] auth:', {
+      hasError: Boolean(authResult.errorResponse),
+      isDevBypass: authResult.isDevBypass,
+      userRole: authResult.user?.role,
+    });
+    if (authResult.errorResponse) return authResult.errorResponse;
 
     const resolvedParams = await params;
     const parsedId = productIdSchema.safeParse(resolvedParams.id);
     if (!parsedId.success) {
       return NextResponse.json(
-        { success: false, error: parsedId.error.issues[0]?.message || 'ID prodotto non valido' },
-        { status: 400 }
+        {
+          success: false,
+          error: parsedId.error.issues[0]?.message || 'ID prodotto non valido',
+        },
+        { status: 400, headers: noStoreHeaders }
       );
     }
 
     const id = parsedId.data;
+    const existingBefore = await prisma.product.findUnique({ where: { id } });
+    console.error('[DEBUG DELETE /api/product/[id]] target:', {
+      id,
+      foundBeforeTx: Boolean(existingBefore),
+      existingName: existingBefore?.name ?? null,
+    });
 
     await prisma.$transaction(async (tx) => {
       await tx.productIngredient.deleteMany({
@@ -220,30 +291,41 @@ export async function DELETE(
       });
     });
 
-    return NextResponse.json({
-      success: true,
-      message: 'Prodotto eliminato con successo',
+    revalidateProductPaths();
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: 'Prodotto eliminato con successo',
+      },
+      { headers: noStoreHeaders }
+    );
+  } catch (error: unknown) {
+    const code = getPrismaErrorCode(error);
+    console.error('[DEBUG DELETE /api/product/[id]] catch:', {
+      code,
+      message: error instanceof Error ? error.message : String(error),
     });
-  } catch (error: any) {
-    if (error?.code === 'P2025') {
+    if (code === 'P2025') {
       return NextResponse.json(
         { success: false, error: 'Prodotto non trovato' },
-        { status: 404 }
+        { status: 404, headers: noStoreHeaders }
       );
     }
-    if (error?.code === 'P2003') {
+    if (code === 'P2003') {
       return NextResponse.json(
         {
           success: false,
-          error: 'Impossibile eliminare il prodotto: esistono riferimenti collegati',
+          error:
+            'Impossibile eliminare il prodotto: esistono riferimenti collegati',
         },
-        { status: 409 }
+        { status: 409, headers: noStoreHeaders }
       );
     }
     console.error('Errore DELETE /api/product/[id]:', error);
     return NextResponse.json(
       { success: false, error: "Errore nell'eliminazione del prodotto" },
-      { status: 500 }
+      { status: 500, headers: noStoreHeaders }
     );
   }
 }

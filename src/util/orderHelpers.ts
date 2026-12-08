@@ -1,6 +1,6 @@
 // src/util/orderHelper.ts
 import React from 'react';
-import styles from '@/src/app/showOrders.module.css';
+import styles from '../app/showOrders.module.css';
 
 export const getStableColorForOrder = (id: string) => {
   let hash = 0;

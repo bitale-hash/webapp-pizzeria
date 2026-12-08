@@ -4,19 +4,19 @@
 import React from 'react';
 import styles from '../Cart.module.css';
 
-interface ExtraItem {
+export interface ExtraItem {
   id?: number | string;
   name: string;
   price: number;
 }
 
-interface IngredientItem {
+export interface IngredientItem {
   id: number | string;
   name: string;
   isSpecial?: boolean;
 }
 
-interface CartItem {
+export interface CartItem {
   id: string;
   name: string;
   price: number;
@@ -32,55 +32,133 @@ interface Props {
   removeFromCart: (id: string) => void;
 }
 
-export default function CartItemList({ cart, updateQuantity, removeFromCart }: Props) {
-  if (cart.length === 0) {
+function toSafeNonNegativeNumber(value: unknown, fallback = 0): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num) || num < 0) return fallback;
+  return num;
+}
+
+function toSafeQuantity(value: unknown): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num)) return 1;
+  return Math.max(0, Math.floor(num));
+}
+
+function roundCurrency(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
+
+export default function CartItemList({
+  cart,
+  updateQuantity,
+  removeFromCart,
+}: Props) {
+  if (!Array.isArray(cart) || cart.length === 0) {
     return <p className={styles.cartEmptyText}>Il carrello è vuoto.</p>;
   }
 
   return (
     <div className={styles.customExtrasScrollContainer}>
-      {cart.map(item => {
-        const itemExtrasTotal = item.extras.reduce((acc: number, ext: ExtraItem) => acc + ext.price, 0);
-        const itemTotal = (item.price + itemExtrasTotal) * item.quantity;
+      {cart.map((item, index) => {
+        const safeName =
+          typeof item.name === 'string' && item.name.trim()
+            ? item.name.trim()
+            : 'Prodotto';
+        const basePrice = toSafeNonNegativeNumber(item.price, 0);
+        const quantity = toSafeQuantity(item.quantity);
+        const extras = Array.isArray(item.extras) ? item.extras : [];
+        const ingredients = Array.isArray(item.ingredients)
+          ? item.ingredients
+          : [];
+        const trimmedNotes =
+          typeof item.notes === 'string' ? item.notes.trim() : '';
+
+        const itemExtrasTotal = extras.reduce(
+          (acc: number, ext: ExtraItem) =>
+            acc + toSafeNonNegativeNumber(ext?.price, 0),
+          0
+        );
+        const unitTotal = roundCurrency(basePrice + itemExtrasTotal);
+        const itemTotal = roundCurrency(unitTotal * quantity);
+
+        const extraNames = extras
+          .map((e) => (typeof e?.name === 'string' ? e.name.trim() : ''))
+          .filter(Boolean);
 
         return (
-          <div key={item.id} className={styles.cartItemCard}>
+          <div key={`${item.id}-${index}`} className={styles.cartItemCard}>
             <div className={styles.cartItemTopRow}>
               <div>
-                <h4 className={styles.cartItemName}>{item.name}</h4>
-                
-                {item.ingredients && item.ingredients.length > 0 && (
+                <h4 className={styles.cartItemName}>{safeName}</h4>
+
+                {ingredients.length > 0 && (
                   <div className={styles.cartIngredientsWrapper}>
-                    {item.ingredients.map(ing => (
-                      <span 
-                        key={ing.id} 
-                        className={`${styles.cartIngredientTag} ${ing.isSpecial ? styles.cartIngredientSpecial : styles.cartIngredientNormal}`}
-                      >
-                        {ing.isSpecial ? '⚠️ ' : ''}{ing.name}
-                      </span>
-                    ))}
+                    {ingredients.map((ing, ingIdx) => {
+                      const ingName =
+                        typeof ing?.name === 'string' ? ing.name.trim() : '';
+                      if (!ingName) return null;
+
+                      return (
+                        <span
+                          key={`${ing.id ?? 'ing'}-${ingIdx}`}
+                          className={`${styles.cartIngredientTag} ${
+                            ing.isSpecial
+                              ? styles.cartIngredientSpecial
+                              : styles.cartIngredientNormal
+                          }`}
+                        >
+                          {ing.isSpecial ? '⚠️ ' : ''}
+                          {ingName}
+                        </span>
+                      );
+                    })}
                   </div>
                 )}
 
-                {item.notes && <p className={styles.cartItemNotes}>Note: {item.notes}</p>}
-                
-                {item.extras.length > 0 && (
+                {trimmedNotes && (
+                  <p className={styles.cartItemNotes}>Note: {trimmedNotes}</p>
+                )}
+
+                {extraNames.length > 0 && (
                   <p className={styles.cartItemExtras}>
-                    Extra: {item.extras.map(e => e.name).join(', ')}
+                    Extra: {extraNames.join(', ')}
                   </p>
                 )}
               </div>
-              <span className={styles.cartItemPrice}>€ {itemTotal.toFixed(2)}</span>
+
+              <span className={styles.cartItemPrice}>
+                € {itemTotal.toFixed(2)}
+              </span>
             </div>
 
             <div className={styles.cartItemBottomRow}>
               <div className={styles.customQuantityControls}>
-                <button type="button" onClick={() => updateQuantity(item.id, -1)} className={styles.customQtyBtn}>-</button>
-                <span className={styles.customQtyNumber}>{item.quantity}</span>
-                <button type="button" onClick={() => updateQuantity(item.id, 1)} className={styles.customQtyBtn}>+</button>
+                <button
+                  type="button"
+                  onClick={() => updateQuantity(item.id, -1)}
+                  className={styles.customQtyBtn}
+                  aria-label={`Diminuisci quantità di ${safeName}`}
+                  disabled={quantity <= 0}
+                >
+                  -
+                </button>
+                <span className={styles.customQtyNumber}>{quantity}</span>
+                <button
+                  type="button"
+                  onClick={() => updateQuantity(item.id, 1)}
+                  className={styles.customQtyBtn}
+                  aria-label={`Aumenta quantità di ${safeName}`}
+                >
+                  +
+                </button>
               </div>
 
-              <button type="button" onClick={() => removeFromCart(item.id)} className={styles.cartRemoveBtn}>
+              <button
+                type="button"
+                onClick={() => removeFromCart(item.id)}
+                className={styles.cartRemoveBtn}
+                aria-label={`Rimuovi ${safeName} dal carrello`}
+              >
                 Rimuovi 🗑️
               </button>
             </div>

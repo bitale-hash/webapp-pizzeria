@@ -1,6 +1,7 @@
-// src/hooks/useWaiterCheckout.ts
+// src/hooks/useWaiterCheckout.ts 
+
 import { useState, useEffect } from 'react';
-import { useCart } from '@/src/context/CartContext';
+import { useCart } from '../context/CartContext';
 
 export interface WaiterOrderMeta {
   orderType: 'table';
@@ -17,6 +18,14 @@ export type SendWaiterOrderFn = (
   orderMeta?: WaiterOrderMeta
 ) => Promise<string | number | null | undefined>;
 
+function normalizeCovers(rawCovers: string): number {
+  const parsed = parseInt(rawCovers, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return 1;
+  }
+  return parsed;
+}
+
 export function useWaiterCheckout(
   totalPrice: number,
   sendOrder: SendWaiterOrderFn,
@@ -32,7 +41,7 @@ export function useWaiterCheckout(
 
   useEffect(() => {
     const updateDisplayTotal = async () => {
-      const coversNum = parseInt(covers, 10) || 1;
+      const coversNum = normalizeCovers(covers);
       const computed = await calculateFinalTotal('table', coversNum);
       setDisplayTotal(computed);
     };
@@ -62,7 +71,7 @@ export function useWaiterCheckout(
         orderType: 'table',
         tableNumber,
         deliveryAddress: null,
-        covers: parseInt(covers, 10) || 1,
+        covers: normalizeCovers(covers),
         isPaid: false,
         role: 'cameriere',
       };

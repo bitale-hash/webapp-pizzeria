@@ -1,5 +1,7 @@
 
-//context/GeneralContext.tsx
+//context/GeneralContext
+
+
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
@@ -29,7 +31,6 @@ export interface GeneralData {
   footerLogo: string;
 }
 
-// Estendiamo il tipo per permettere il passaggio dei File opzionali
 export interface UpdateGeneralPayload extends Partial<GeneralData> {
   presentationImageFile?: File | null;
   bookingBgImageFile?: File | null;
@@ -38,8 +39,14 @@ export interface UpdateGeneralPayload extends Partial<GeneralData> {
 
 interface GeneralContextType {
   generalData: GeneralData;
+  isLoading: boolean;
+  error: string | null;
   updateGeneralData: (newData: UpdateGeneralPayload) => Promise<void>;
-  updateOpeningHour: (index: number, isOpen: boolean, hours: string) => Promise<void>;
+  updateOpeningHour: (
+    index: number,
+    isOpen: boolean,
+    hours: string
+  ) => Promise<void>;
 }
 
 const GeneralContext = createContext<GeneralContextType | undefined>(undefined);
@@ -73,47 +80,91 @@ const defaultGeneralData: GeneralData = {
   footerLogo: '',
 };
 
-export const GeneralProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [generalData, setGeneralData] = useState<GeneralData>(defaultGeneralData);
+export const GeneralProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const [generalData, setGeneralData] =
+    useState<GeneralData>(defaultGeneralData);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/general')
-      .then(res => res.json())
-      .then(data => {
-        if (data && Object.keys(data).length > 0) {
-          setGeneralData(prev => ({
+    let active = true;
+    setIsLoading(true);
+
+    fetch('/api/general', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data: unknown) => {
+        if (!active) return;
+        if (
+          typeof data === 'object' &&
+          data !== null &&
+          !Array.isArray(data) &&
+          Object.keys(data).length > 0
+        ) {
+          const rec = data as Partial<GeneralData> & {
+            data?: Partial<GeneralData>;
+          };
+          const source =
+            rec.data && typeof rec.data === 'object' ? rec.data : rec;
+
+          setGeneralData((prev) => ({
             ...prev,
-            ...data,
-            openingHours: data.openingHours && data.openingHours.length > 0 ? data.openingHours : prev.openingHours
+            ...source,
+            openingHours:
+              Array.isArray(source.openingHours) &&
+              source.openingHours.length > 0
+                ? source.openingHours
+                : prev.openingHours,
           }));
         }
+        setError(null);
       })
-      .catch(err => console.error('Errore caricamento dati generali dal DB:', err));
+      .catch((err: unknown) => {
+        console.error('Errore caricamento dati generali dal DB:', err);
+        if (active) {
+          setError('Errore nel caricamento dei dati generali');
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const updateGeneralData = async (newData: UpdateGeneralPayload) => {
     try {
       const formData = new FormData();
 
-      // Aggiungiamo i campi testuali se presenti
       if (newData.title !== undefined) formData.append('title', newData.title);
-      if (newData.subtitle !== undefined) formData.append('subtitle', newData.subtitle);
-      if (newData.description !== undefined) formData.append('description', newData.description);
-      if (newData.bookingTitle !== undefined) formData.append('bookingTitle', newData.bookingTitle);
-      if (newData.bookingDescription !== undefined) formData.append('bookingDescription', newData.bookingDescription);
-      if (newData.restaurantName !== undefined) formData.append('restaurantName', newData.restaurantName);
-      if (newData.address !== undefined) formData.append('address', newData.address);
+      if (newData.subtitle !== undefined)
+        formData.append('subtitle', newData.subtitle);
+      if (newData.description !== undefined)
+        formData.append('description', newData.description);
+      if (newData.bookingTitle !== undefined)
+        formData.append('bookingTitle', newData.bookingTitle);
+      if (newData.bookingDescription !== undefined)
+        formData.append('bookingDescription', newData.bookingDescription);
+      if (newData.restaurantName !== undefined)
+        formData.append('restaurantName', newData.restaurantName);
+      if (newData.address !== undefined)
+        formData.append('address', newData.address);
       if (newData.phone !== undefined) formData.append('phone', newData.phone);
       if (newData.email !== undefined) formData.append('email', newData.email);
-      if (newData.facebook !== undefined) formData.append('facebook', newData.facebook);
-      if (newData.instagram !== undefined) formData.append('instagram', newData.instagram);
-      if (newData.whatsapp !== undefined) formData.append('whatsapp', newData.whatsapp);
+      if (newData.facebook !== undefined)
+        formData.append('facebook', newData.facebook);
+      if (newData.instagram !== undefined)
+        formData.append('instagram', newData.instagram);
+      if (newData.whatsapp !== undefined)
+        formData.append('whatsapp', newData.whatsapp);
 
       if (newData.openingHours !== undefined) {
         formData.append('openingHours', JSON.stringify(newData.openingHours));
       }
 
-      // Aggiungiamo i file binari reali oppure il flag di rimozione se il campo è stato svuotato
       if (newData.presentationImageFile) {
         formData.append('presentationImage', newData.presentationImageFile);
       } else if (newData.presentationImage === '') {
@@ -134,36 +185,57 @@ export const GeneralProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       const response = await fetch('/api/general', {
         method: 'POST',
-        // Nota: nessun 'Content-Type' impostato manualmente, ci pensa il browser con il FormData
         body: formData,
       });
 
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.error || 'Errore durante il salvataggio');
+        const errMsg = result?.error || 'Errore durante il salvataggio';
+        setError(errMsg);
+        throw new Error(errMsg);
       }
 
-      // Aggiorniamo lo stato locale con i dati restituiti dal server
+      const {
+        presentationImageFile: _pFile,
+        bookingBgImageFile: _bFile,
+        footerLogoFile: _fFile,
+        ...cleanData
+      } = newData;
+
       setGeneralData((prev) => ({
         ...prev,
-        ...newData,
+        ...cleanData,
         ...(result.data || {}),
       }));
-    } catch (error) {
+      setError(null);
+    } catch (error: unknown) {
       console.error('Errore nel salvataggio sul database:', error);
       throw error;
     }
   };
 
-  const updateOpeningHour = async (index: number, isOpen: boolean, hours: string) => {
+  const updateOpeningHour = async (
+    index: number,
+    isOpen: boolean,
+    hours: string
+  ) => {
+    if (index < 0 || index >= generalData.openingHours.length) return;
     const newHours = [...generalData.openingHours];
     newHours[index] = { ...newHours[index], isOpen, hours };
     await updateGeneralData({ openingHours: newHours });
   };
 
   return (
-    <GeneralContext.Provider value={{ generalData, updateGeneralData, updateOpeningHour }}>
+    <GeneralContext.Provider
+      value={{
+        generalData,
+        isLoading,
+        error,
+        updateGeneralData,
+        updateOpeningHour,
+      }}
+    >
       {children}
     </GeneralContext.Provider>
   );
@@ -172,7 +244,9 @@ export const GeneralProvider: React.FC<{ children: React.ReactNode }> = ({ child
 export const useGeneral = () => {
   const context = useContext(GeneralContext);
   if (!context) {
-    throw new Error('useGeneral deve essere usato all\'interno di un GeneralProvider');
+    throw new Error(
+      "useGeneral deve essere usato all'interno di un GeneralProvider"
+    );
   }
   return context;
 };
