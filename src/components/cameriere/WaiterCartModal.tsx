@@ -1,4 +1,4 @@
-// src/components/cameriere/WaiterCartModal.tsx
+// src/components/cameriere/WaiterCartModal.tsx 
 'use client';
 
 import React, { useEffect, useId } from 'react';
@@ -20,6 +20,14 @@ interface CartItem {
   extras?: CartItemExtra[];
 }
 
+export interface WaiterOrderConfirmPayload {
+  tableNumber: string;
+  covers: string;
+  totalPrice: number;
+  items: CartItem[];
+  onConfirmedSend: () => Promise<void>;
+}
+
 interface Props {
   isOpen: boolean;
   onClose: () => void;
@@ -33,6 +41,8 @@ interface Props {
   user?: unknown;
   sendOrder: SendWaiterOrderFn;
   defaultTableNumber?: string;
+  onRequestConfirmOrder?: (payload: WaiterOrderConfirmPayload) => void;
+  isExternalSubmitting?: boolean;
 }
 
 function toSafeNumber(value: unknown, fallback = 0): number {
@@ -54,6 +64,8 @@ export function CartModalCameriere({
   availablePickupSlots,
   sendOrder,
   defaultTableNumber = '1',
+  onRequestConfirmOrder,
+  isExternalSubmitting = false,
 }: Props) {
   const titleId = useId();
   const tableInputId = useId();
@@ -104,6 +116,30 @@ export function CartModalCameriere({
 
   const activeError = cartError || localError;
   const safeDisplayTotal = roundCurrency(toSafeNumber(displayTotal, 0));
+  const busy = isSubmitting || isExternalSubmitting;
+
+  const executeSend = async () => {
+    await handleWaiterSendOrder((open: boolean) => {
+      if (!open) onClose();
+    });
+  };
+
+  const handleSendClick = () => {
+    if (busy) return;
+
+    if (onRequestConfirmOrder) {
+      onRequestConfirmOrder({
+        tableNumber,
+        covers,
+        totalPrice: safeDisplayTotal,
+        items: cart,
+        onConfirmedSend: executeSend,
+      });
+      return;
+    }
+
+    void executeSend();
+  };
 
   return (
     <div className={styles.modalOverlay}>
@@ -261,17 +297,13 @@ export function CartModalCameriere({
 
               <button
                 type="button"
-                onClick={() =>
-                  void handleWaiterSendOrder((open: boolean) => {
-                    if (!open) onClose();
-                  })
-                }
-                disabled={isSubmitting}
+                onClick={handleSendClick}
+                disabled={busy}
                 className={`${styles.customPrimaryButton} ${
-                  isSubmitting ? styles.productButtonDisabled : ''
+                  busy ? styles.productButtonDisabled : ''
                 }`}
               >
-                {isSubmitting ? 'Invio in corso...' : '🚀 Invia al Pizzaiolo (In Sospeso)'}
+                {busy ? 'Invio in corso...' : '🚀 Invia al Pizzaiolo (In Sospeso)'}
               </button>
             </div>
           </div>

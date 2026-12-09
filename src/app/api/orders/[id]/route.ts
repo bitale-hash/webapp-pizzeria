@@ -113,15 +113,24 @@ export async function PATCH(
         return { notFound: true as const };
       }
 
+      const orderOwner = existingOrder.userId
+        ? await tx.user.findUnique({
+            where: { id: existingOrder.userId },
+            select: { id: true, role: true },
+          })
+        : null;
+
+      const isCustomerOrder = orderOwner?.role === 'cliente';
       const willBeCompleted = status === 'completed';
       const shouldAwardPoints =
         willBeCompleted &&
         !existingOrder.pointsAwarded &&
-        Boolean(existingOrder.userId);
+        isCustomerOrder &&
+        Boolean(orderOwner);
 
       let pointsEarned = 0;
 
-      if (shouldAwardPoints && existingOrder.userId) {
+      if (shouldAwardPoints && orderOwner) {
         const settingRecord = await tx.setting.findUnique({
           where: { key: 'points_per_euro' },
         });
@@ -138,13 +147,18 @@ export async function PATCH(
             : 0;
 
         await tx.user.update({
-          where: { id: existingOrder.userId },
+          where: { id: orderOwner.id },
           data: {
             ...(pointsEarned > 0
               ? { points: { increment: pointsEarned } }
               : {}),
             lastOrderAt: new Date(),
           },
+        });
+      } else if (willBeCompleted && isCustomerOrder && orderOwner) {
+        await tx.user.update({
+          where: { id: orderOwner.id },
+          data: { lastOrderAt: new Date() },
         });
       }
 

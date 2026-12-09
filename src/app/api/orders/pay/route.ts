@@ -1,4 +1,4 @@
-// api/orders/pay/route.ts
+// api/orders/pay/route.ts 
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -153,10 +153,18 @@ export async function PATCH(request: Request) {
       let pointsEarned = 0;
 
       if (isFullyPaid) {
-        const shouldAwardPoints =
-          !order.pointsAwarded && Boolean(order.userId);
+        const orderOwner = order.userId
+          ? await tx.user.findUnique({
+              where: { id: order.userId },
+              select: { id: true, role: true },
+            })
+          : null;
 
-        if (shouldAwardPoints && order.userId) {
+        const isCustomerOrder = orderOwner?.role === 'cliente';
+        const shouldAwardPoints =
+          !order.pointsAwarded && isCustomerOrder && Boolean(orderOwner);
+
+        if (shouldAwardPoints && orderOwner) {
           const settingRecord = await tx.setting.findUnique({
             where: { key: 'points_per_euro' },
           });
@@ -174,13 +182,18 @@ export async function PATCH(request: Request) {
 
           if (pointsEarned > 0) {
             await tx.user.update({
-              where: { id: order.userId },
+              where: { id: orderOwner.id },
               data: {
                 points: { increment: pointsEarned },
                 lastOrderAt: new Date(),
               },
             });
           }
+        } else if (isCustomerOrder && orderOwner) {
+          await tx.user.update({
+            where: { id: orderOwner.id },
+            data: { lastOrderAt: new Date() },
+          });
         }
 
         await tx.order.update({

@@ -18,6 +18,8 @@
    - npm run dev
    - (ctrl + left click) on the link :"http://localhost:3000"
 
+  **NON MODIFICARE I DATI QUESTI PROFILI**
+
    PROFILI CLIENTE
    1) Continua con Google   -> Giulia Verdi (Google)
 
@@ -32,11 +34,11 @@
   1) Continua con email ->     email: mario@test.com   password:Pizzaiolo1
   2) Continua con telefono -> telefono:+393408993333   +   Codice OTP  
 
-   PROFILO GESTORE (Gestore Luigi)
+  PROFILO GESTORE (Gestore Luigi)
   1) Continua con email ->     email: luigi@test.com   password:Gestore1
   2) Continua con telefono -> telefono:+393408994444    +   Codice OTP  
 
-    PROFILO CORRIERE (Corriere Antonio)
+  PROFILO CORRIERE (Corriere Antonio)
   1) Continua con email ->     email: antonio@test.com   password:Corriere1
   2) Continua con telefono -> telefono:+3934089955555   +   Codice OTP  
   

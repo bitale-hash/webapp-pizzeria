@@ -1,17 +1,23 @@
-// src/app/cameriere/ordina/page.tsx
+// src/app/cameriere/ordina/page.tsx 
 'use client';
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useMenuLogic } from '../../../hooks/useMenuLogic';
 import { useWaiterCheckout } from '../../../hooks/useWaiterCheckout';
 import MenuHeader from '../../../components/client/MenuHeader';
 import CategoryAccordion from '../../../components/client/CategoryAccordion';
 import ProductCustomizationModal from '../../../components/client/ProductCustomizationModal';
-import WaiterCartModal from '../../../components/cameriere/WaiterCartModal';
+import WaiterCartModal, {
+  type WaiterOrderConfirmPayload,
+} from '../../../components/cameriere/WaiterCartModal';
+import ConfirmModal from '../../../components/ConfirmModal';
 
 import styles from '../../MenuPage.module.css';
 
 export default function CameriereOrderPage() {
+  const [pendingOrder, setPendingOrder] = useState<WaiterOrderConfirmPayload | null>(null);
+  const [isConfirmSubmitting, setIsConfirmSubmitting] = useState(false);
+
   const {
     categories,
     loading,
@@ -50,6 +56,25 @@ export default function CameriereOrderPage() {
     handleWaiterSendOrder,
   } = useWaiterCheckout(totalPrice, sendOrder, availablePickupSlots);
 
+  const effectiveTotal = displayTotal || totalPrice;
+  const busy = isSubmitting || isConfirmSubmitting;
+
+  const confirmItemsList = useMemo(() => {
+    const sourceItems = pendingOrder?.items ?? cart;
+    if (!Array.isArray(sourceItems)) return [];
+
+    return sourceItems.map((item) => {
+      const qty = Number(item?.quantity ?? 1);
+      const name = item?.name || 'Prodotto';
+      const extras = Array.isArray(item?.extras)
+        ? item.extras.map((ex) => ex?.name).filter(Boolean)
+        : [];
+      const extrasText = extras.length > 0 ? ` (+ ${extras.join(', ')})` : '';
+      const notesText = item?.notes ? ` — Nota: ${item.notes}` : '';
+      return `${qty}x ${name}${extrasText}${notesText}`;
+    });
+  }, [pendingOrder, cart]);
+
   const handleOpenCart = useCallback(() => {
     setIsCartOpen(true);
   }, [setIsCartOpen]);
@@ -62,6 +87,26 @@ export default function CameriereOrderPage() {
     setSelectedProduct(null);
   }, [setSelectedProduct]);
 
+  const handleRequestConfirmOrder = useCallback((payload: WaiterOrderConfirmPayload) => {
+    setPendingOrder(payload);
+  }, []);
+
+  const handleCloseConfirmModal = useCallback(() => {
+    if (isConfirmSubmitting) return;
+    setPendingOrder(null);
+  }, [isConfirmSubmitting]);
+
+  const handleConfirmSendOrder = useCallback(async () => {
+    if (!pendingOrder || isConfirmSubmitting) return;
+    setIsConfirmSubmitting(true);
+    try {
+      await pendingOrder.onConfirmedSend();
+      setPendingOrder(null);
+    } finally {
+      setIsConfirmSubmitting(false);
+    }
+  }, [pendingOrder, isConfirmSubmitting]);
+
   if (loading) {
     return (
       <div role="status" aria-live="polite" className={styles.loadingMessage}>
@@ -69,6 +114,10 @@ export default function CameriereOrderPage() {
       </div>
     );
   }
+
+  const activeTable = pendingOrder?.tableNumber || tableNumber;
+  const activeCovers = pendingOrder?.covers;
+  const activeModalTotal = Number(pendingOrder?.totalPrice ?? effectiveTotal ?? 0);
 
   return (
     <main className="container">
@@ -124,13 +173,32 @@ export default function CameriereOrderPage() {
         cart={cart}
         updateQuantity={updateQuantity}
         removeFromCart={removeFromCart}
-        totalPrice={displayTotal || totalPrice}
+        totalPrice={effectiveTotal}
         availablePickupSlots={availablePickupSlots}
         sendOrder={sendOrder}
         defaultTableNumber={tableNumber}
+        onRequestConfirmOrder={handleRequestConfirmOrder}
+        isExternalSubmitting={busy}
       />
 
-      {isSubmitting && (
+      <ConfirmModal
+        isOpen={Boolean(pendingOrder)}
+        title="Conferma invio ordine in cucina"
+        message={
+          activeTable
+            ? `Vuoi inviare l'ordine per il Tavolo ${activeTable}${activeCovers ? ` (${activeCovers} coperti)` : ''} — Totale: € ${activeModalTotal.toFixed(2)}?`
+            : `Vuoi inviare l'ordine in cucina — Totale: € ${activeModalTotal.toFixed(2)}?`
+        }
+        itemsList={confirmItemsList}
+        confirmText="Invia in cucina"
+        cancelText="Annulla"
+        isLoading={isConfirmSubmitting}
+        onConfirm={() => void handleConfirmSendOrder()}
+        onClose={handleCloseConfirmModal}
+        variant="primary"
+      />
+
+      {busy && (
         <div role="status" aria-live="polite" className={styles.loadingMessage}>
           Invio ordine in corso...
         </div>

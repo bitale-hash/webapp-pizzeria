@@ -1,4 +1,4 @@
-//src/components/LoginRegistrationBar.tsx
+//src/components/LoginRegistrationBar.tsx 
 'use client';
 
 import React, { useState } from 'react';
@@ -13,6 +13,10 @@ export default function LoginRegistrationBar() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const isRealSession = Boolean(user?.email);
+  const canShowPoints =
+    user?.role === 'cliente' &&
+    typeof user.points === 'number' &&
+    Number.isFinite(user.points);
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
@@ -39,9 +43,9 @@ export default function LoginRegistrationBar() {
             <span className={styles.badgeLogged}>
               {user.name} ({user.email})
             </span>
-            {typeof user.points === 'number' && Number.isFinite(user.points) && (
+            {canShowPoints && (
               <span>
-                Punti: <strong>{Math.max(0, Math.floor(user.points))}</strong>
+                Punti: <strong>{Math.max(0, Math.floor(user.points!))}</strong>
               </span>
             )}
           </>
