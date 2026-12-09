@@ -1,27 +1,24 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "../components/Navbar";
 import { AuthProvider } from "../context/AuthContext";
-import { PizzeriaProvider } from "../context/PizzeriaContext"; 
+import { PizzeriaProvider } from "../context/PizzeriaContext";
 import { GeneralProvider } from "../context/GeneralContext";
 import { CartProvider } from "../context/CartContext";
 import { OrderProvider } from "../context/OrderContext";
-import FooterSection from '../components/FooterSection';
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import FooterSection from "../components/FooterSection";
 
 export const metadata: Metadata = {
   title: "Pizzeria WebApp",
   description: "Gestione e ordinazioni pizzeria",
+};
+
+const BODY_STYLE: React.CSSProperties = {
+  backgroundColor: "#0f172a",
+  color: "#fff",
+  margin: 0,
+  fontFamily:
+    'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
 };
 
 export default function RootLayout({
@@ -31,16 +28,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="it">
-      <body className={`${geistSans.variable} ${geistMono.variable}`} style={{ backgroundColor: '#0f172a', color: '#fff', margin: 0 }}>
-        
+      <body style={BODY_STYLE}>
         <AuthProvider>
           <PizzeriaProvider>
             <GeneralProvider>
               <OrderProvider>
                 <CartProvider>
-                    <Navbar/>
-                    {children}
-                    <FooterSection />
+                  <Navbar />
+                  {children}
+                  <FooterSection />
                 </CartProvider>
               </OrderProvider>
             </GeneralProvider>

@@ -1,4 +1,5 @@
 // src/components/client/CategoryAccordion.tsx
+// src/components/client/CategoryAccordion.tsx
 'use client';
 
 import React, { useId } from 'react';
@@ -50,11 +51,9 @@ export default function CategoryAccordion({
           onClick={() => onToggleCategory(category.id)}
           className={styles.categoryHeader}
         >
-          <span>
-            {category.name}{' '}
-            <span className={styles.categoryCount}>
-              ({safeProducts.length})
-            </span>
+          <span className={styles.categoryHeaderLeft}>
+            <span className={styles.categoryName}>{category.name}</span>
+            <span className={styles.categoryCount}>{safeProducts.length}</span>
           </span>
           <span className={styles.categoryToggleText} aria-hidden="true">
             {isOpen ? 'Chiudi ▲' : 'Apri ▼'}

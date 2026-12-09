@@ -34,10 +34,13 @@ export default function Navbar() {
   const router = useRouter();
   const isDevBarVisible = process.env.NODE_ENV !== 'production';
 
-  const handleRoleSwitch = (role: UserRole, path: string) => {
-    login(role);
+  const handleRoleSwitch = async (role: UserRole, path: string) => {
+  const ok = await login(role);
+  if (ok) {
     router.push(path);
-  };
+    router.refresh();
+  }
+};
 
   const handleLogoClick = () => {
     if (!user) {

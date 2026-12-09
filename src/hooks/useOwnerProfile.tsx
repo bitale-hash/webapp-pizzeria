@@ -1,9 +1,9 @@
 //src/hooks/useOwnerProfile.tsx
-
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useAuth } from "../context/AuthContext";
 
 export type OwnerProfile = {
   id: string;
@@ -112,6 +112,7 @@ function validateFormPayload(payload: OwnerProfileFormState): string | null {
 
 export function useOwnerProfile() {
   const router = useRouter();
+  const { refreshUser } = useAuth();
 
   const [authChecking, setAuthChecking] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -142,14 +143,26 @@ export function useOwnerProfile() {
     setErrorMsg(null);
 
     try {
-      const meRes = await fetch("/api/auth/me", { cache: "no-store" });
+      const meRes = await fetch("/api/auth/me", {
+        cache: "no-store",
+        credentials: "include",
+      });
       if (!isMountedRef.current) return;
+
+      if (meRes.status === 401) {
+        await refreshUser();
+        if (!isMountedRef.current) return;
+        router.replace("/login");
+        return;
+      }
 
       if (meRes.ok) {
         const meData = await meRes.json().catch(() => null);
         if (!isMountedRef.current) return;
 
         if (!meData?.user) {
+          await refreshUser();
+          if (!isMountedRef.current) return;
           router.replace("/login");
           return;
         }
@@ -162,15 +175,21 @@ export function useOwnerProfile() {
         );
       }
 
+      if (!isMountedRef.current) return;
       setAuthChecking(false);
 
-      const res = await fetch("/api/admin/owner-profile", { cache: "no-store" });
+      const res = await fetch("/api/admin/owner-profile", {
+        cache: "no-store",
+        credentials: "include",
+      });
       if (!isMountedRef.current) return;
 
       const data = await res.json().catch(() => null);
       if (!isMountedRef.current) return;
 
       if (res.status === 401) {
+        await refreshUser();
+        if (!isMountedRef.current) return;
         router.replace("/login");
         return;
       }
@@ -201,7 +220,7 @@ export function useOwnerProfile() {
         setLoading(false);
       }
     }
-  }, [router]);
+  }, [router, refreshUser]);
 
   useEffect(() => {
     void loadProfile();
@@ -246,6 +265,7 @@ export function useOwnerProfile() {
 
         const res = await fetch(url, {
           method,
+          credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(normalized),
         });
@@ -288,7 +308,7 @@ export function useOwnerProfile() {
     try {
       const res = await fetch(
         `/api/admin/owner-profile/${encodeURIComponent(profile.id)}`,
-        { method: "DELETE" }
+        { method: "DELETE", credentials: "include" }
       );
       const data = await res.json().catch(() => null);
       if (!isMountedRef.current) return;

@@ -1,4 +1,4 @@
-//api/auth/me/route
+//src/app/api/auth/me/route
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 import { SESSION_COOKIE_NAME, getSessionUserId } from "../../../../lib/auth";

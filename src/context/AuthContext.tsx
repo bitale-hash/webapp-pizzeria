@@ -1,4 +1,4 @@
-//context/AuthContext
+//context/AuthContext 
 
 'use client';
 
@@ -17,7 +17,7 @@ export interface AuthUser {
 interface AuthContextType {
   user: AuthUser | null;
   loadingAuth: boolean;
-  login: (role: UserRole) => void;
+  login: (role: UserRole) => Promise<boolean>;
   loginWithCredentials: (
     email: string,
     password: string
@@ -47,6 +47,39 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const DEV_ROLE_ACCOUNTS: Record<
+  UserRole,
+  | { type: 'google' }
+  | { type: 'credentials'; email: string; password: string }
+> = {
+  cliente: { type: 'google' },
+  pizzaiolo: {
+    type: 'credentials',
+    email: 'mario@test.com',
+    password: 'Pizzaiolo1',
+  },
+  corriere: {
+    type: 'credentials',
+    email: 'antonio@test.com',
+    password: 'Corriere1',
+  },
+  cameriere: {
+    type: 'credentials',
+    email: 'giuseppe@test.com',
+    password: 'Cameriere1',
+  },
+  gestore: {
+    type: 'credentials',
+    email: 'luigi@test.com',
+    password: 'Gestore1',
+  },
+  admin: {
+    type: 'credentials',
+    email: 'bitontiale@gmail.com',
+    password: 'Alessandro1',
+  },
+};
 
 async function safeJson(res: Response): Promise<Record<string, unknown>> {
   try {
@@ -84,28 +117,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     refreshUser();
   }, []);
 
-  // [SVILUPPO] Switch rapido di ruolo dalla Dev Bar (disabilitato in produzione)
-  const login = (role: UserRole) => {
-    if (process.env.NODE_ENV === 'production') {
-      return;
-    }
-
-    const mockNames: Record<UserRole, string> = {
-      cliente: 'Mario Rossi (Cliente)',
-      cameriere: 'Marco (Cameriere)',
-      corriere: 'Corriere Pizzeria',
-      gestore: 'Luigi (Gestore/Cassa)',
-      pizzaiolo: 'Giovanni (KDS Cucina)',
-      admin: 'Admin Pizzeria',
-    };
-
-    setUser({
-      id: `dev-${role}`,
-      name: mockNames[role],
-      role,
-    });
-  };
-
   const loginWithCredentials = async (email: string, password: string) => {
     try {
       const res = await fetch('/api/auth/login', {
@@ -126,6 +137,49 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } catch {
       return { ok: false, error: 'Errore di rete durante l’accesso' };
     }
+  };
+
+  const loginWithGoogle = async (idToken?: string) => {
+    try {
+      const res = await fetch('/api/auth/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(idToken ? { idToken } : { devQuickLogin: true }),
+      });
+      const json = await safeJson(res);
+      if (!res.ok || json.success === false || !json.user) {
+        return {
+          ok: false,
+          error:
+            typeof json.error === 'string'
+              ? json.error
+              : 'Errore accesso Google',
+        };
+      }
+      const nextUser = json.user as AuthUser;
+      setUser(nextUser);
+      return { ok: true, user: nextUser };
+    } catch {
+      return { ok: false, error: 'Errore di rete durante l’accesso Google' };
+    }
+  };
+
+  // [SVILUPPO] Switch rapido di ruolo dalla Dev Bar con sessione reale (disabilitato in produzione)
+  const login = async (role: UserRole): Promise<boolean> => {
+    if (process.env.NODE_ENV === 'production') {
+      return false;
+    }
+
+    const account = DEV_ROLE_ACCOUNTS[role];
+    if (!account) return false;
+
+    if (account.type === 'google') {
+      const res = await loginWithGoogle();
+      return res.ok;
+    }
+
+    const res = await loginWithCredentials(account.email, account.password);
+    return res.ok;
   };
 
   const registerAccount = async (data: {
@@ -155,31 +209,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return { ok: true, user: nextUser };
     } catch {
       return { ok: false, error: 'Errore di rete durante la registrazione' };
-    }
-  };
-
-  const loginWithGoogle = async (idToken?: string) => {
-    try {
-      const res = await fetch('/api/auth/google', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(idToken ? { idToken } : { devQuickLogin: true }),
-      });
-      const json = await safeJson(res);
-      if (!res.ok || json.success === false || !json.user) {
-        return {
-          ok: false,
-          error:
-            typeof json.error === 'string'
-              ? json.error
-              : 'Errore accesso Google',
-        };
-      }
-      const nextUser = json.user as AuthUser;
-      setUser(nextUser);
-      return { ok: true, user: nextUser };
-    } catch {
-      return { ok: false, error: 'Errore di rete durante l’accesso Google' };
     }
   };
 

@@ -5,32 +5,80 @@
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid #334155;
-}
-
-.categoryHeader {
-  padding: 1.25rem 1.5rem;
-  background-color: #0f172a;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  cursor: pointer;
-  user-select: none;
+  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.35);
 }
 
 .categoryTitle {
   font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
   margin: 0;
   color: #f8fafc;
 }
 
+.categoryHeader {
+  width: 100%;
+  padding: 1.15rem 1.5rem;
+  background-color: #0f172a;
+  border: none;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.7);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  cursor: pointer;
+  user-select: none;
+  text-align: left;
+  transition: background-color 0.2s ease;
+}
+
+.categoryHeader:hover {
+  background-color: #131f38;
+}
+
+.categoryHeaderLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.categoryName {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #f8fafc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .categoryCount {
-  font-size: 1rem;
-  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  white-space: nowrap;
 }
 
 .categoryToggleText {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 700;
   color: #f97316;
-  font-weight: bold;
+  background-color: rgba(249, 115, 22, 0.12);
+  border: 1px solid rgba(249, 115, 22, 0.3);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .categoryBody {
@@ -58,6 +106,14 @@
 }
 
 @media (max-width: 600px) {
+  .categoryHeader {
+    padding: 1rem 1.1rem;
+  }
+
+  .categoryName {
+    font-size: 1.1rem;
+  }
+
   .categoryBody {
     padding: 1.25rem;
   }
