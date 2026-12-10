@@ -7,11 +7,17 @@ import {
   signSessionUserId,
   verifyPassword,
 } from "../../../../lib/auth";
-import { normalizeEmail, validateEmail } from "../../../../lib/validation";
+import {
+  getPhoneLookupCandidates,
+  normalizeEmail,
+  normalizePhone,
+  validateEmail,
+  validatePhone,
+} from "../../../../lib/validation";
 
 const loginSchema = z.object({
-  email: z.string().trim().min(1, "Inserisci email e password.").max(150),
-  password: z.string().min(1, "Inserisci email e password.").max(200),
+  email: z.string().trim().min(1, "Inserisci email o telefono e password.").max(150),
+  password: z.string().min(1, "Inserisci email o telefono e password.").max(200),
 });
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -49,8 +55,8 @@ function getClientIp(request: Request): string {
   return realIp || "unknown-ip";
 }
 
-function getRateLimitKey(ip: string, email: string): string {
-  return `${ip}:${email}`;
+function getRateLimitKey(ip: string, identifier: string): string {
+  return `${ip}:${identifier}`;
 }
 
 function checkRateLimit(key: string, now = Date.now()): {
@@ -140,26 +146,43 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: parsed.error.issues[0]?.message || "Inserisci email e password.",
+          error: parsed.error.issues[0]?.message || "Inserisci email o telefono e password.",
         },
         { status: 400 }
       );
     }
 
-    const normalized = normalizeEmail(parsed.data.email);
-    const email = (normalized ?? parsed.data.email).trim().toLowerCase();
+    const rawIdentifier = parsed.data.email.trim();
     const password = parsed.data.password;
 
-    const emailCheck = validateEmail(email);
-    if (!emailCheck.valid) {
-      return NextResponse.json(
-        { success: false, error: emailCheck.error },
-        { status: 400 }
-      );
+    const looksLikeEmail = rawIdentifier.includes("@");
+    const email = looksLikeEmail ? normalizeEmail(rawIdentifier) : "";
+    const normalizedPhone = !looksLikeEmail ? normalizePhone(rawIdentifier) : "";
+
+    if (looksLikeEmail) {
+      const emailCheck = validateEmail(email);
+      if (!emailCheck.valid) {
+        return NextResponse.json(
+          { success: false, error: emailCheck.error },
+          { status: 400 }
+        );
+      }
+    } else {
+      const phoneCheck = validatePhone(normalizedPhone, true);
+      if (!phoneCheck.valid) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Inserisci un'email o un numero di telefono valido.",
+          },
+          { status: 400 }
+        );
+      }
     }
 
+    const rateIdentifier = looksLikeEmail ? email : normalizedPhone;
     const ip = getClientIp(request);
-    const rateKey = getRateLimitKey(ip, email);
+    const rateKey = getRateLimitKey(ip, rateIdentifier);
     const rateStatus = checkRateLimit(rateKey);
 
     if (rateStatus.blocked) {
@@ -178,20 +201,27 @@ export async function POST(request: Request) {
       );
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        passwordHash: true,
-        role: true,
-        phone: true,
-        points: true,
-        lastOrderAt: true,
-        createdAt: true,
-      },
-    });
+    const userSelect = {
+      id: true,
+      name: true,
+      email: true,
+      passwordHash: true,
+      role: true,
+      phone: true,
+      points: true,
+      lastOrderAt: true,
+      createdAt: true,
+    } as const;
+
+    const user = looksLikeEmail
+      ? await prisma.user.findFirst({
+          where: { email: { equals: email, mode: "insensitive" } },
+          select: userSelect,
+        })
+      : await prisma.user.findFirst({
+          where: { phone: { in: getPhoneLookupCandidates(rawIdentifier) } },
+          select: userSelect,
+        });
 
     if (!user || typeof user.passwordHash !== "string" || !user.passwordHash) {
       const failedResult = recordFailedAttempt(rateKey);
@@ -211,7 +241,7 @@ export async function POST(request: Request) {
         );
       }
       return NextResponse.json(
-        { success: false, error: "Email o password non corretti." },
+        { success: false, error: "Credenziali non corrette." },
         { status: 401 }
       );
     }
@@ -252,7 +282,7 @@ export async function POST(request: Request) {
         );
       }
       return NextResponse.json(
-        { success: false, error: "Email o password non corretti." },
+        { success: false, error: "Credenziali non corrette." },
         { status: 401 }
       );
     }

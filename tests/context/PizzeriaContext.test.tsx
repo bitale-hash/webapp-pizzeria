@@ -219,7 +219,7 @@ describe('PizzeriaContext', () => {
             status: 200,
           });
         }
-        if (method === 'DELETE' && url.includes('/api/product/10')) {
+        if (method === 'DELETE' && url.includes('/api/products/10')) {
           return new Response(JSON.stringify({ success: true }), {
             status: 200,
           });

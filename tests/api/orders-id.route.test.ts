@@ -1,11 +1,11 @@
-//tests/api/orders-id.route.test
-
+//tests/api/orders-id.route.test.ts
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextResponse } from 'next/server';
 
 const mocks = vi.hoisted(() => {
   return {
     findUniqueOrder: vi.fn(),
+    findUniqueUser: vi.fn(),
     findUniqueSetting: vi.fn(),
     updateUser: vi.fn(),
     updateOrder: vi.fn(),
@@ -23,11 +23,12 @@ vi.mock('../../src/lib/prisma', () => ({
       update: mocks.updateOrder,
       delete: mocks.deleteOrder,
     },
+    user: {
+      findUnique: mocks.findUniqueUser,
+      update: mocks.updateUser,
+    },
     setting: {
       findUnique: mocks.findUniqueSetting,
-    },
-    user: {
-      update: mocks.updateUser,
     },
     $transaction: mocks.transaction,
   },
@@ -71,11 +72,12 @@ describe('API /api/orders/[id]', () => {
           findUnique: mocks.findUniqueOrder,
           update: mocks.updateOrder,
         },
+        user: {
+          findUnique: mocks.findUniqueUser,
+          update: mocks.updateUser,
+        },
         setting: {
           findUnique: mocks.findUniqueSetting,
-        },
-        user: {
-          update: mocks.updateUser,
         },
       })
     );
@@ -131,13 +133,17 @@ describe('API /api/orders/[id]', () => {
     );
   });
 
-  it('PATCH completa un ordine, accredita i punti fedeltà una sola volta e revalida i path', async () => {
+  it('PATCH completa un ordine, accredita i punti fedeltà una sola volta al cliente e revalida i path', async () => {
     mocks.findUniqueOrder.mockResolvedValueOnce({
       id: 'ord-1',
       userId: 'usr-1',
       status: 'preparing',
       totalPrice: '25.50',
       pointsAwarded: false,
+    });
+    mocks.findUniqueUser.mockResolvedValueOnce({
+      id: 'usr-1',
+      role: 'cliente',
     });
     mocks.findUniqueSetting.mockResolvedValueOnce({
       key: 'points_per_euro',
@@ -174,6 +180,34 @@ describe('API /api/orders/[id]', () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/admin/orders');
   });
 
+  it('PATCH non accredita punti se l’utente dell’ordine non è cliente', async () => {
+    mocks.findUniqueOrder.mockResolvedValueOnce({
+      id: 'ord-staff',
+      userId: 'usr-staff',
+      status: 'preparing',
+      totalPrice: 30,
+      pointsAwarded: false,
+    });
+    mocks.findUniqueUser.mockResolvedValueOnce({
+      id: 'usr-staff',
+      role: 'gestore',
+    });
+    mocks.updateOrder.mockResolvedValueOnce({
+      id: 'ord-staff',
+      status: 'completed',
+      pointsAwarded: false,
+    });
+
+    const res = await PATCH(
+      makePatchReq({ status: 'completed' }),
+      makeParams('ord-staff')
+    );
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).pointsEarned).toBe(0);
+    expect(mocks.updateUser).not.toHaveBeenCalled();
+  });
+
   it('PATCH non riaccredita punti se pointsAwarded è già true e gestisce 404; DELETE gestisce P2003 (409)', async () => {
     mocks.findUniqueOrder.mockResolvedValueOnce({
       id: 'ord-1',
@@ -181,6 +215,10 @@ describe('API /api/orders/[id]', () => {
       status: 'completed',
       totalPrice: 30,
       pointsAwarded: true,
+    });
+    mocks.findUniqueUser.mockResolvedValueOnce({
+      id: 'usr-1',
+      role: 'cliente',
     });
     mocks.updateOrder.mockResolvedValueOnce({
       id: 'ord-1',
@@ -194,7 +232,13 @@ describe('API /api/orders/[id]', () => {
     );
     expect(res.status).toBe(200);
     expect((await res.json()).pointsEarned).toBe(0);
-    expect(mocks.updateUser).not.toHaveBeenCalled();
+    expect(mocks.updateUser).toHaveBeenCalledTimes(1);
+    expect(mocks.updateUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'usr-1' },
+        data: { lastOrderAt: expect.any(Date) },
+      })
+    );
 
     mocks.findUniqueOrder.mockResolvedValueOnce(null);
     expect(

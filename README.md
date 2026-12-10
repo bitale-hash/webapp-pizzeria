@@ -24,7 +24,7 @@
    1) Continua con Google   -> Giulia Verdi (Google)
 
    (Cliente Giulia)
-   1) Continua con email -> giulia@test.com            password:Cliente1
+   1) Continua con email -> giulia3@test.com            password:Cliente1
    2) Continua con telefono ->   +393408991111
 
   PROFILO PIZZAIOLO (Pizzaioli Emanuele e Mario)

@@ -1,6 +1,5 @@
 // src/lib/validation.ts
  
-
 export interface ValidationResult {
   valid: boolean;
   error?: string;
@@ -42,22 +41,59 @@ export function validateEmail(raw: string): ValidationResult {
   return { valid: true };
 }
 
+/**
+ * Normalizza un numero di telefono (con focus su utenze italiane e internazionali):
+ * +393408996666 | 393408996666 | 00393408996666 | 3408996666 -> "+393408996666"
+ */
 export function normalizePhone(raw: string): string {
   if (hasUndesiredUnicode(raw)) return "";
   const cleaned = raw.replace(/[\s\-().]/g, "");
   if (!cleaned) return "";
-  if (cleaned.startsWith("00")) return "+" + cleaned.slice(2);
-  if (cleaned.startsWith("+")) return cleaned;
-  // Se inizia con 3 (cellulare italiano senza prefisso), aggiunge +39
-  if (/^3\d{8,9}$/.test(cleaned)) return "+39" + cleaned;
-  return cleaned;
+
+  let international = cleaned;
+  if (international.startsWith("00")) {
+    international = "+" + international.slice(2);
+  } else if (!international.startsWith("+")) {
+    if (/^39(3\d{8,9}|0\d{5,10})$/.test(international)) {
+      international = "+" + international;
+    } else if (/^(3\d{8,9}|0\d{5,10})$/.test(international)) {
+      international = "+39" + international;
+    }
+  }
+
+  return international;
+}
+
+/**
+ * Restituisce le varianti più comuni del numero per cercare record già salvati a DB
+ * indipendentemente dal formato (+39..., 39..., 0039..., numero locale).
+ */
+export function getPhoneLookupCandidates(raw: string): string[] {
+  const trimmed = raw.trim();
+  const normalized = normalizePhone(trimmed);
+  const candidates = new Set<string>();
+
+  if (trimmed) candidates.add(trimmed);
+  if (normalized) {
+    candidates.add(normalized);
+    if (normalized.startsWith("+")) {
+      const digitsOnly = normalized.slice(1);
+      candidates.add(digitsOnly);
+      candidates.add("00" + digitsOnly);
+      if (digitsOnly.startsWith("39") && digitsOnly.length > 4) {
+        candidates.add(digitsOnly.slice(2));
+      }
+    }
+  }
+
+  return Array.from(candidates);
 }
 
 export function validatePhone(raw: string, required = false): ValidationResult {
   if (hasUndesiredUnicode(raw)) {
     return {
       valid: false,
-      error: "Inserisci un numero di telefono valido (es. +39 333 1234567).",
+      error: "Inserisci un numero di telefono valido (es. +39 340 8996666).",
     };
   }
   const normalized = normalizePhone(raw);
@@ -69,7 +105,7 @@ export function validatePhone(raw: string, required = false): ValidationResult {
   if (!/^\+?[1-9]\d{7,14}$/.test(normalized)) {
     return {
       valid: false,
-      error: "Inserisci un numero di telefono valido (es. +39 333 1234567).",
+      error: "Inserisci un numero di telefono valido (es. +39 340 8996666).",
     };
   }
   return { valid: true };

@@ -6,6 +6,13 @@ import { useOwnerProfile } from "../../src/hooks/useOwnerProfile";
 
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
+  refreshUser: vi.fn(),
+}));
+
+vi.mock("../../src/context/AuthContext", () => ({
+  useAuth: () => ({
+    refreshUser: mocks.refreshUser,
+  }),
 }));
 
 const stableRouter = {
@@ -38,10 +45,12 @@ const SAMPLE_PROFILE = {
 describe("useOwnerProfile", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.refreshUser.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("reindirizza a /login se l'utente non è autenticato", async () => {

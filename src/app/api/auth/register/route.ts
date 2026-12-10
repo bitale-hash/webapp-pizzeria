@@ -8,6 +8,7 @@ import {
   signSessionUserId,
 } from "../../../../lib/auth";
 import {
+  getPhoneLookupCandidates,
   normalizeEmail,
   normalizePhone,
   validateEmail,
@@ -20,7 +21,7 @@ const registerSchema = z.object({
   name: z.string().trim().min(1, "Il nome è obbligatorio.").max(120),
   email: z.string().trim().min(1, "L'email è obbligatoria.").max(150),
   password: z.string().min(1, "La password è obbligatoria.").max(200),
-  phone: z.string().trim().max(40).optional().default(""),
+  phone: z.string().trim().min(1, "Il numero di telefono è obbligatorio.").max(40),
 });
 
 type RegisterRateEntry = {
@@ -137,12 +138,9 @@ export async function POST(request: Request) {
     }
 
     const name = parsed.data.name.trim();
-    const normalizedEmail = normalizeEmail(parsed.data.email);
-    const email = (normalizedEmail ?? parsed.data.email).trim().toLowerCase();
+    const email = normalizeEmail(parsed.data.email);
     const password = parsed.data.password;
-    const rawNormalizedPhone = normalizePhone(parsed.data.phone);
-    const normalizedPhone = rawNormalizedPhone ? rawNormalizedPhone.trim() : "";
-    const phone = normalizedPhone || null;
+    const phone = normalizePhone(parsed.data.phone);
 
     const nameCheck = validateName(name);
     if (!nameCheck.valid) {
@@ -160,10 +158,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const phoneCheck = validatePhone(normalizedPhone, false);
-    if (!phoneCheck.valid) {
+    const phoneCheck = validatePhone(phone, true);
+    if (!phoneCheck.valid || !phone) {
       return NextResponse.json(
-        { success: false, error: phoneCheck.error },
+        { success: false, error: phoneCheck.error || "Il numero di telefono è obbligatorio." },
         { status: 400, headers: noStoreHeaders }
       );
     }
@@ -192,12 +190,10 @@ export async function POST(request: Request) {
       );
     }
 
-    if (phone) {
-      const candidates = Array.from(
-        new Set([phone, parsed.data.phone.trim()].filter(Boolean))
-      );
+    const phoneCandidates = getPhoneLookupCandidates(parsed.data.phone);
+    if (phoneCandidates.length > 0) {
       const existingPhone = await prisma.user.findFirst({
-        where: { phone: { in: candidates } },
+        where: { phone: { in: phoneCandidates } },
         select: { id: true },
       });
 

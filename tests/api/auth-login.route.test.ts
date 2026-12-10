@@ -1,21 +1,23 @@
 //tests/api/auth-login.route.test.ts
-
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const mocks = vi.hoisted(() => {
   return {
-    findUnique: vi.fn(),
+    findFirst: vi.fn(),
     verifyPassword: vi.fn(),
     signSessionUserId: vi.fn(),
     normalizeEmail: vi.fn(),
+    normalizePhone: vi.fn(),
+    getPhoneLookupCandidates: vi.fn(),
     validateEmail: vi.fn(),
+    validatePhone: vi.fn(),
   };
 });
 
 vi.mock("../../src/lib/prisma", () => ({
   prisma: {
     user: {
-      findUnique: mocks.findUnique,
+      findFirst: mocks.findFirst,
     },
   },
 }));
@@ -28,7 +30,10 @@ vi.mock("../../src/lib/auth", () => ({
 
 vi.mock("../../src/lib/validation", () => ({
   normalizeEmail: mocks.normalizeEmail,
+  normalizePhone: mocks.normalizePhone,
+  getPhoneLookupCandidates: mocks.getPhoneLookupCandidates,
   validateEmail: mocks.validateEmail,
+  validatePhone: mocks.validatePhone,
 }));
 
 import { POST, resetLoginRateLimitStore } from "../../src/app/api/auth/login/route";
@@ -57,7 +62,12 @@ describe("API /api/auth/login", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubEnv("NODE_ENV", "test");
     mocks.normalizeEmail.mockImplementation((v: string) => v.trim().toLowerCase());
+    mocks.normalizePhone.mockImplementation((v: string) =>
+      v.trim().replace(/[\s()-]/g, "")
+    );
+    mocks.getPhoneLookupCandidates.mockImplementation((v: string) => [v.trim()]);
     mocks.validateEmail.mockReturnValue({ valid: true });
+    mocks.validatePhone.mockReturnValue({ valid: true });
     mocks.verifyPassword.mockReturnValue(true);
     mocks.signSessionUserId.mockReturnValue("signed-session-token");
   });
@@ -79,7 +89,7 @@ describe("API /api/auth/login", () => {
       error: "Formato email non valido.",
     });
     const badEmailRes = await POST(
-      makeReq({ email: "non-una-email", password: "Password123!" })
+      makeReq({ email: "non-una-email@", password: "Password123!" })
     );
     expect(badEmailRes.status).toBe(400);
     expect(await badEmailRes.json()).toEqual({
@@ -89,17 +99,17 @@ describe("API /api/auth/login", () => {
   });
 
   it("restituisce 401 se l'utente non esiste, non ha passwordHash o la password è errata", async () => {
-    mocks.findUnique.mockResolvedValueOnce(null);
+    mocks.findFirst.mockResolvedValueOnce(null);
     const noUserRes = await POST(
       makeReq({ email: "inesistente@pizzeria.it", password: "Password123!" })
     );
     expect(noUserRes.status).toBe(401);
     expect(await noUserRes.json()).toEqual({
       success: false,
-      error: "Email o password non corretti.",
+      error: "Credenziali non corrette.",
     });
 
-    mocks.findUnique.mockResolvedValueOnce({
+    mocks.findFirst.mockResolvedValueOnce({
       id: "u-google-only",
       name: "Cliente Google",
       email: "google@pizzeria.it",
@@ -115,7 +125,7 @@ describe("API /api/auth/login", () => {
     );
     expect(noHashRes.status).toBe(401);
 
-    mocks.findUnique.mockResolvedValueOnce({
+    mocks.findFirst.mockResolvedValueOnce({
       id: "u-1",
       name: "Mario Rossi",
       email: "mario@pizzeria.it",
@@ -134,7 +144,7 @@ describe("API /api/auth/login", () => {
   });
 
   it("blocca temporaneamente con 429 dopo 5 tentativi falliti consecutivi (anti-brute force)", async () => {
-    mocks.findUnique.mockResolvedValue({
+    mocks.findFirst.mockResolvedValue({
       id: "u-admin",
       name: "Admin Locale",
       email: "admin@pizzeria.it",
@@ -167,7 +177,7 @@ describe("API /api/auth/login", () => {
   });
 
   it("restituisce 403 se l'account è disattivato o bloccato", async () => {
-    mocks.findUnique.mockResolvedValueOnce({
+    mocks.findFirst.mockResolvedValueOnce({
       id: "u-disabled",
       name: "Ex Cameriere",
       email: "ex@pizzeria.it",
@@ -194,7 +204,7 @@ describe("API /api/auth/login", () => {
   it("effettua il login con successo, imposta il cookie sicuro e non espone passwordHash", async () => {
     vi.stubEnv("NODE_ENV", "production");
 
-    mocks.findUnique.mockResolvedValueOnce({
+    mocks.findFirst.mockResolvedValueOnce({
       id: "u-gestore-1",
       name: "Luca Verdi",
       email: "luca@pizzeria.it",
@@ -236,7 +246,7 @@ describe("API /api/auth/login", () => {
   });
 
   it("nasconde dettagli interni su errore 500 del database", async () => {
-    mocks.findUnique.mockRejectedValueOnce(new Error("DB connection refused"));
+    mocks.findFirst.mockRejectedValueOnce(new Error("DB connection refused"));
 
     const res = await POST(
       makeReq({ email: "mario@pizzeria.it", password: "Password123!" })

@@ -1,5 +1,5 @@
-//tests/context/AuthContext.test
-
+ 
+//tests/context/AuthContext.test.tsx
 
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -67,10 +67,12 @@ function AuthConsumer() {
 describe('AuthContext', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('lancia errore se useAuth è usato fuori da AuthProvider', () => {
@@ -136,6 +138,8 @@ describe('AuthContext', () => {
   });
 
   it('restituisce needsName quando verifyPhoneOtp richiede il nome e supporta la Dev Bar in non-prod', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DEV_AUTH', 'true');
+
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
@@ -153,6 +157,20 @@ describe('AuthContext', () => {
           { status: 400 }
         );
       }
+      if (method === 'POST' && url.includes('/api/auth/login')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            user: {
+              id: 'u-dev-admin',
+              name: 'Admin Dev',
+              role: 'admin',
+            },
+          }),
+          { status: 200 }
+        );
+      }
+
       return new Response(JSON.stringify({ success: false }), { status: 404 });
     });
 
@@ -174,6 +192,8 @@ describe('AuthContext', () => {
     });
 
     fireEvent.click(screen.getByText('Dev Admin'));
-    expect(screen.getByTestId('user-role')).toHaveTextContent('admin');
+    await waitFor(() => {
+      expect(screen.getByTestId('user-role')).toHaveTextContent('admin');
+    });
   });
 });

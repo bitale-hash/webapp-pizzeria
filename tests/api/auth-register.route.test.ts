@@ -1,5 +1,3 @@
-//tests/api/auth-register.route.test
-
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const mocks = vi.hoisted(() => {
@@ -10,6 +8,7 @@ const mocks = vi.hoisted(() => {
     signSessionUserId: vi.fn(),
     normalizeEmail: vi.fn(),
     normalizePhone: vi.fn(),
+    getPhoneLookupCandidates: vi.fn(),
     validateEmail: vi.fn(),
     validateName: vi.fn(),
     validatePassword: vi.fn(),
@@ -35,6 +34,7 @@ vi.mock("../../src/lib/auth", () => ({
 vi.mock("../../src/lib/validation", () => ({
   normalizeEmail: mocks.normalizeEmail,
   normalizePhone: mocks.normalizePhone,
+  getPhoneLookupCandidates: mocks.getPhoneLookupCandidates,
   validateEmail: mocks.validateEmail,
   validateName: mocks.validateName,
   validatePassword: mocks.validatePassword,
@@ -73,6 +73,7 @@ describe("API /api/auth/register", () => {
     mocks.normalizePhone.mockImplementation((v: string) =>
       v.trim().replace(/[\s()-]/g, "")
     );
+    mocks.getPhoneLookupCandidates.mockImplementation((v: string) => [v.trim()]);
     mocks.validateName.mockReturnValue({ valid: true });
     mocks.validateEmail.mockReturnValue({ valid: true });
     mocks.validatePhone.mockReturnValue({ valid: true });
@@ -92,7 +93,7 @@ describe("API /api/auth/register", () => {
     expect(
       (
         await POST(
-          makeReq({ email: "mario@test.it", password: "Password123!" })
+          makeReq({ email: "mario@test.it", password: "Password123!", phone: "+393331234567" })
         )
       ).status
     ).toBe(400);
@@ -106,6 +107,7 @@ describe("API /api/auth/register", () => {
         name: "Mario Rossi",
         email: "mario@test.it",
         password: "123",
+        phone: "+393331234567",
       })
     );
     expect(weakPwRes.status).toBe(400);
@@ -122,6 +124,7 @@ describe("API /api/auth/register", () => {
         name: "Mario Rossi",
         email: "mario@test.it",
         password: "Password123!",
+        phone: "+393331234567",
       })
     );
     expect(dupEmailRes.status).toBe(409);
@@ -201,7 +204,7 @@ describe("API /api/auth/register", () => {
       name: "Test",
       email: "t@test.it",
       role: "cliente",
-      phone: null,
+      phone: "+393331234567",
       points: 0,
       lastOrderAt: null,
       createdAt: "2026-12-03T16:00:00.000Z",
@@ -214,6 +217,7 @@ describe("API /api/auth/register", () => {
             name: "Mario",
             email: `m${i}@test.it`,
             password: "Password123!",
+            phone: "+393331234567",
           },
           "192.168.10.99"
         )
@@ -227,6 +231,7 @@ describe("API /api/auth/register", () => {
           name: "Mario",
           email: "extra@test.it",
           password: "Password123!",
+          phone: "+393331234567",
         },
         "192.168.10.99"
       )
@@ -236,7 +241,7 @@ describe("API /api/auth/register", () => {
   });
 
   it("gestisce P2002 e nasconde dettagli interni su errore 500", async () => {
-    mocks.findFirst.mockResolvedValueOnce(null);
+    mocks.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
     mocks.create.mockRejectedValueOnce({
       code: "P2002",
       meta: { target: ["email"] },
@@ -247,6 +252,7 @@ describe("API /api/auth/register", () => {
         name: "Mario",
         email: "race@test.it",
         password: "Password123!",
+        phone: "+393331234567",
       })
     );
     expect(p2002Res.status).toBe(409);
@@ -257,6 +263,7 @@ describe("API /api/auth/register", () => {
         name: "Mario",
         email: "err@test.it",
         password: "Password123!",
+        phone: "+393331234567",
       })
     );
     expect(errRes.status).toBe(500);

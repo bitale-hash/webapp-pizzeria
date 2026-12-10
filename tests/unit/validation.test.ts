@@ -52,7 +52,7 @@ describe("lib/validation - Unit Tests", () => {
       });
       expect(validatePhone("123", false)).toEqual({
         valid: false,
-        error: "Inserisci un numero di telefono valido (es. +39 333 1234567).",
+        error: "Inserisci un numero di telefono valido (es. +39 340 8996666).",
       });
       expect(validatePhone("3331234567", true)).toEqual({ valid: true });
     });
@@ -117,7 +117,7 @@ describe("lib/validation - Unit Tests", () => {
     expect(validatePhone("+39 080 1234567", false).valid).toBe(true);
     expect(normalizePhone("312")).toBe("312");
     expect(validatePhone("312", false).valid).toBe(false);
-    expect(validatePhone("0801234567", false).valid).toBe(false);
+    expect(validatePhone("0801234567", false).valid).toBe(true);
     expect(validatePhone("+3912345678901234", false).valid).toBe(false);
     expect(validatePhone("+39\x003331234567", false).valid).toBe(false);
 

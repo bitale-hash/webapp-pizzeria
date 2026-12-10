@@ -1,5 +1,4 @@
 //app/login/page
-
 'use client';
 
 import React, { useState } from 'react';
@@ -7,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import styles from './login.module.css';
 import { useAuth } from '../../context/AuthContext';
 import {
+  normalizeEmail,
+  normalizePhone,
   validateEmail,
   validateName,
   validatePassword,
@@ -14,6 +15,7 @@ import {
 } from '../../lib/validation';
 
 type Step = 'providers' | 'email' | 'phone';
+type AuthMode = 'login' | 'register';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,18 +27,18 @@ export default function LoginPage() {
   } = useAuth();
 
   const [step, setStep] = useState<Step>('providers');
+  const [authMode, setAuthMode] = useState<AuthMode>('login');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Stato flusso Email
+  // Stato flusso Email / Registrazione
   const [emailChecked, setEmailChecked] = useState(false);
-  const [emailExists, setEmailExists] = useState(false);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
-  const [phoneOptional, setPhoneOptional] = useState('');
+  const [regPhone, setRegPhone] = useState('');
   const [password, setPassword] = useState('');
 
-  // Stato flusso Telefono OTP
+  // Stato flusso Telefono OTP (accesso rapido)
   const [phone, setPhone] = useState('');
   const [phoneName, setPhoneName] = useState('');
   const [needsPhoneName, setNeedsPhoneName] = useState(false);
@@ -55,6 +57,16 @@ export default function LoginPage() {
 
   const resetMessages = () => {
     setError(null);
+  };
+
+  const switchMode = (nextMode: AuthMode) => {
+    resetMessages();
+    setAuthMode(nextMode);
+    if (nextMode === 'register') {
+      setEmailChecked(true);
+    } else {
+      setEmailChecked(false);
+    }
   };
 
   const handleGoogleContinue = async () => {
@@ -76,7 +88,10 @@ export default function LoginPage() {
     e.preventDefault();
     resetMessages();
 
-    const emailRes = validateEmail(email);
+    const normalized = normalizeEmail(email);
+    setEmail(normalized);
+
+    const emailRes = validateEmail(normalized);
     if (!emailRes.valid) {
       setError(emailRes.error || 'Email non valida.');
       return;
@@ -87,14 +102,14 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/check-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: normalized }),
       });
       const json = await res.json();
       if (!res.ok || !json?.success) {
         setError(json?.error || 'Impossibile verificare l’email.');
         return;
       }
-      setEmailExists(Boolean(json.exists));
+      setAuthMode(Boolean(json.exists) ? 'login' : 'register');
       setEmailChecked(true);
     } finally {
       setLoading(false);
@@ -105,20 +120,23 @@ export default function LoginPage() {
     e.preventDefault();
     resetMessages();
 
-    const emailCheck = validateEmail(email);
+    const normalizedEmail = normalizeEmail(email);
+    setEmail(normalizedEmail);
+
+    const emailCheck = validateEmail(normalizedEmail);
     if (!emailCheck.valid) {
       setError(emailCheck.error || 'Email non valida.');
       return;
     }
 
-    if (emailExists) {
+    if (authMode === 'login') {
       if (!password) {
         setError('Inserisci la tua password.');
         return;
       }
       setLoading(true);
       try {
-        const res = await loginWithCredentials(email, password);
+        const res = await loginWithCredentials(normalizedEmail, password);
         if (!res.ok) {
           setError(res.error || 'Credenziali non valide.');
           return;
@@ -130,15 +148,18 @@ export default function LoginPage() {
       return;
     }
 
+    // Modalità REGISTRAZIONE: nome, email, telefono e password obbligatori (nessun OTP)
     const nameCheck = validateName(name);
     if (!nameCheck.valid) {
       setError(nameCheck.error || 'Nome non valido.');
       return;
     }
 
-    const phoneCheck = validatePhone(phoneOptional, false);
-    if (!phoneCheck.valid) {
-      setError(phoneCheck.error || 'Telefono non valido.');
+    const normalizedPhone = normalizePhone(regPhone);
+    setRegPhone(normalizedPhone);
+    const phoneCheck = validatePhone(normalizedPhone, true);
+    if (!phoneCheck.valid || !normalizedPhone) {
+      setError(phoneCheck.error || 'Il numero di telefono è obbligatorio.');
       return;
     }
 
@@ -151,9 +172,9 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const res = await registerAccount({
-        name,
-        email,
-        phone: phoneOptional,
+        name: name.trim(),
+        email: normalizedEmail,
+        phone: normalizedPhone,
         password,
       });
       if (!res.ok) {
@@ -170,8 +191,11 @@ export default function LoginPage() {
     e.preventDefault();
     resetMessages();
 
-    const phoneCheck = validatePhone(phone, true);
-    if (!phoneCheck.valid) {
+    const normalizedPhone = normalizePhone(phone);
+    setPhone(normalizedPhone);
+
+    const phoneCheck = validatePhone(normalizedPhone, true);
+    if (!phoneCheck.valid || !normalizedPhone) {
       setError(phoneCheck.error || 'Numero di telefono non valido.');
       return;
     }
@@ -181,14 +205,14 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/phone/send-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone }),
+        body: JSON.stringify({ phone: normalizedPhone }),
       });
       const json = await res.json();
       if (!res.ok || !json?.success) {
         setError(json?.error || 'Impossibile inviare il codice.');
         return;
       }
-      setPhone(json.phone);
+      setPhone(normalizePhone(json.phone || normalizedPhone) || normalizedPhone);
       setChallengeToken(json.challengeToken);
       setNeedsPhoneName(Boolean(json.isNewUser));
       setDevOtpHint(json.devCode ? String(json.devCode) : null);
@@ -214,13 +238,15 @@ export default function LoginPage() {
       }
     }
 
+    const normalizedPhone = normalizePhone(phone) || phone;
+
     setLoading(true);
     try {
       const res = await verifyPhoneOtp({
-        phone,
+        phone: normalizedPhone,
         code: otpCode,
         challengeToken,
-        name: needsPhoneName ? phoneName : undefined,
+        name: needsPhoneName ? phoneName.trim() : undefined,
       });
       if (!res.ok) {
         if (res.needsName) setNeedsPhoneName(true);
@@ -236,20 +262,24 @@ export default function LoginPage() {
   const emailValidationMsg = email ? validateEmail(email).error : undefined;
   const phoneValidationMsg = phone ? validatePhone(phone, true).error : undefined;
   const nameValidationMsg = name ? validateName(name).error : undefined;
-  const phoneOptionalValidationMsg = phoneOptional
-    ? validatePhone(phoneOptional, false).error
+  const regPhoneValidationMsg = regPhone
+    ? validatePhone(regPhone, true).error
     : undefined;
   const passwordValidationMsg =
-    !emailExists && password ? validatePassword(password).error : undefined;
+    authMode === 'register' && password
+      ? validatePassword(password).error
+      : undefined;
   const phoneNameValidationMsg =
     needsPhoneName && phoneName ? validateName(phoneName).error : undefined;
+
+  const isRegisterView = step === 'email' && emailChecked && authMode === 'register';
 
   return (
     <div className={styles.wrapper}>
       <section className={styles.panel}>
         {step === 'providers' && (
           <>
-            <h1 className={styles.heading}>Accedi o registrati</h1>
+            <h1 className={styles.heading}>Accedi o Registrati</h1>
             <p className={styles.description}>
               Scegli come continuare per accumulare punti fedeltà e gestire i tuoi ordini.
             </p>
@@ -276,13 +306,14 @@ export default function LoginPage() {
                 disabled={loading}
                 onClick={() => {
                   resetMessages();
+                  setAuthMode('login');
                   setEmailChecked(false);
                   setStep('email');
                 }}
                 className={`${styles.providerBtn} ${styles.emailBtn}`}
               >
                 <span>✉</span>
-                <span>Continua con Email</span>
+                <span>Accedi con Email</span>
               </button>
 
               <button
@@ -297,7 +328,21 @@ export default function LoginPage() {
                 className={`${styles.providerBtn} ${styles.phoneBtn}`}
               >
                 <span>📱</span>
-                <span>Continua con il telefono</span>
+                <span>Accedi con codice SMS</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  resetMessages();
+                  switchMode('register');
+                  setStep('email');
+                }}
+                className={`${styles.providerBtn} ${styles.emailBtn}`}
+              >
+                <span>📝</span>
+                <span>Crea nuovo account (Registrazione)</span>
               </button>
             </div>
           </>
@@ -317,19 +362,29 @@ export default function LoginPage() {
               ← Altre opzioni di accesso
             </button>
 
+            <div style={{ marginBottom: '0.5rem' }}>
+              <strong>
+                {!emailChecked
+                  ? 'VERIFICA ACCOUNT'
+                  : isRegisterView
+                  ? 'STAI CREANDO UN NUOVO ACCOUNT (REGISTRAZIONE)'
+                  : 'STAI EFFETTUANDO L’ACCESSO (LOGIN)'}
+              </strong>
+            </div>
+
             <h1 className={styles.heading} style={{ textAlign: 'left' }}>
               {!emailChecked
-                ? 'Continua con Email'
-                : emailExists
-                ? 'Bentornato'
-                : 'Completa il profilo'}
+                ? 'Accedi o Registrati'
+                : isRegisterView
+                ? 'Registrati come cliente'
+                : 'Accedi al tuo account'}
             </h1>
             <p className={styles.description} style={{ textAlign: 'left' }}>
               {!emailChecked
-                ? 'Inserisci la tua email: controlleremo se hai già un account.'
-                : emailExists
-                ? `Account trovato per ${email}. Inserisci la password.`
-                : `Nuova email (${email}). Inserisci i tuoi dati per creare l’account.`}
+                ? 'Inserisci la tua email per accedere o creare un nuovo account.'
+                : isRegisterView
+                ? `Compila nome, email (${email}), telefono e password per registrarti.`
+                : `Inserisci la password per accedere con ${email}.`}
             </p>
 
             {error && (
@@ -361,10 +416,20 @@ export default function LoginPage() {
                 <button type="submit" disabled={loading} className="submitButton">
                   {loading ? 'Controllo...' : 'Continua'}
                 </button>
+
+                <div className={styles.switchModeRow}>
+                  <button
+                    type="button"
+                    className={styles.inlineActionBtn}
+                    onClick={() => switchMode('register')}
+                  >
+                    Nuovo qui? Vai direttamente alla Registrazione
+                  </button>
+                </div>
               </form>
             ) : (
               <form onSubmit={handleEmailAuthSubmit} className="form" noValidate>
-                {!emailExists && (
+                {isRegisterView ? (
                   <>
                     <div className={styles.fieldGroup}>
                       <label htmlFor="reg-name" className="label">
@@ -385,24 +450,61 @@ export default function LoginPage() {
                     </div>
 
                     <div className={styles.fieldGroup}>
+                      <label htmlFor="reg-email" className="label">
+                        Indirizzo email *
+                      </label>
+                      <input
+                        id="reg-email"
+                        type="email"
+                        className="input"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="nome@dominio.it"
+                        required
+                      />
+                      {emailValidationMsg && (
+                        <span className={styles.fieldError}>{emailValidationMsg}</span>
+                      )}
+                    </div>
+
+                    <div className={styles.fieldGroup}>
                       <label htmlFor="reg-phone" className="label">
-                        Telefono (opzionale)
+                        Numero di telefono *
                       </label>
                       <input
                         id="reg-phone"
                         type="tel"
                         className="input"
-                        value={phoneOptional}
-                        onChange={(e) => setPhoneOptional(e.target.value)}
-                        placeholder="+39 333 1234567"
+                        value={regPhone}
+                        onChange={(e) => setRegPhone(e.target.value)}
+                        placeholder="Es. +39 340 8996666 o 3408996666"
+                        required
                       />
-                      {phoneOptionalValidationMsg && (
+                      {regPhoneValidationMsg && (
                         <span className={styles.fieldError}>
-                          {phoneOptionalValidationMsg}
+                          {regPhoneValidationMsg}
                         </span>
                       )}
                     </div>
                   </>
+                ) : (
+                  <div className={styles.fieldGroup}>
+                    <label htmlFor="login-email" className="label">
+                      Indirizzo email *
+                    </label>
+                    <input
+                      id="login-email"
+                      type="email"
+                      className="input"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="nome@dominio.it"
+                      required
+                    />
+                    {emailValidationMsg && (
+                      <span className={styles.fieldError}>{emailValidationMsg}</span>
+                    )}
+                  </div>
                 )}
 
                 <div className={styles.fieldGroup}>
@@ -416,9 +518,9 @@ export default function LoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={
-                      emailExists
-                        ? 'La tua password'
-                        : 'Min. 8 caratteri, almeno 1 lettera e 1 numero'
+                      isRegisterView
+                        ? 'Min. 8 caratteri, almeno 1 lettera e 1 numero'
+                        : 'La tua password'
                     }
                     required
                   />
@@ -430,23 +532,22 @@ export default function LoginPage() {
                 <button type="submit" disabled={loading} className="submitButton">
                   {loading
                     ? 'Attendere...'
-                    : emailExists
-                    ? 'Accedi'
-                    : 'Crea account'}
+                    : isRegisterView
+                    ? 'Completa registrazione'
+                    : 'Accedi'}
                 </button>
 
                 <div className={styles.switchModeRow}>
                   <button
                     type="button"
                     className={styles.inlineActionBtn}
-                    onClick={() => {
-                      resetMessages();
-                      setEmailExists((prev) => !prev);
-                    }}
+                    onClick={() =>
+                      switchMode(isRegisterView ? 'login' : 'register')
+                    }
                   >
-                    {emailExists
-                      ? 'Non hai un account? Registrati'
-                      : 'Hai già un account? Accedi'}
+                    {isRegisterView
+                      ? 'Hai già un account? Passa ad Accedi'
+                      : 'Non hai un account? Passa a Registrati'}
                   </button>
                 </div>
               </form>
@@ -469,11 +570,15 @@ export default function LoginPage() {
               ← Altre opzioni di accesso
             </button>
 
+            <div style={{ marginBottom: '0.5rem' }}>
+              <strong>ACCESSO RAPIDO VIA TELEFONO</strong>
+            </div>
+
             <h1 className={styles.heading} style={{ textAlign: 'left' }}>
-              Continua con il telefono
+              Accedi con il telefono
             </h1>
             <p className={styles.description} style={{ textAlign: 'left' }}>
-              Ti invieremo un codice di verifica a 6 cifre per accedere o registrarti.
+              Ti invieremo un codice di verifica a 6 cifre (+39, 39, 0039 o solo numero).
             </p>
 
             {error && (
@@ -501,7 +606,7 @@ export default function LoginPage() {
                     className="input"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Es. +39 333 1234567 o 3331234567"
+                    placeholder="Es. +39 340 8996666 o 3408996666"
                     required
                   />
                   {phoneValidationMsg && (
@@ -565,7 +670,3 @@ export default function LoginPage() {
     </div>
   );
 }
-/*⚠️ Cosa è solo per la fase di sviluppo
-Il banner giallo/arancio con il codice OTP di test (devOtpHint) è attivo solo in sviluppo quando 
-/api/auth/phone/send-otp restituisce devCode.Il pulsante Continua con Google usa l'accesso rapido 
-di sviluppo (devQuickLogin) finché non colleghi un idToken reale da Google OAuth.    */

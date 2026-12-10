@@ -1,5 +1,5 @@
 //tests/components/client/CategoryAccordion.test.tsx
-
+ 
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -52,7 +52,7 @@ describe('Component CategoryAccordion', () => {
     );
 
     const toggleBtn = screen.getByRole('button', {
-      name: /Pizze Speciali \(2\)/i,
+      name: /Pizze Speciali\s*2/i,
     });
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText('Tartufata')).not.toBeInTheDocument();
@@ -78,7 +78,7 @@ describe('Component CategoryAccordion', () => {
     );
 
     const toggleBtn = screen.getByRole('button', {
-      name: /Pizze Speciali \(2\)/i,
+      name: /Pizze Speciali\s*2/i,
     });
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
 

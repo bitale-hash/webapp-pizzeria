@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => {
     findUniqueOrder: vi.fn(),
     findFirstOrderItem: vi.fn(),
     updateOrderItem: vi.fn(),
+    findUniqueUser: vi.fn(),
     findUniqueSetting: vi.fn(),
     updateUser: vi.fn(),
     updateOrder: vi.fn(),
@@ -27,11 +28,12 @@ vi.mock('../../src/lib/prisma', () => ({
       findFirst: mocks.findFirstOrderItem,
       update: mocks.updateOrderItem,
     },
+    user: {
+      findUnique: mocks.findUniqueUser,
+      update: mocks.updateUser,
+    },
     setting: {
       findUnique: mocks.findUniqueSetting,
-    },
-    user: {
-      update: mocks.updateUser,
     },
     $transaction: mocks.transaction,
   },
@@ -75,11 +77,12 @@ describe('API /api/orders/pay', () => {
           findFirst: mocks.findFirstOrderItem,
           update: mocks.updateOrderItem,
         },
+        user: {
+          findUnique: mocks.findUniqueUser,
+          update: mocks.updateUser,
+        },
         setting: {
           findUnique: mocks.findUniqueSetting,
-        },
-        user: {
-          update: mocks.updateUser,
         },
       })
     );
@@ -158,7 +161,7 @@ describe('API /api/orders/pay', () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/admin/orders');
   });
 
-  it('completa l’ordine quando è saldato, accredita i punti e gestisce 404', async () => {
+  it('completa l’ordine quando è saldato, accredita i punti al cliente e gestisce 404', async () => {
     mocks.findUniqueOrder
       .mockResolvedValueOnce({ id: 'ord-2' })
       .mockResolvedValueOnce({
@@ -175,6 +178,10 @@ describe('API /api/orders/pay', () => {
       quantityPaid: 0,
     });
     mocks.updateOrderItem.mockResolvedValueOnce({ id: 20, quantityPaid: 1 });
+    mocks.findUniqueUser.mockResolvedValueOnce({
+      id: 'usr-2',
+      role: 'cliente',
+    });
     mocks.findUniqueSetting.mockResolvedValueOnce({
       key: 'points_per_euro',
       value: '10',

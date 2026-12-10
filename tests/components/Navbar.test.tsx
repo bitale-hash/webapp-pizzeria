@@ -7,6 +7,7 @@ import Navbar from '../../src/components/Navbar';
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
+  refresh: vi.fn(),
   login: vi.fn(),
   useAuth: vi.fn(),
 }));
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: mocks.push,
+    refresh: mocks.refresh,
   }),
 }));
 
@@ -34,7 +36,8 @@ describe('Component Navbar', () => {
     vi.restoreAllMocks();
   });
 
-  it('mostra i link ospite e permette il cambio ruolo dalla Dev Bar', () => {
+  it('mostra i link ospite e permette il cambio ruolo dalla Dev Bar', async () => {
+    mocks.login.mockResolvedValue(true);
     mocks.useAuth.mockReturnValue({
       user: null,
       login: mocks.login,
@@ -48,8 +51,10 @@ describe('Component Navbar', () => {
     expect(screen.getByText('Chi siamo')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('GESTORE'));
-    expect(mocks.login).toHaveBeenCalledWith('gestore');
-    expect(mocks.push).toHaveBeenCalledWith('/gestore');
+    await vi.waitFor(() => {
+      expect(mocks.login).toHaveBeenCalledWith('gestore');
+      expect(mocks.push).toHaveBeenCalledWith('/gestore');
+    });
   });
 
   it('mostra i link specifici per il ruolo gestore e naviga al click', () => {
