@@ -3,30 +3,43 @@ import { prisma } from './prisma';
 
 export async function cleanupCompletedOrders() {
   try {
-    // 1. Recupera il valore delle ore di conservazione dalle impostazioni
-    const setting = await prisma.setting.findUnique({
-      where: { key: 'completed_orders_retention_hours' },
-    });
+    const [daysSetting, hoursSetting] = await Promise.all([
+      prisma.setting.findUnique({
+        where: { key: 'completed_orders_retention_days' },
+      }),
+      prisma.setting.findUnique({
+        where: { key: 'completed_orders_retention_hours' },
+      }),
+    ]);
 
-    // Se non impostato o non valido, usiamo un default di 24 ore
-    const rawHours = setting ? Number(setting.value) : 24;
-    const retentionHours =
-      Number.isFinite(rawHours) && rawHours >= 0 ? rawHours : 24;
+    let retentionHours = 2160; // Default: 90 giorni in ore
 
-    // 2. Calcola la data limite basata su created_at
+    if (daysSetting) {
+      const parsedDays = Number(daysSetting.value);
+      if (Number.isFinite(parsedDays) && parsedDays >= 0) {
+        retentionHours = parsedDays * 24;
+      }
+    } else if (hoursSetting) {
+      const parsedHours = Number(hoursSetting.value);
+      if (Number.isFinite(parsedHours) && parsedHours >= 0) {
+        retentionHours = parsedHours;
+      }
+    }
+
     const cutoffDate = new Date(Date.now() - retentionHours * 60 * 60 * 1000);
 
-    // 3. Elimina gli ordini completati ('ready') più vecchi della data limite usando createdAt
     const deletedOrders = await prisma.order.deleteMany({
       where: {
-        status: 'ready',
+        status: 'completed',
         createdAt: {
-          lte: cutoffDate, // lte = minore o uguale (più vecchi della data limite)
+          lte: cutoffDate,
         },
       },
     });
 
-    console.log(`[Pulizia Automatica]: Eliminati ${deletedOrders.count} ordini completati.`);
+    console.log(
+      `[Pulizia Automatica]: Eliminati ${deletedOrders.count} ordini completati (soglia: ${retentionHours}h).`
+    );
     return { success: true, deletedCount: deletedOrders.count };
   } catch (error) {
     console.error('Errore durante la pulizia automatica degli ordini:', error);

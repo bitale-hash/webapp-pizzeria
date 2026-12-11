@@ -1,6 +1,6 @@
-//lib/storage
-// src/lib/storage.ts
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+ // src/lib/storage.ts
+ 
+import { put } from '@vercel/blob';
 import crypto from 'crypto';
 
 const ALLOWED_MIME_TYPES = new Set([
@@ -20,25 +20,6 @@ const MIME_TO_EXT: Record<string, string> = {
   'image/gif': 'gif',
   'image/svg+xml': 'svg',
 };
-
-function getS3Client() {
-  const endpoint = process.env.S3_ENDPOINT;
-  const region = process.env.S3_REGION || 'auto';
-  const accessKeyId = process.env.S3_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY;
-
-  if (!endpoint || !accessKeyId || !secretAccessKey) {
-    throw new Error(
-      'Variabili S3/R2 non configurate (S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY).'
-    );
-  }
-
-  return new S3Client({
-    region,
-    endpoint,
-    credentials: { accessKeyId, secretAccessKey },
-  });
-}
 
 export function resolveFileExtension(fileName: string, mimeType: string): string {
   if (MIME_TO_EXT[mimeType]) {
@@ -83,30 +64,25 @@ export async function uploadBufferToStorage(params: {
     throw new Error('Il file supera la dimensione massima consentita (5 MB).');
   }
 
-  const bucket = process.env.S3_BUCKET_NAME;
-  const publicBaseUrl = process.env.S3_PUBLIC_URL?.replace(/\/$/, '');
-
-  if (!bucket || !publicBaseUrl) {
-    throw new Error('Variabili S3_BUCKET_NAME o S3_PUBLIC_URL mancanti.');
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    throw new Error('Variabile BLOB_READ_WRITE_TOKEN non configurata.');
   }
 
   const payloadBuffer =
     contentType === 'image/svg+xml' ? sanitizeSvgBuffer(buffer) : buffer;
 
   const ext = resolveFileExtension(originalName, contentType);
-  const key = `${folder}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+  const pathname = `${folder}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
 
-  await getS3Client().send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: key,
-      Body: payloadBuffer,
-      ContentType: contentType,
-      CacheControl: 'public, max-age=31536000, immutable',
-    })
-  );
+  const blob = await put(pathname, payloadBuffer, {
+    access: 'public',
+    contentType,
+    addRandomSuffix: false,
+    cacheControlMaxAge: 31536000,
+    token: process.env.BLOB_READ_WRITE_TOKEN,
+  });
 
-  return `${publicBaseUrl}/${key}`;
+  return blob.url;
 }
 
 export async function uploadFileToStorage(

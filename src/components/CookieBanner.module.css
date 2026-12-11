@@ -1,0 +1,170 @@
+/*src/components/CookieBanner.module.css*/
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background-color: rgba(2, 6, 23, 0.82);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  overflow-y: auto;
+}
+
+.modal {
+  width: 100%;
+  max-width: 520px;
+  background-color: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 14px;
+  padding: 1.5rem;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6);
+  position: relative;
+}
+
+.header {
+  margin-bottom: 1.1rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #334155;
+}
+
+.title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #f97316;
+  margin: 0 0 0.45rem 0;
+}
+
+.description {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+
+.policyLink {
+  color: #38bdf8;
+  text-decoration: underline;
+  font-weight: 500;
+}
+
+.policyLink:hover {
+  color: #7dd3fc;
+}
+
+.customForm {
+  background-color: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  font-size: 0.875rem;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.optionRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  color: #f8fafc;
+}
+
+.optionRowDisabled {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: default;
+  color: #94a3b8;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.25rem;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.btnAcceptAll {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  border: none;
+  background-color: #f97316;
+  color: #ffffff;
+  font-size: 0.925rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease-in-out, filter 0.2s ease-in-out;
+}
+
+.btnAcceptAll:hover {
+  background-color: #ea580c;
+  filter: brightness(1.05);
+}
+
+.btnNecessary {
+  width: 100%;
+  padding: 0.72rem 1rem;
+  border-radius: 8px;
+  border: 1px solid #475569;
+  background-color: #0f172a;
+  color: #f8fafc;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease-in-out, border-color 0.2s ease-in-out;
+}
+
+.btnNecessary:hover {
+  background-color: #334155;
+  border-color: #64748b;
+}
+
+.secondaryRow {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.15rem;
+}
+
+.btnCustomize {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 0.825rem;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0.2rem 0.5rem;
+}
+
+.btnCustomize:hover {
+  color: #f8fafc;
+}
+
+.btnSaveCustom {
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  border: none;
+  background-color: #22c55e;
+  color: #052e16;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.btnSaveCustom:hover {
+  filter: brightness(1.05);
+}

@@ -1,24 +1,11 @@
 //tests/unit/storage.test.ts
-
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-const sendMock = vi.fn();
-const s3ClientConstructorMock = vi.fn();
+const putMock = vi.fn();
 
-vi.mock("@aws-sdk/client-s3", () => {
+vi.mock("@vercel/blob", () => {
   return {
-    S3Client: class {
-      constructor(config: unknown) {
-        s3ClientConstructorMock(config);
-      }
-      send = sendMock;
-    },
-    PutObjectCommand: class {
-      input: unknown;
-      constructor(input: unknown) {
-        this.input = input;
-      }
-    },
+    put: (...args: unknown[]) => putMock(...args),
   };
 });
 
@@ -28,22 +15,15 @@ import {
   resolveFileExtension,
 } from "../../src/lib/storage";
 
-const VALID_ENV = {
-  S3_ENDPOINT: "https://s3.example.com",
-  S3_REGION: "eu-south-1",
-  S3_ACCESS_KEY_ID: "test-key",
-  S3_SECRET_ACCESS_KEY: "test-secret",
-  S3_BUCKET_NAME: "pizzeria-bucket",
-  S3_PUBLIC_URL: "https://cdn.pizzeria.it/",
-};
-
 describe("lib/storage - Unit Tests", () => {
   const originalEnv = process.env;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env = { ...originalEnv, ...VALID_ENV };
-    sendMock.mockResolvedValue({});
+    process.env = { ...originalEnv, BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_test_token" };
+    putMock.mockImplementation(async (pathname: string) => ({
+      url: `https://store-id.public.blob.vercel-storage.com/${pathname}`,
+    }));
   });
 
   afterEach(() => {
@@ -51,7 +31,7 @@ describe("lib/storage - Unit Tests", () => {
     vi.restoreAllMocks();
   });
 
-  it("carica un buffer valido su S3 e restituisce l'URL pubblico senza slash finale duplicato", async () => {
+  it("carica un buffer valido su Vercel Blob e restituisce l'URL pubblico", async () => {
     vi.spyOn(Date, "now").mockReturnValue(1700000000000);
 
     const buf = Buffer.from("fake-image-bytes");
@@ -63,25 +43,20 @@ describe("lib/storage - Unit Tests", () => {
     });
 
     expect(url).toMatch(
-      /^https:\/\/cdn\.pizzeria\.it\/prodotti\/1700000000000-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$/i
+      /^https:\/\/store-id\.public\.blob\.vercel-storage\.com\/prodotti\/1700000000000-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$/i
     );
-    expect(s3ClientConstructorMock).toHaveBeenCalledWith({
-      region: "eu-south-1",
-      endpoint: "https://s3.example.com",
-      credentials: {
-        accessKeyId: "test-key",
-        secretAccessKey: "test-secret",
-      },
-    });
-    expect(sendMock).toHaveBeenCalledTimes(1);
-    const commandArg = sendMock.mock.calls[0][0] as { input: Record<string, unknown> };
-    expect(commandArg.input).toMatchObject({
-      Bucket: "pizzeria-bucket",
-      ContentType: "image/png",
-    });
-    expect(String(commandArg.input.Key)).toMatch(
+    expect(putMock).toHaveBeenCalledTimes(1);
+    const [pathname, body, options] = putMock.mock.calls[0];
+    expect(String(pathname)).toMatch(
       /^prodotti\/1700000000000-[0-9a-f-]{36}\.png$/i
     );
+    expect(body).toEqual(buf);
+    expect(options).toMatchObject({
+      access: "public",
+      contentType: "image/png",
+      addRandomSuffix: false,
+      token: "vercel_blob_rw_test_token",
+    });
   });
 
   it("converte e carica correttamente un oggetto File tramite uploadFileToStorage", async () => {
@@ -96,9 +71,9 @@ describe("lib/storage - Unit Tests", () => {
     const url = await uploadFileToStorage(fakeFile, "chi-siamo");
 
     expect(url).toMatch(
-      /^https:\/\/cdn\.pizzeria\.it\/chi-siamo\/1700000000123-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/i
+      /^https:\/\/store-id\.public\.blob\.vercel-storage\.com\/chi-siamo\/1700000000123-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/i
     );
-    expect(sendMock).toHaveBeenCalledTimes(1);
+    expect(putMock).toHaveBeenCalledTimes(1);
   });
 
   it("sanitizza tag script e handler inline negli SVG prima dell'upload", async () => {
@@ -116,8 +91,8 @@ describe("lib/storage - Unit Tests", () => {
       folder: "chi-siamo",
     });
 
-    const commandArg = sendMock.mock.calls[0][0] as { input: { Body: Buffer } };
-    const uploadedText = commandArg.input.Body.toString("utf8");
+    const uploadedBody = putMock.mock.calls[0][1] as Buffer;
+    const uploadedText = uploadedBody.toString("utf8");
     expect(uploadedText).not.toContain("<script");
     expect(uploadedText).not.toMatch(/onload=/i);
     expect(uploadedText).toContain("<circle");
@@ -156,27 +131,17 @@ describe("lib/storage - Unit Tests", () => {
       })
     ).rejects.toThrow("Il file supera la dimensione massima consentita (5 MB).");
 
-    expect(sendMock).not.toHaveBeenCalled();
+    expect(putMock).not.toHaveBeenCalled();
   });
 
-  it("lancia errore se mancano le variabili d'ambiente S3 o bucket/URL pubblico", async () => {
-    delete process.env.S3_ENDPOINT;
+  it("lancia errore se manca BLOB_READ_WRITE_TOKEN", async () => {
+    delete process.env.BLOB_READ_WRITE_TOKEN;
     await expect(
       uploadBufferToStorage({
         buffer: Buffer.from("data"),
         contentType: "image/jpeg",
         folder: "prodotti",
       })
-    ).rejects.toThrow("Variabili S3/R2 non configurate");
-
-    process.env = { ...originalEnv, ...VALID_ENV };
-    delete process.env.S3_PUBLIC_URL;
-    await expect(
-      uploadBufferToStorage({
-        buffer: Buffer.from("data"),
-        contentType: "image/jpeg",
-        folder: "prodotti",
-      })
-    ).rejects.toThrow("Variabili S3_BUCKET_NAME o S3_PUBLIC_URL mancanti.");
+    ).rejects.toThrow("Variabile BLOB_READ_WRITE_TOKEN non configurata.");
   });
 });

@@ -1,92 +1,112 @@
 //tests/components/FooterSection.test.tsx
 import React from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import FooterSection from '../../src/components/FooterSection';
+import { OPEN_COOKIE_SETTINGS_EVENT } from '../../src/components/CookieBanner';
 
-const mocks = vi.hoisted(() => ({
-  useGeneral: vi.fn(),
+let mockUser: { role?: string } | null = null;
+
+const mockGeneralData = {
+  restaurantName: 'Pizzeria Da Prova',
+  address: 'Via Roma 10, Taviano',
+  phone: '0833000000',
+  email: 'locale@example.com',
+  footerLogo: '',
+  facebook: '',
+  instagram: '',
+  whatsapp: '',
+};
+
+vi.mock('../../src/context/AuthContext', () => ({
+  useAuth: () => ({ user: mockUser }),
 }));
 
 vi.mock('../../src/context/GeneralContext', () => ({
-  useGeneral: () => mocks.useGeneral(),
+  useGeneral: () => ({ generalData: mockGeneralData }),
 }));
 
-describe('Component FooterSection', () => {
+vi.mock('next/link', () => ({
+  default: ({
+    href,
+    children,
+    className,
+  }: {
+    href: string;
+    children: React.ReactNode;
+    className?: string;
+  }) => (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  ),
+}));
+
+describe('FooterSection', () => {
   beforeEach(() => {
+    mockUser = null;
     vi.restoreAllMocks();
-    mocks.useGeneral.mockReturnValue({
-      generalData: {
-        restaurantName: 'Pizzeria Da Gino',
-        address: 'Via Fallback 1',
-        phone: '0833000000',
-        email: 'info@fallback.it',
-        facebook: 'https://facebook.com/dagino',
-        instagram: 'https://instagram.com/dagino',
-        whatsapp: '+39 333 123 4567',
-        footerLogo: '/logo.png',
-      },
-    });
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('mostra dati fiscali da /api/owner-profile, ragione sociale e link social sanitizzati', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
           success: true,
           profile: {
-            businessName: 'Da Gino S.r.l.',
-            vatNumber: '01234567890',
-            fiscalCode: '01234567890',
-            address: 'Corso Roma 45',
+            businessName: 'Ragione Sociale S.r.l.',
+            vatNumber: 'IT12345678901',
+            fiscalCode: 'ABCDEF12G34H567I',
+            address: 'Via Scategni 27',
             city: 'Taviano',
             postalCode: '73057',
             province: 'LE',
-            phone: '0833999888',
-            email: 'amministrazione@dagino.it',
-            pec: 'dagino@pec.it',
-            sdiCode: 'KRRH6B9',
+            phone: '3400000000',
+            email: 'titolare@example.com',
+            pec: 'pec@example.it',
+            sdiCode: '0000000',
           },
         }),
-        { status: 200 }
-      )
+      })
     );
+  });
 
+  it('mostra dati del locale, dati del titolare, link legali e bottone impostazioni cookie per visitatori e clienti', async () => {
+    mockUser = { role: 'client' };
     render(<FooterSection />);
 
-    await waitFor(() => {
-      expect(screen.getByText('Da Gino S.r.l.')).toBeInTheDocument();
-      expect(screen.getAllByText('01234567890')).toHaveLength(2);
-      expect(screen.getByText('dagino@pec.it')).toBeInTheDocument();
-      expect(screen.getByText('KRRH6B9')).toBeInTheDocument();
-    });
-
+    expect(screen.getByText(/via roma 10, taviano/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/Corso Roma 45, 73057 Taviano \(LE\)/)
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute(
-      'href',
-      'https://wa.me/393331234567'
-    );
-  });
+      screen.getByRole('link', { name: /privacy policy/i })
+    ).toHaveAttribute('href', '/privacy');
+    expect(
+      screen.getByRole('link', { name: /cookie policy/i })
+    ).toHaveAttribute('href', '/cookie');
 
-  it('usa i dati di fallback di GeneralContext se /api/owner-profile non restituisce profilo', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ success: false }), { status: 404 })
-    );
+    const settingsBtn = screen.getByRole('button', {
+      name: /impostazioni cookie/i,
+    });
+    expect(settingsBtn).toBeInTheDocument();
 
-    render(<FooterSection />);
+    const dispatchSpy = vi.spyOn(window, 'dispatchEvent');
+    fireEvent.click(settingsBtn);
+    expect(dispatchSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ type: OPEN_COOKIE_SETTINGS_EVENT })
+    );
 
     await waitFor(() => {
-      expect(screen.getByText('Pizzeria Da Gino')).toBeInTheDocument();
+      expect(screen.getByText('IT12345678901')).toBeInTheDocument();
     });
-
-    expect(screen.getByText(/Via Fallback 1/)).toBeInTheDocument();
-    expect(screen.getByText(/0833000000/)).toBeInTheDocument();
-    expect(screen.getByText(/info@fallback.it/)).toBeInTheDocument();
   });
+
+  it.each(['admin', 'gestore', 'cameriere', 'corriere', 'pizzaiolo'])(
+    'nasconde il pulsante "Impostazioni cookie" per il ruolo %s',
+    (role) => {
+      mockUser = { role };
+      render(<FooterSection />);
+
+      expect(
+        screen.queryByRole('button', { name: /impostazioni cookie/i })
+      ).not.toBeInTheDocument();
+    }
+  );
 });

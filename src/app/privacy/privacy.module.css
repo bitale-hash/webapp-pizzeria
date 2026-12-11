@@ -1,0 +1,103 @@
+/*src/app/privacy/privacy.module.css*/
+
+.page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+  color: #f8fafc;
+  line-height: 1.65;
+  flex: 1;
+  width: 100%;
+}
+
+.header {
+  border-bottom: 1px solid #1e293b;
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.75rem;
+}
+
+.title {
+  margin: 0 0 0.5rem;
+  font-size: 2rem;
+  font-weight: 800;
+  color: #f97316;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 0.925rem;
+  color: #94a3b8;
+}
+
+.section {
+  background-color: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 1rem;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.sectionTitle {
+  margin: 0 0 0.65rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.paragraph {
+  margin: 0 0 0.65rem;
+  font-size: 0.95rem;
+  color: #cbd5e1;
+}
+
+.paragraph:last-child {
+  margin-bottom: 0;
+}
+
+.list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  color: #cbd5e1;
+  font-size: 0.95rem;
+}
+
+.list li {
+  margin-bottom: 0.4rem;
+}
+
+.list li:last-child {
+  margin-bottom: 0;
+}
+
+.ownerCard {
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 0.75rem;
+  padding: 0.9rem 1.1rem;
+  margin-top: 0.65rem;
+  font-size: 0.9rem;
+  color: #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.footerNav {
+  margin-top: 1.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid #1e293b;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  font-size: 0.9rem;
+}
+
+.link {
+  color: #38bdf8;
+  text-decoration: underline;
+  font-weight: 500;
+}
+
+.link:hover {
+  color: #7dd3fc;
+}

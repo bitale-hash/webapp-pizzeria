@@ -15,6 +15,7 @@
     "@aws-sdk/client-s3": "^3.1179.0",
     "@neondatabase/serverless": "^1.1.0",
     "@prisma/client": "^5.22.0",
+    "@vercel/blob": "^2.9.0",
     "axios": "^1.20.0",
     "lucide-react": "^1.48.0",
     "motion": "^13.4.4",

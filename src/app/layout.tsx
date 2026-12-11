@@ -1,3 +1,4 @@
+//src/app/layout.tsx
 import type { Metadata } from "next";
 import "./globals.css";
 import Navbar from "../components/Navbar";
@@ -7,6 +8,7 @@ import { GeneralProvider } from "../context/GeneralContext";
 import { CartProvider } from "../context/CartContext";
 import { OrderProvider } from "../context/OrderContext";
 import FooterSection from "../components/FooterSection";
+import CookieBanner from "../components/CookieBanner";
 
 export const metadata: Metadata = {
   title: "Pizzeria WebApp",
@@ -37,6 +39,7 @@ export default function RootLayout({
                   <Navbar />
                   {children}
                   <FooterSection />
+                  <CookieBanner />
                 </CartProvider>
               </OrderProvider>
             </GeneralProvider>
