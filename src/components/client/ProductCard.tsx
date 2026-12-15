@@ -3,6 +3,7 @@
 
 import React from 'react';
 import { MenuItem, Ingredient } from '../../context/PizzeriaContext';
+import { useLanguage } from '../../context/LanguageContext';
 import styles from './ProductCard.module.css';
 
 export interface ProductPricingInfo {
@@ -30,11 +31,16 @@ export default function ProductCard({
   available,
   productIngredients,
   onProductClick,
-  buttonText = '🛒 Aggiungi',
+  buttonText,
   pricing,
 }: ProductCardProps) {
+  const { t, translateDynamic } = useLanguage();
   const isAvailable = Boolean(available);
   const basePrice = toSafeNumber(product.price, 0);
+  const resolvedButtonText = buttonText || t('addButton');
+
+  const translatedName = translateDynamic(product.name);
+  const translatedDescription = translateDynamic(product.description || '');
 
   const rawOriginalPrice = pricing
     ? toSafeNumber(pricing.originalPrice, basePrice)
@@ -66,16 +72,16 @@ export default function ProductCard({
       {product.image ? (
         <img
           src={product.image}
-          alt={product.name}
+          alt={translatedName}
           className={styles.productImage}
         />
       ) : (
-        <div className={styles.productImagePlaceholder}>🍕 Nessuna foto</div>
+        <div className={styles.productImagePlaceholder}>{t('noPhoto')}</div>
       )}
 
       <div className={styles.productContent}>
         <div className={styles.productHeaderFlex}>
-          <h3 className={styles.productName}>{product.name}</h3>
+          <h3 className={styles.productName}>{translatedName}</h3>
 
           <div className={styles.productPriceBox}>
             {hasDiscount ? (
@@ -100,7 +106,7 @@ export default function ProductCard({
           </div>
         </div>
 
-        <p className={styles.productDesc}>{product.description || ''}</p>
+        <p className={styles.productDesc}>{translatedDescription}</p>
 
         {safeIngredients.length > 0 && (
           <div className={styles.productIngredientsList}>
@@ -114,7 +120,7 @@ export default function ProductCard({
                 }`}
               >
                 {ing.isSpecial ? '⚠️' : ''}
-                {ing.name}
+                {translateDynamic(ing.name)}
               </span>
             ))}
           </div>
@@ -125,15 +131,18 @@ export default function ProductCard({
           disabled={!isAvailable}
           aria-label={
             isAvailable
-              ? `${buttonText} - ${product.name}`
-              : `${product.name} - Esaurito`
+              ? t('addProductAria', {
+                  buttonText: resolvedButtonText,
+                  name: translatedName,
+                })
+              : t('soldOutAria', { name: translatedName })
           }
           className={`${styles.productButton} ${
             !isAvailable ? styles.productButtonDisabled : ''
           }`}
           onClick={() => onProductClick(product)}
         >
-          {isAvailable ? buttonText : 'Esaurito'}
+          {isAvailable ? resolvedButtonText : t('soldOut')}
         </button>
       </div>
     </article>

@@ -3,6 +3,7 @@
 
 import React, { useEffect, useId } from 'react';
 import { MenuItem } from '../../context/PizzeriaContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { ProductPricingInfo } from './ProductCard';
 import CustomizationExtrasList from './CustomizationExtrasList';
 import QuantitySelector from './QuantitySelector';
@@ -53,6 +54,7 @@ export default function ProductCustomizationModal({
   onConfirm,
   isConfirming = false,
 }: Props) {
+  const { t, translateDynamic } = useLanguage();
   const titleId = useId();
   const notesId = useId();
 
@@ -124,14 +126,13 @@ export default function ProductCustomizationModal({
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        {/* Header con titolo e pulsante di chiusura */}
         <div className={styles.customModalHeader}>
           <div>
             <h2 id={titleId} className={styles.customModalTitle}>
-              🍕 {selectedProduct.name}
+              🍕  {translateDynamic(selectedProduct.name)}
             </h2>
             <p className={styles.customModalBasePrice}>
-              Prezzo base:{' '}
+              {t('basePrice')}{' '}
               {hasDiscount ? (
                 <>
                   <span className={styles.originalPriceStrike}>
@@ -147,7 +148,7 @@ export default function ProductCustomizationModal({
           <button
             type="button"
             disabled={isConfirming}
-            aria-label="Chiudi modale personalizzazione"
+            aria-label={t('closeCustomizationAria')}
             onClick={onClose}
             className={styles.customCloseButton}
           >
@@ -155,33 +156,29 @@ export default function ProductCustomizationModal({
           </button>
         </div>
 
-        {/* Note per la cucina */}
         <div className={styles.customSection}>
           <label htmlFor={notesId} className={styles.customLabel}>
-            📝 Note speciali per la cucina:
+            {t('kitchenNotesLabel')}
           </label>
           <textarea
             id={notesId}
             value={notes}
             disabled={isConfirming}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Es. Ben cotta, senza origano, impasto ben lievitato..."
+            placeholder={t('kitchenNotesPlaceholder')}
             className={styles.customTextarea}
             rows={2}
           />
         </div>
 
-        {/* Lista degli ingredienti extra */}
         <CustomizationExtrasList
           availableExtras={safeAvailableExtras}
           selectedExtras={safeSelectedExtras}
           onToggleExtra={handleToggleExtra}
         />
 
-        {/* Selezione quantità */}
         <QuantitySelector quantity={safeQuantity} setQuantity={setQuantity} />
 
-        {/* Pulsanti d'azione */}
         <div className={styles.customActionButtonsRow}>
           <button
             type="button"
@@ -189,7 +186,7 @@ export default function ProductCustomizationModal({
             onClick={onClose}
             className={styles.customSecondaryButton}
           >
-            Annulla
+            {t('cancel')}
           </button>
           <button
             type="button"
@@ -198,7 +195,7 @@ export default function ProductCustomizationModal({
             onClick={onConfirm}
             className={styles.customPrimaryButton}
           >
-            <span>{isConfirming ? 'Aggiunta...' : 'Aggiungi 🛒'}</span>
+            <span>{isConfirming ? t('adding') : t('addWithPrice')}</span>
             <span>€ {currentItemTotal.toFixed(2)}</span>
           </button>
         </div>

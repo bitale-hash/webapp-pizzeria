@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import ProductionDepartmentCard, {
   type Department,
-} from "../../../../src/components/admin/settings/ProductionDepartmentCard";
+} from "../../../../src/components/admin/ProductionDepartmentCard";
 
 const SAMPLE_DEPARTMENTS: Department[] = [
   { id: 1, name: "Forno Pizze", maxCapacity: 12, cycleTimeMinutes: 15 },

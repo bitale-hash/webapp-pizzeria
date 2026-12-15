@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useId } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import styles from './CheckoutSchedule.module.css';
 
 interface OrderTypeSelectorProps {
@@ -38,6 +39,7 @@ export default function OrderTypeSelector({
   additionalInfo,
   onInfoChange,
 }: OrderTypeSelectorProps) {
+  const { t } = useLanguage();
   const titleId = useId();
   const tableInputId = useId();
   const addressInputId = useId();
@@ -123,7 +125,7 @@ export default function OrderTypeSelector({
   if (loading) {
     return (
       <div className={styles.loadingText} role="status" aria-live="polite">
-        Caricamento opzioni di consegna...
+        {t('loadingDeliveryOptions')}
       </div>
     );
   }
@@ -134,12 +136,12 @@ export default function OrderTypeSelector({
   return (
     <div className={styles.selectorBox}>
       <div id={titleId} className={styles.selectorTitle}>
-        Modalità di Ritiro / Consegna
+        {t('orderTypeTitle')}
       </div>
 
       {!hasAnyEnabled ? (
         <p className={styles.loadingText} role="alert">
-          Nessuna modalità di ordine è attualmente disponibile.
+          {t('noOrderTypesAvailable')}
         </p>
       ) : (
         <div
@@ -158,10 +160,8 @@ export default function OrderTypeSelector({
                 className={styles.radioInput}
               />
               <div>
-                <span className={styles.optionTitle}>
-                  Ritiro alla Cassa / Locale
-                </span>
-                <p className={styles.optionDesc}>Ritira direttamente al banco</p>
+                <span className={styles.optionTitle}>{t('counterTitle')}</span>
+                <p className={styles.optionDesc}>{t('counterDesc')}</p>
               </div>
             </label>
           )}
@@ -177,10 +177,8 @@ export default function OrderTypeSelector({
                 className={styles.radioInput}
               />
               <div>
-                <span className={styles.optionTitle}>Servizio al Tavolo</span>
-                <p className={styles.optionDesc}>
-                  Servito direttamente al tuo tavolo
-                </p>
+                <span className={styles.optionTitle}>{t('tableTitle')}</span>
+                <p className={styles.optionDesc}>{t('tableDesc')}</p>
               </div>
             </label>
           )}
@@ -196,10 +194,8 @@ export default function OrderTypeSelector({
                 className={styles.radioInput}
               />
               <div>
-                <span className={styles.optionTitle}>
-                  Asporto / Consegna a Indirizzo
-                </span>
-                <p className={styles.optionDesc}>Ricevi comodamente a casa</p>
+                <span className={styles.optionTitle}>{t('deliveryTitle')}</span>
+                <p className={styles.optionDesc}>{t('deliveryDesc')}</p>
               </div>
             </label>
           )}
@@ -209,12 +205,12 @@ export default function OrderTypeSelector({
       {selectedType === 'table' && enabledTypes.table && (
         <div className={styles.dynamicFieldGroup}>
           <label htmlFor={tableInputId} className={styles.dynamicFieldLabel}>
-            Numero Tavolo *
+            {t('tableNumberLabel')}
           </label>
           <input
             id={tableInputId}
             type="text"
-            placeholder="Es. Tavolo 12"
+            placeholder={t('tableNumberPlaceholder')}
             value={additionalInfo?.tableNumber || ''}
             onChange={(e) => onInfoChange('tableNumber', e.target.value)}
             required
@@ -226,12 +222,12 @@ export default function OrderTypeSelector({
       {selectedType === 'delivery' && enabledTypes.delivery && (
         <div className={styles.dynamicFieldGroup}>
           <label htmlFor={addressInputId} className={styles.dynamicFieldLabel}>
-            Indirizzo di Consegna *
+            {t('deliveryAddressLabel')}
           </label>
           <input
             id={addressInputId}
             type="text"
-            placeholder="Via Roma 10, Interno 3..."
+            placeholder={t('deliveryAddressPlaceholder')}
             value={additionalInfo?.deliveryAddress || ''}
             onChange={(e) => onInfoChange('deliveryAddress', e.target.value)}
             required

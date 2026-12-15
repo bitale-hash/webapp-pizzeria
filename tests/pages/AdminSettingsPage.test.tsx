@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   handleDayChange: vi.fn(),
   handleOrderTypeChange: vi.fn(),
   setCompletedOrdersRetentionDays: vi.fn(),
-  fetchDepartments: vi.fn(),
   closeModal: vi.fn(),
   handleSave: vi.fn((e: React.FormEvent) => e.preventDefault()),
 }));
@@ -32,13 +31,6 @@ vi.mock(
       default: () => <div data-testid="opening-hours-card">Orari</div>,
     };
   }
-);
-
-vi.mock(
-  "../../src/components/admin/settings/ProductionDepartmentCard",
-  () => ({
-    default: () => <div data-testid="departments-card">Reparti</div>,
-  })
 );
 
 vi.mock(
@@ -84,7 +76,6 @@ describe("AdminSettingsPage", () => {
     mocks.useAdminSettings.mockReturnValue({
       completedOrdersRetentionDays: 7,
       setCompletedOrdersRetentionDays: mocks.setCompletedOrdersRetentionDays,
-      departments: [],
       orderTypes: {
         enableCounterPickup: true,
         enableTableService: true,
@@ -99,7 +90,6 @@ describe("AdminSettingsPage", () => {
       saving: false,
       loading: true,
       modalConfig: { isOpen: false, title: "", message: "" },
-      fetchDepartments: mocks.fetchDepartments,
       handleDayChange: mocks.handleDayChange,
       handleOrderTypeChange: mocks.handleOrderTypeChange,
       closeModal: mocks.closeModal,
@@ -116,7 +106,6 @@ describe("AdminSettingsPage", () => {
     mocks.useAdminSettings.mockReturnValue({
       completedOrdersRetentionDays: 30,
       setCompletedOrdersRetentionDays: mocks.setCompletedOrdersRetentionDays,
-      departments: [{ id: 1, name: "Forno" }],
       orderTypes: {
         enableCounterPickup: true,
         enableTableService: true,
@@ -136,7 +125,6 @@ describe("AdminSettingsPage", () => {
         message: "Tutte le impostazioni sono state salvate con successo!",
         variant: "primary",
       },
-      fetchDepartments: mocks.fetchDepartments,
       handleDayChange: mocks.handleDayChange,
       handleOrderTypeChange: mocks.handleOrderTypeChange,
       closeModal: mocks.closeModal,
@@ -146,7 +134,6 @@ describe("AdminSettingsPage", () => {
     render(<AdminSettingsPage />);
 
     expect(screen.getByTestId("opening-hours-card")).toBeInTheDocument();
-    expect(screen.getByTestId("departments-card")).toBeInTheDocument();
     expect(screen.getByTestId("cleanup-card")).toBeInTheDocument();
     expect(screen.getByTestId("order-types-card")).toBeInTheDocument();
 
@@ -161,4 +148,4 @@ describe("AdminSettingsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Capito" }));
     expect(mocks.closeModal).toHaveBeenCalledTimes(1);
   });
-});
+}); 

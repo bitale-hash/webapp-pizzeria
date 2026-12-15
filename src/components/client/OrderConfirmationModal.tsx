@@ -3,6 +3,7 @@
 
 import React, { useEffect, useId } from 'react';
 import { useCart } from '../../context/CartContext';
+import { useLanguage } from '../../context/LanguageContext';
 import styles from './OrderConfirmationModal.module.css';
 
 interface ExtraItem {
@@ -59,6 +60,7 @@ export default function OrderConfirmationModal({
   orderData,
 }: OrderConfirmationModalProps) {
   const { getItemDepartment } = useCart();
+  const { t } = useLanguage();
   const titleId = useId();
 
   useEffect(() => {
@@ -97,7 +99,7 @@ export default function OrderConfirmationModal({
     timeStr: string,
     items: OrderConfirmationItem[] = []
   ): string => {
-    if (!timeStr || timeStr === 'ASAP') return 'Orario in definizione';
+    if (!timeStr || timeStr === 'ASAP') return t('timeToBeDefined');
 
     const hasOnlyFixedTime =
       items.length > 0 &&
@@ -118,7 +120,14 @@ export default function OrderConfirmationModal({
         1,
         Math.floor(toSafeNumber(firstDept?.fixedTimeMinutes, 1))
       );
-      return `tra ${fixedMinutes} minut${fixedMinutes === 1 ? 'o' : 'i'}`;
+      const suffix =
+        fixedMinutes === 1
+          ? t('minuteSingularSuffix')
+          : t('minutePluralSuffix');
+      return t('readyInFixedMinutes', { minutes: fixedMinutes, suffix }).replace(
+        /^L'ordine sarà pronto |^Your order will be ready /,
+        ''
+      );
     }
 
     const parts = timeStr.split(':').map(Number);
@@ -146,7 +155,7 @@ export default function OrderConfirmationModal({
       2,
       '0'
     )}`;
-    return `tra le ${timeStr} e le ${endTimeStr}`;
+    return t('timeBetween', { start: timeStr, end: endTimeStr });
   };
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -154,6 +163,9 @@ export default function OrderConfirmationModal({
       onClose();
     }
   };
+
+  const personUnit =
+    coversCount === 1 ? t('personSingular') : t('personPlural');
 
   return (
     <div
@@ -172,16 +184,18 @@ export default function OrderConfirmationModal({
           id={titleId}
           className={`${styles.customModalTitle} ${styles.confirmationTitle}`}
         >
-          Ordine Inviato con Successo!
+          {t('orderSuccessTitle')}
         </h2>
-        <p className={styles.orderNumber}>ID Ordine: #{orderData.id}</p>
+        <p className={styles.orderNumber}>
+          {t('orderIdLabel', { id: orderData.id })}
+        </p>
 
         <div className={styles.timeRangeBox}>
           <span className={styles.timeIcon}>⏰</span>
           <div>
-            <p className={styles.timeLabel}>Orario di Ritiro Previsto</p>
+            <p className={styles.timeLabel}>{t('estimatedPickupLabel')}</p>
             <p className={styles.timeValue}>
-              L&apos;ordine sarà pronto{' '}
+              {t('orderReadyPrefix')}
               <strong>
                 {calculateTimeRange(orderData.pickupTime, safeItems)}
               </strong>
@@ -190,11 +204,11 @@ export default function OrderConfirmationModal({
         </div>
 
         <div className={styles.orderDetails}>
-          <h4>Riepilogo per {orderData.customerName}</h4>
+          <h4>{t('summaryFor', { name: orderData.customerName })}</h4>
           <ul className={styles.itemsList}>
             {safeItems.map((item, index) => {
               const qty = Math.max(1, toSafeNumber(item?.quantity, 1));
-              const name = item?.name || 'Prodotto';
+              const name = item?.name || t('productFallback');
               const price = toSafeNumber(item?.price, 0);
               return (
                 <li
@@ -216,8 +230,10 @@ export default function OrderConfirmationModal({
           {showTableFeeRow && (
             <div className={styles.totalRow}>
               <span>
-                Coperto ({coversCount}{' '}
-                {coversCount === 1 ? 'persona' : 'persone'})
+                {t('coverSummaryLabel', {
+                  count: coversCount,
+                  unit: personUnit,
+                })}
               </span>
               <span>€{totalTableFee.toFixed(2)}</span>
             </div>
@@ -225,7 +241,7 @@ export default function OrderConfirmationModal({
 
           {showDeliveryFeeRow && (
             <div className={styles.totalRow}>
-              <span>Spese di consegna</span>
+              <span>{t('deliveryFeeSummaryLabel')}</span>
               <span>€{safeDeliveryFee.toFixed(2)}</span>
             </div>
           )}
@@ -233,13 +249,14 @@ export default function OrderConfirmationModal({
           {safeDiscount > 0 && (
             <>
               <div className={styles.totalRow}>
-                <span>Parziale</span>
+                <span>{t('subtotalSummaryLabel')}</span>
                 <span>€{safeGrossTotal.toFixed(2)}</span>
               </div>
               <div className={styles.totalRow}>
                 <span>
-                  Sconto coupon
-                  {orderData.couponCode ? ` (${orderData.couponCode})` : ''}
+                  {t('couponSummaryLabel', {
+                    code: orderData.couponCode ? ` (${orderData.couponCode})` : '',
+                  })}
                 </span>
                 <span>-€{safeDiscount.toFixed(2)}</span>
               </div>
@@ -247,7 +264,7 @@ export default function OrderConfirmationModal({
           )}
 
           <div className={styles.totalRow}>
-            <span>Totale Complessivo</span>
+            <span>{t('totalSummaryLabel')}</span>
             <span>€{safeNetTotal.toFixed(2)}</span>
           </div>
         </div>
@@ -257,7 +274,7 @@ export default function OrderConfirmationModal({
           className={styles.productButton}
           type="button"
         >
-          Perfetto, ho capito 👍
+          {t('gotItButton')}
         </button>
       </div>
     </div>

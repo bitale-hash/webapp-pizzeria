@@ -1,5 +1,8 @@
 // components/chi-siamo/InfoAndHoursSection.tsx
+'use client';
+
 import React from 'react';
+import { useLanguage } from '../../../src/context/LanguageContext';
 import styles from './chi-siamo.module.css';
 
 export interface OpeningHourItem {
@@ -29,6 +32,7 @@ function sanitizeWhatsappPhone(rawPhone?: string): string {
 }
 
 export default function InfoAndHoursSection({ generalData }: Props) {
+  const { t, translateDynamic } = useLanguage();
   const data = generalData ?? {};
   const openingHours = Array.isArray(data.openingHours) ? data.openingHours : [];
   const whatsappClean = sanitizeWhatsappPhone(data.whatsapp);
@@ -39,20 +43,24 @@ export default function InfoAndHoursSection({ generalData }: Props) {
       <div className={styles.infoGrid}>
         {/* Tabella Orari */}
         <div className="cardBox">
-          <h3 className="cardTitle">Orari di Apertura</h3>
+          <h3 className="cardTitle">{t('chiSiamoOpeningHoursTitle')}</h3>
           {openingHours.length === 0 ? (
-            <p className={styles.contactText}>Orari non disponibili.</p>
+            <p className={styles.contactText}>{t('chiSiamoHoursUnavailable')}</p>
           ) : (
             <ul className={styles.hoursList}>
               {openingHours.map((item: OpeningHourItem) => (
                 <li key={item.day} className={styles.hoursItem}>
-                  <span>{item.day.toUpperCase()}</span>
+                  <span>{translateDynamic(item.day).toUpperCase()}</span>
                   {item.isOpen ? (
                     <span className={styles.hoursOpen}>
-                      {item.hours?.trim() || 'Aperto'}
+                      {item.hours?.trim()
+                        ? translateDynamic(item.hours.trim())
+                        : t('chiSiamoOpenLabel')}
                     </span>
                   ) : (
-                    <span className={styles.hoursClosed}>CHIUSO</span>
+                    <span className={styles.hoursClosed}>
+                      {t('chiSiamoClosedLabel')}
+                    </span>
                   )}
                 </li>
               ))}
@@ -63,7 +71,9 @@ export default function InfoAndHoursSection({ generalData }: Props) {
         {/* Box Contatti */}
         <div className={`cardBox ${styles.contactsBox}`}>
           {data.restaurantName && (
-            <h3 className={styles.restaurantHeading}>{data.restaurantName}</h3>
+            <h3 className={styles.restaurantHeading}>
+              {translateDynamic(data.restaurantName)}
+            </h3>
           )}
           {data.address && (
             <p className={styles.contactText}>📍 {data.address}</p>
@@ -77,7 +87,9 @@ export default function InfoAndHoursSection({ generalData }: Props) {
 
           {hasSocials && (
             <>
-              <h4 className={styles.socialHeading}>SEGUICI SUI SOCIAL</h4>
+              <h4 className={styles.socialHeading}>
+                {t('chiSiamoFollowSocials')}
+              </h4>
               <div className={styles.socialContainer}>
                 {data.facebook && (
                   <a
@@ -119,7 +131,7 @@ export default function InfoAndHoursSection({ generalData }: Props) {
       {data.address && (
         <div className={styles.mapWrapper}>
           <iframe
-            title="Mappa Posizione"
+            title={t('chiSiamoMapTitle')}
             className={styles.mapIframe}
             loading="lazy"
             src={`https://maps.google.com/maps?q=${encodeURIComponent(

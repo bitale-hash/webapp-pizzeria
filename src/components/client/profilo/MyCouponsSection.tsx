@@ -1,9 +1,9 @@
 //src/components/client/profilo/MyCouponsSection.tsx
-
 "use client";
 
 import React from "react";
 import type { CouponFilter } from "../../../hooks/useClientProfile";
+import { useLanguage } from "../../../context/LanguageContext";
 import {
   formatPromoDate,
   getCouponStatus,
@@ -57,17 +57,21 @@ export default function MyCouponsSection({
   onFilterChange,
   onCopyCode,
 }: MyCouponsSectionProps) {
+  const { t, translateDynamic } = useLanguage();
+
   const emptyMessage =
     couponFilter === "used"
-      ? "Non hai ancora coupon utilizzati."
+      ? t("emptyUsedCoupons")
       : couponFilter === "unused"
-        ? "Non hai coupon non usati al momento."
-        : "Non hai ancora coupon assegnati o riscattati.";
+        ? t("emptyUnusedCoupons")
+        : t("emptyAllCoupons");
 
   return (
     <section className="section m-0">
       <div className="flex-between flex-wrap gap-2" style={HEADER_ROW_STYLE}>
-        <h2 className="sectionTitle m-0">I miei coupon ({allCoupons.length})</h2>
+        <h2 className="sectionTitle m-0">
+          {t("myCouponsTitle", { count: allCoupons.length })}
+        </h2>
 
         <div className="flex flex-wrap gap-2">
           <button
@@ -77,7 +81,7 @@ export default function MyCouponsSection({
             onClick={() => onFilterChange("all")}
             style={couponFilter === "all" ? ACTIVE_FILTER_STYLE : undefined}
           >
-            Tutti ({allCoupons.length})
+            {t("filterAllCoupons", { count: allCoupons.length })}
           </button>
 
           <button
@@ -87,7 +91,7 @@ export default function MyCouponsSection({
             onClick={() => onFilterChange("unused")}
             style={couponFilter === "unused" ? ACTIVE_FILTER_STYLE : undefined}
           >
-            Non usati ({unusedCoupons.length})
+            {t("filterUnusedCoupons", { count: unusedCoupons.length })}
           </button>
 
           <button
@@ -97,7 +101,7 @@ export default function MyCouponsSection({
             onClick={() => onFilterChange("used")}
             style={couponFilter === "used" ? ACTIVE_FILTER_STYLE : undefined}
           >
-            Usati ({usedCoupons.length})
+            {t("filterUsedCoupons", { count: usedCoupons.length })}
           </button>
         </div>
       </div>
@@ -116,24 +120,29 @@ export default function MyCouponsSection({
               <li key={coupon.id} className={`card ${styles.couponItem}`}>
                 <div className="flex-between gap-2">
                   <strong className={styles.couponTitle}>
-                    {coupon.couponTemplate?.title || coupon.code}
+                    {coupon.couponTemplate?.title
+                      ? translateDynamic(coupon.couponTemplate.title)
+                      : coupon.code}
                   </strong>
-                  <span className={status.badgeClass}>{status.label}</span>
+                  <span className={status.badgeClass}>
+                    {translateDynamic(status.label)}
+                  </span>
                 </div>
 
                 <div className={styles.couponAmountRow}>
-                  Sconto: <strong>€{discountVal.toFixed(2)}</strong>
+                  {t("discountLabel")} <strong>€{discountVal.toFixed(2)}</strong>
                   {minOrderVal > 0 && (
                     <span className="subtitle">
-                      {" "}
-                      · Min. ordine €{minOrderVal.toFixed(2)}
+                      {t("minOrderShortLabel", {
+                        amount: minOrderVal.toFixed(2),
+                      })}
                     </span>
                   )}
                 </div>
 
                 <div className={`flex-between gap-2 ${styles.couponMeta}`}>
                   <span style={CODE_ROW_STYLE}>
-                    Codice:{" "}
+                    {t("codeLabel")}{" "}
                     <code className={styles.couponCode}>{coupon.code}</code>
                     {status.isAvailable && (
                       <button
@@ -141,21 +150,24 @@ export default function MyCouponsSection({
                         className="buttonToggle"
                         onClick={() => onCopyCode(coupon.code)}
                       >
-                        {copiedCode === coupon.code ? "Copiato!" : "Copia"}
+                        {copiedCode === coupon.code
+                          ? t("copiedButton")
+                          : t("copyButton")}
                       </button>
                     )}
                   </span>
                   <span>
                     {coupon.expiresAt
-                      ? `Scade il ${formatPromoDate(coupon.expiresAt)}`
-                      : "Nessuna scadenza"}
+                      ? t("expiresOnLabel", {
+                          date: formatPromoDate(coupon.expiresAt),
+                        })
+                      : t("noExpirationLabel")}
                   </span>
                 </div>
 
                 {used && coupon.usedOrderId && (
                   <div className="subtitle" style={USED_ORDER_STYLE}>
-                    Utilizzato nell&apos;ordine:{" "}
-                    <code>{coupon.usedOrderId}</code>
+                    {t("usedInOrderLabel")} <code>{coupon.usedOrderId}</code>
                   </div>
                 )}
               </li>

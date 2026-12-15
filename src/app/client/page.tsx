@@ -1,14 +1,16 @@
 // src/app/client/page.tsx
 'use client';
- 
-import { useMenuLogic } from '../../..//src/hooks/useMenuLogic';
+
+import { useMenuLogic } from '../../hooks/useMenuLogic';
+import { useLanguage } from '../../context/LanguageContext';
 import styles from '../MenuPage.module.css';
-import MenuHeader from '../../..//src/components/client/MenuHeader';
-import CategoryAccordion from '../../..//src/components/client/CategoryAccordion';
-import ProductCustomizationModal from '../../..//src/components/client/ProductCustomizationModal';
-import CartModal from '../../../src/components/client/CartModal';
+import MenuHeader from '../../components/client/MenuHeader';
+import CategoryAccordion from '../../components/client/CategoryAccordion';
+import ProductCustomizationModal from '../../components/client/ProductCustomizationModal';
+import CartModal from '../../components/client/CartModal';
 
 export default function ClientHomePage() {
+  const { t } = useLanguage();
   const {
     user,
     categories,
@@ -51,32 +53,32 @@ export default function ClientHomePage() {
           aria-live="polite"
           className={styles.loadingMessage}
         >
-          Caricamento menu in corso... 🍕
+          {t('loadingMenu')}
         </div>
       </main>
     );
   }
 
+  const headerTitle = user
+    ? t('welcomeTitle', { name: user.name })
+    : t('defaultMenuTitle');
+
+  const headerSubtitle = user ? t('welcomeSubtitle') : t('guestSubtitle');
+
   return (
     <main className="container">
       <MenuHeader
-        title={user ? `Benvenuto, ${user.name}!` : 'Il Nostro Menu'}
-        subtitle={
-          user
-            ? 'Scegli tra le nostre specialità e componi il tuo ordine'
-            : 'Esplora le nostre specialità. Accedi come cliente per ordinare!'
-        }
+        title={headerTitle}
+        subtitle={headerSubtitle}
         totalCartItemsCount={totalCartItemsCount}
         onOpenCart={() => setIsCartOpen(true)}
       />
 
       {categories.length === 0 ? (
-        <p className={styles.loadingMessage}>
-          Nessuna categoria disponibile al momento.
-        </p>
+        <p className={styles.loadingMessage}>{t('noCategories')}</p>
       ) : (
         <div
-          aria-label="Categorie del menu"
+          aria-label={t('categoriesAriaLabel')}
           className={styles.categoriesContainer}
         >
           {categories.map((category) => {
@@ -93,7 +95,7 @@ export default function ClientHomePage() {
                 isProductAvailable={isProductAvailable}
                 onToggleCategory={toggleCategory}
                 onProductClick={handleProductClick}
-                productButtonText="🛒 Aggiungi"
+                productButtonText={t('addButton')}
                 getProductPricing={getProductPricing}
               />
             );

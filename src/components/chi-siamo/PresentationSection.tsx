@@ -1,5 +1,8 @@
 // components/chi-siamo/PresentationSection.tsx
+'use client';
+
 import React from 'react';
+import { useLanguage } from '../../../src/context/LanguageContext';
 import styles from './chi-siamo.module.css';
 
 export interface GeneralData {
@@ -15,17 +18,25 @@ interface Props {
 }
 
 export default function PresentationSection({ generalData }: Props) {
+  const { t, translateDynamic } = useLanguage();
   const data = generalData ?? {};
-  const imageAlt = data.restaurantName?.trim()
-    ? `Immagine di ${data.restaurantName.trim()}`
-    : 'Locale';
+  const trimmedName = data.restaurantName?.trim();
+  const imageAlt = trimmedName
+    ? t('chiSiamoImageAlt', { name: translateDynamic(trimmedName) })
+    : t('chiSiamoDefaultVenueAlt');
 
   return (
     <section className={styles.presentationSection}>
       <div className={styles.presentationHeader}>
-        {data.title && <h1 className={styles.presentationTitle}>{data.title}</h1>}
+        {data.title && (
+          <h1 className={styles.presentationTitle}>
+            {translateDynamic(data.title)}
+          </h1>
+        )}
         {data.subtitle && (
-          <p className={styles.presentationSubtitle}>{data.subtitle}</p>
+          <p className={styles.presentationSubtitle}>
+            {translateDynamic(data.subtitle)}
+          </p>
         )}
       </div>
 
@@ -38,12 +49,16 @@ export default function PresentationSection({ generalData }: Props) {
               className={styles.presentationImage}
             />
           ) : (
-            <div className={styles.imagePlaceholder}>Nessuna immagine</div>
+            <div className={styles.imagePlaceholder}>
+              {t('chiSiamoNoImage')}
+            </div>
           )}
         </div>
         <div className={styles.presentationContent}>
-          {data.restaurantName && <h2>{data.restaurantName}</h2>}
-          {data.description && <p>{data.description}</p>}
+          {data.restaurantName && (
+            <h2>{translateDynamic(data.restaurantName)}</h2>
+          )}
+          {data.description && <p>{translateDynamic(data.description)}</p>}
         </div>
       </div>
     </section>

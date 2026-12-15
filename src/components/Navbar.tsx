@@ -1,10 +1,11 @@
 // components/Navbar.tsx
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { UserRole } from '../types';
+import type { ClientLang } from '../context/LanguageContext';
 import styles from './Navbar.module.css';
 import LoginRegistrationBar from './LoginRegistrationBar';
 
@@ -12,6 +13,9 @@ interface NavItem {
   label: string;
   href: string;
 }
+
+const LANG_STORAGE_KEY = 'pizzeria_client_lang';
+const LANG_CHANGE_EVENT = 'pizzeria-lang-change';
 
 const DEV_ROLE_SWITCHES: { role: UserRole; label: string; path: string }[] = [
   { role: 'cliente', label: 'CLIENTE', path: '/client' },
@@ -29,18 +33,73 @@ const STAFF_ROLES_WITHOUT_LOGO = new Set<UserRole>([
   'cameriere',
 ]);
 
+function readStoredLang(): ClientLang {
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    return saved === 'en' ? 'en' : 'it';
+  } catch {
+    return 'it';
+  }
+}
+
 export default function Navbar() {
   const { user, login } = useAuth();
   const router = useRouter();
   const isDevBarVisible = process.env.NODE_ENV !== 'production';
+  const [lang, setLang] = useState<ClientLang>('it');
+
+  useEffect(() => {
+    setLang(readStoredLang());
+
+    const handleLangChange = (event: Event) => {
+      const customEvent = event as CustomEvent<ClientLang>;
+      if (customEvent?.detail === 'it' || customEvent?.detail === 'en') {
+        setLang(customEvent.detail);
+      } else {
+        setLang(readStoredLang());
+      }
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (!event.key || event.key === LANG_STORAGE_KEY) {
+        setLang(readStoredLang());
+      }
+    };
+
+    window.addEventListener(LANG_CHANGE_EVENT, handleLangChange);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(LANG_CHANGE_EVENT, handleLangChange);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  const handleToggleLang = () => {
+    const nextLang: ClientLang = lang === 'it' ? 'en' : 'it';
+    setLang(nextLang);
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, nextLang);
+    } catch {
+      // Ignora errori di storage
+    }
+    queueMicrotask(() => {
+      try {
+        window.dispatchEvent(
+          new CustomEvent<ClientLang>(LANG_CHANGE_EVENT, { detail: nextLang })
+        );
+      } catch {
+        // Ignora in ambienti non-DOM
+      }
+    });
+  };
 
   const handleRoleSwitch = async (role: UserRole, path: string) => {
-  const ok = await login(role);
-  if (ok) {
-    router.push(path);
-    router.refresh();
-  }
-};
+    const ok = await login(role);
+    if (ok) {
+      router.push(path);
+      router.refresh();
+    }
+  };
 
   const handleLogoClick = () => {
     if (!user) {
@@ -68,10 +127,12 @@ export default function Navbar() {
   };
 
   const getRoleNavItems = (): NavItem[] => {
+    const isEn = lang === 'en';
+
     if (!user) {
       return [
         { label: 'Menu', href: '/' },
-        { label: 'Chi siamo', href: '/chi-siamo' },
+        { label: isEn ? 'About Us' : 'Chi siamo', href: '/chi-siamo' },
       ];
     }
 
@@ -79,9 +140,9 @@ export default function Navbar() {
       case 'cliente':
         return [
           { label: 'Menu', href: '/client' },
-          { label: 'Chi siamo', href: '/chi-siamo' },
-          { label: 'I Miei Ordini', href: '/client/my-orders' },
-          { label: 'Il Mio Profilo', href: '/client/profilo' },
+          { label: isEn ? 'About Us' : 'Chi siamo', href: '/chi-siamo' },
+          { label: isEn ? 'My Orders' : 'I Miei Ordini', href: '/client/my-orders' },
+          { label: isEn ? 'My Profile & Coupons' : 'Il Mio Profilo & Coupon', href: '/client/profilo' },
         ];
       case 'gestore':
         return [
@@ -114,7 +175,9 @@ export default function Navbar() {
   };
 
   const showLogo = !user || !STAFF_ROLES_WITHOUT_LOGO.has(user.role);
+  const showLangSwitcher = !user || user.role === 'cliente';
   const navItems = getRoleNavItems();
+  const nextLangLabel = lang === 'it' ? 'EN' : 'IT';
 
   return (
     <header className={styles.navbarHeader}>
@@ -148,7 +211,11 @@ export default function Navbar() {
       <div className={styles.mainNav}>
         <div className={styles.navLeftGroup}>
           {showLogo && (
-            <button type="button" className={styles.logoText}>
+            <button
+              type="button"
+              className={styles.logoText}
+              onClick={handleLogoClick}
+            >
               🍕 Pizzeria WebApp
             </button>
           )}
@@ -164,6 +231,24 @@ export default function Navbar() {
             </button>
           ))}
         </div>
+
+        {showLangSwitcher && (
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={handleToggleLang}
+              aria-pressed={lang === 'en'}
+              aria-label={
+                lang === 'en'
+                  ? 'Switch language (current: EN)'
+                  : 'Cambia lingua (attuale: IT)'
+              }
+              className={styles.navLinkBtn}
+            >
+              🌐 {nextLangLabel}
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

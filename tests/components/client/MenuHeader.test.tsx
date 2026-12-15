@@ -1,15 +1,20 @@
 //tests/components/client/MenuHeader.test.tsx
-
+// tests/components/client/MenuHeader.test.tsx
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import MenuHeader from '../../../src/components/client/MenuHeader';
+import { LanguageProvider } from '../../../src/context/LanguageContext';
+
+function renderMenuHeader(ui: React.ReactElement) {
+  return render(<LanguageProvider>{ui}</LanguageProvider>);
+}
 
 describe('Component MenuHeader', () => {
   it('renderizza titolo, sottotitolo e nasconde il badge quando il carrello è vuoto', () => {
     const onOpenCart = vi.fn();
 
-    render(
+    renderMenuHeader(
       <MenuHeader
         title="Il Nostro Menu"
         subtitle="Pizze cotte a legna e birre artigianali"
@@ -33,8 +38,23 @@ describe('Component MenuHeader', () => {
     expect(onOpenCart).toHaveBeenCalledTimes(1);
   });
 
+  it('usa il singolare per un solo articolo nel carrello', () => {
+    renderMenuHeader(
+      <MenuHeader
+        totalCartItemsCount={1}
+        onOpenCart={vi.fn()}
+      />
+    );
+
+    const cartBtn = screen.getByRole('button', {
+      name: 'Carrello, 1 articolo',
+    });
+    expect(cartBtn).toBeInTheDocument();
+    expect(screen.getByText('1')).toBeInTheDocument();
+  });
+
   it('mostra il badge con il conteggio articoli e supporta cartButtonText personalizzato', () => {
-    render(
+    renderMenuHeader(
       <MenuHeader
         title="Menu Tavolo"
         subtitle="Ordina direttamente dal tuo smartphone"

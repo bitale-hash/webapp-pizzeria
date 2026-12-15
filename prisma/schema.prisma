@@ -3,22 +3,25 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
-  id           String       @id @default(cuid())
-  name         String
-  email        String       @unique
-  passwordHash String       @map("password_hash")
-  role         String       @default("cliente")
-  phone        String?      @unique
-  points       Int          @default(0)
-  lastOrderAt  DateTime?    @map("last_order_at")
-  createdAt    DateTime     @default(now()) @map("created_at")
-  coupons      UserCoupon[]
-  orders       Order[]
+  id                     String       @id @default(cuid())
+  name                   String
+  email                  String       @unique
+  passwordHash           String       @map("password_hash")
+  role                   String       @default("cliente")
+  phone                  String?      @unique
+  points                 Int          @default(0)
+  lastOrderAt            DateTime?    @map("last_order_at")
+  resetPasswordTokenHash String?      @map("reset_password_token_hash")
+  resetPasswordExpiresAt DateTime?    @map("reset_password_expires_at")
+  createdAt              DateTime     @default(now()) @map("created_at")
+  coupons                UserCoupon[]
+  orders                 Order[]
 
   @@map("users")
 }

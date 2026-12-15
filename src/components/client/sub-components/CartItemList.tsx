@@ -2,6 +2,7 @@
 'use client';
 
 import React from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import styles from '../Cart.module.css';
 
 export interface ExtraItem {
@@ -53,8 +54,10 @@ export default function CartItemList({
   updateQuantity,
   removeFromCart,
 }: Props) {
+  const { t, translateDynamic } = useLanguage();
+
   if (!Array.isArray(cart) || cart.length === 0) {
-    return <p className={styles.cartEmptyText}>Il carrello è vuoto.</p>;
+    return <p className={styles.cartEmptyText}>{t('cartEmpty')}</p>;
   }
 
   return (
@@ -63,7 +66,8 @@ export default function CartItemList({
         const safeName =
           typeof item.name === 'string' && item.name.trim()
             ? item.name.trim()
-            : 'Prodotto';
+            : t('productFallback');
+        const displayName = translateDynamic(safeName);
         const basePrice = toSafeNonNegativeNumber(item.price, 0);
         const quantity = toSafeQuantity(item.quantity);
         const extras = Array.isArray(item.extras) ? item.extras : [];
@@ -82,14 +86,16 @@ export default function CartItemList({
         const itemTotal = roundCurrency(unitTotal * quantity);
 
         const extraNames = extras
-          .map((e) => (typeof e?.name === 'string' ? e.name.trim() : ''))
+          .map((e) =>
+            typeof e?.name === 'string' ? translateDynamic(e.name.trim()) : ''
+          )
           .filter(Boolean);
 
         return (
           <div key={`${item.id}-${index}`} className={styles.cartItemCard}>
             <div className={styles.cartItemTopRow}>
               <div>
-                <h4 className={styles.cartItemName}>{safeName}</h4>
+                <h4 className={styles.cartItemName}>{displayName}</h4>
 
                 {ingredients.length > 0 && (
                   <div className={styles.cartIngredientsWrapper}>
@@ -108,7 +114,7 @@ export default function CartItemList({
                           }`}
                         >
                           {ing.isSpecial ? '⚠️ ' : ''}
-                          {ingName}
+                          {translateDynamic(ingName)}
                         </span>
                       );
                     })}
@@ -116,12 +122,14 @@ export default function CartItemList({
                 )}
 
                 {trimmedNotes && (
-                  <p className={styles.cartItemNotes}>Note: {trimmedNotes}</p>
+                  <p className={styles.cartItemNotes}>
+                    {t('notesPrefix')} {trimmedNotes}
+                  </p>
                 )}
 
                 {extraNames.length > 0 && (
                   <p className={styles.cartItemExtras}>
-                    Extra: {extraNames.join(', ')}
+                    {t('extrasPrefix')} {extraNames.join(', ')}
                   </p>
                 )}
               </div>
@@ -137,7 +145,7 @@ export default function CartItemList({
                   type="button"
                   onClick={() => updateQuantity(item.id, -1)}
                   className={styles.customQtyBtn}
-                  aria-label={`Diminuisci quantità di ${safeName}`}
+                  aria-label={t('decreaseItemQtyAria', { name: safeName })}
                   disabled={quantity <= 0}
                 >
                   -
@@ -147,7 +155,7 @@ export default function CartItemList({
                   type="button"
                   onClick={() => updateQuantity(item.id, 1)}
                   className={styles.customQtyBtn}
-                  aria-label={`Aumenta quantità di ${safeName}`}
+                  aria-label={t('increaseItemQtyAria', { name: safeName })}
                 >
                   +
                 </button>
@@ -157,9 +165,9 @@ export default function CartItemList({
                 type="button"
                 onClick={() => removeFromCart(item.id)}
                 className={styles.cartRemoveBtn}
-                aria-label={`Rimuovi ${safeName} dal carrello`}
+                aria-label={t('removeItemAria', { name: safeName })}
               >
-                Rimuovi 🗑️
+                {t('removeButton')}
               </button>
             </div>
           </div>

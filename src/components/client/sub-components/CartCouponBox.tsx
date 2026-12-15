@@ -1,6 +1,8 @@
+// src/components/client/sub-components/CartCouponBox.tsx
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 
 export interface AppliedCoupon {
   id: string;
@@ -53,6 +55,7 @@ export default function CartCouponBox({
   onApplyCoupon,
   disabled = false,
 }: CartCouponBoxProps) {
+  const { t } = useLanguage();
   const [couponInput, setCouponInput] = useState('');
   const [myCoupons, setMyCoupons] = useState<AvailableUserCoupon[]>([]);
   const [loadingCoupons, setLoadingCoupons] = useState(false);
@@ -129,21 +132,24 @@ export default function CartCouponBox({
     if (!appliedCoupon) return;
     if (orderSubtotal <= 0 || orderSubtotal < appliedCoupon.minOrderAmount) {
       setCouponError(
-        `Coupon ${appliedCoupon.code} rimosso: spesa minima richiesta €${appliedCoupon.minOrderAmount.toFixed(2)}.`
+        t('errMinSpendRemoved', {
+          code: appliedCoupon.code,
+          amount: appliedCoupon.minOrderAmount.toFixed(2),
+        })
       );
       onApplyCoupon(null);
     }
-  }, [orderSubtotal, appliedCoupon, onApplyCoupon]);
+  }, [orderSubtotal, appliedCoupon, onApplyCoupon, t]);
 
   const validateAndApply = async (rawCode: string) => {
     const code = rawCode.trim().toUpperCase();
     if (!code) {
-      setCouponError('Inserisci o seleziona un codice coupon.');
+      setCouponError(t('errEnterCoupon'));
       return;
     }
 
     if (orderSubtotal <= 0) {
-      setCouponError('Aggiungi almeno un prodotto prima di applicare un coupon.');
+      setCouponError(t('errEmptyCartCoupon'));
       return;
     }
 
@@ -169,7 +175,7 @@ export default function CartCouponBox({
       if (controller.signal.aborted) return;
 
       if (!res.ok || !json?.success || !json?.data) {
-        setCouponError(json?.error || 'Coupon non valido o non applicabile.');
+        setCouponError(json?.error || t('errInvalidCoupon'));
         return;
       }
 
@@ -186,7 +192,7 @@ export default function CartCouponBox({
       setCouponError(null);
     } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') return;
-      setCouponError('Errore di rete durante la verifica del coupon.');
+      setCouponError(t('errNetworkCoupon'));
     } finally {
       if (!controller.signal.aborted) {
         setValidating(false);
@@ -208,7 +214,7 @@ export default function CartCouponBox({
   return (
     <section className="section flex-col gap-3 m-0">
       <div className="flex-between gap-2">
-        <span className="label m-0">🎟️ Coupon sconto</span>
+        <span className="label m-0">{t('couponTitle')}</span>
         {appliedCoupon && (
           <span className="badgePaid">-€{effectiveDiscount.toFixed(2)}</span>
         )}
@@ -217,7 +223,7 @@ export default function CartCouponBox({
       {!appliedCoupon && !loadingCoupons && myCoupons.length > 0 && (
         <div>
           <label htmlFor="cart-coupon-select" className="label">
-            I tuoi coupon disponibili
+            {t('myCouponsLabel')}
           </label>
           <select
             id="cart-coupon-select"
@@ -231,13 +237,15 @@ export default function CartCouponBox({
             }}
           >
             <option value="">
-              -- Seleziona un coupon ({myCoupons.length}) --
+              {t('selectCouponPlaceholder', { count: myCoupons.length })}
             </option>
             {myCoupons.map((c) => {
               const title = c.couponTemplate?.title || c.code;
               const minTxt =
                 c.minOrderAmount > 0
-                  ? ` · min. €${c.minOrderAmount.toFixed(2)}`
+                  ? t('minSpendShort', {
+                      amount: c.minOrderAmount.toFixed(2),
+                    })
                   : '';
               return (
                 <option key={c.id} value={c.code}>
@@ -255,9 +263,11 @@ export default function CartCouponBox({
           <div className="flex-col gap-1">
             <span className="font-bold">{appliedCoupon.title}</span>
             <span className="subtitle">
-              Codice: <code>{appliedCoupon.code}</code>
+              {t('codeLabel')} <code>{appliedCoupon.code}</code>
               {appliedCoupon.minOrderAmount > 0 &&
-                ` · Min. €${appliedCoupon.minOrderAmount.toFixed(2)}`}
+                t('minSpendShort', {
+                  amount: appliedCoupon.minOrderAmount.toFixed(2),
+                })}
             </span>
           </div>
           <button
@@ -266,14 +276,14 @@ export default function CartCouponBox({
             onClick={handleRemoveCoupon}
             disabled={disabled}
           >
-            Rimuovi
+            {t('removeCoupon')}
           </button>
         </div>
       ) : (
         <div className="flex gap-2">
           <input
             type="text"
-            aria-label="Codice coupon"
+            aria-label={t('couponInputAria')}
             className="input flex-grow"
             value={couponInput}
             onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
@@ -285,7 +295,7 @@ export default function CartCouponBox({
                 }
               }
             }}
-            placeholder="Codice coupon (es. PUNTI-5CE984)"
+            placeholder={t('couponPlaceholder')}
             disabled={disabled || validating}
           />
           <button
@@ -295,7 +305,7 @@ export default function CartCouponBox({
             onClick={() => validateAndApply(couponInput)}
             disabled={disabled || validating || !couponInput.trim()}
           >
-            {validating ? '...' : 'Applica'}
+            {validating ? '...' : t('applyCoupon')}
           </button>
         </div>
       )}

@@ -2,6 +2,7 @@
 'use client';
 
 import React from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import styles from '../Cart.module.css';
 
 export interface CartErrorBannerProps {
@@ -13,6 +14,7 @@ export default function CartErrorBanner({
   cartError,
   onClearError,
 }: CartErrorBannerProps) {
+  const { t } = useLanguage();
   const message = typeof cartError === 'string' ? cartError.trim() : '';
   if (!message) return null;
 
@@ -32,7 +34,7 @@ export default function CartErrorBanner({
         <button
           type="button"
           onClick={onClearError}
-          aria-label="Chiudi errore"
+          aria-label={t('closeErrorAria')}
           className={`${styles.customCloseButton} ${styles.errorCloseBtn}`}
         >
           ✕

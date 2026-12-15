@@ -1,10 +1,12 @@
 // app/client/my-orders/page.tsx
 import { prisma } from '../../../lib/prisma';
 import { getSessionUserId } from '../../../../src/lib/auth';
-import styles from './MyOrdersPage.module.css';
-import OrderCard, {
-  type ReorderItemData,
-  type ReorderOrderMeta,
+import { LanguageProvider } from '../../../context/LanguageContext';
+import MyOrdersClientView from '../../../components/client/my-orders/MyOrdersClientView';
+import type {
+  ReorderItemData,
+  ReorderOrderMeta,
+  OrderRecord,
 } from '../../../components/client/my-orders/OrderCard';
 import type { ReorderExtraPayload } from '../../../components/client/my-orders/ReorderButton';
 import { isCoverEntry } from '../../../util/coverUtils';
@@ -117,7 +119,9 @@ function normalizeCreatedAt(createdAt: Date | string): string {
     return Number.isNaN(createdAt.getTime()) ? '' : createdAt.toISOString();
   }
   const parsed = new Date(createdAt);
-  return Number.isNaN(parsed.getTime()) ? String(createdAt ?? '') : parsed.toISOString();
+  return Number.isNaN(parsed.getTime())
+    ? String(createdAt ?? '')
+    : parsed.toISOString();
 }
 
 export default async function MyOrdersPage() {
@@ -125,22 +129,9 @@ export default async function MyOrdersPage() {
 
   if (!currentUserId) {
     return (
-      <div className="container">
-        <div className={styles.headerFlex}>
-          <div>
-            <h1 className={styles.title}>📦 I Miei Ordini</h1>
-            <p className={styles.subtitle}>
-              Visualizza lo storico e lo stato dei tuoi ordini in tempo reale.
-            </p>
-          </div>
-        </div>
-
-        <div className={`${styles.categoryCard} ${styles.emptyCardContainer}`}>
-          <p className={styles.cartEmptyText}>
-            Devi effettuare l&apos;accesso per visualizzare i tuoi ordini.
-          </p>
-        </div>
-      </div>
+      <LanguageProvider>
+        <MyOrdersClientView isAuthenticated={false} orders={[]} />
+      </LanguageProvider>
     );
   }
 
@@ -156,141 +147,134 @@ export default async function MyOrdersPage() {
     },
   });
 
-  const orders = (rawOrders as unknown as PrismaOrderRow[]).map((orderRecord) => {
-    const mappedItems: ReorderItemData[] = [];
-    let detectedCoversFromItems = 0;
-    const rawItems = Array.isArray(orderRecord.items) ? orderRecord.items : [];
+  const orders: OrderRecord[] = (rawOrders as unknown as PrismaOrderRow[]).map(
+    (orderRecord) => {
+      const mappedItems: ReorderItemData[] = [];
+      let detectedCoversFromItems = 0;
+      const rawItems = Array.isArray(orderRecord.items)
+        ? orderRecord.items
+        : [];
 
-    for (const rawItem of rawItems) {
-      const productObj =
-        rawItem.product && typeof rawItem.product === 'object'
-          ? rawItem.product
-          : null;
+      for (const rawItem of rawItems) {
+        const productObj =
+          rawItem.product && typeof rawItem.product === 'object'
+            ? rawItem.product
+            : null;
 
-      const productName = String(
-        productObj?.name ?? rawItem.name ?? 'Prodotto'
-      ).trim();
-      const qty = Math.max(1, Math.floor(toSafeNumber(rawItem.quantity, 1) || 1));
+        const productName = String(
+          productObj?.name ?? rawItem.name ?? 'Prodotto'
+        ).trim();
+        const qty = Math.max(
+          1,
+          Math.floor(toSafeNumber(rawItem.quantity, 1) || 1)
+        );
 
-      if (
-        isCoverEntry({
+        if (
+          isCoverEntry({
+            name: productName,
+            notes: rawItem.notes,
+            product: productObj,
+          })
+        ) {
+          detectedCoversFromItems += qty;
+          continue;
+        }
+
+        const parsedExtras = parseExtrasList(
+          rawItem.selectedExtras ?? rawItem.extras
+        );
+        const extrasText = parsedExtras.map((e) => e.name).join(', ');
+        const extrasSuffix = extrasText ? ` (Extra: ${extrasText})` : '';
+        const notesStr =
+          typeof rawItem.notes === 'string' ? rawItem.notes.trim() : '';
+        const notesSuffix = notesStr !== '' ? ` [Note: ${notesStr}]` : '';
+
+        const baseUnitPrice = Math.max(
+          0,
+          roundCurrency(
+            rawItem.unitPrice ?? productObj?.price ?? rawItem.price ?? 0
+          )
+        );
+        const extrasUnitPrice = roundCurrency(
+          parsedExtras.reduce((sum, ext) => sum + roundCurrency(ext.price), 0)
+        );
+        const effectiveUnitPrice = roundCurrency(
+          baseUnitPrice + extrasUnitPrice
+        );
+        const resolvedProductId =
+          toSafeNumber(rawItem.productId ?? productObj?.id ?? rawItem.id, 0) ||
+          0;
+
+        mappedItems.push({
+          id: String(rawItem.id ?? mappedItems.length + 1),
+          productId: resolvedProductId,
           name: productName,
-          notes: rawItem.notes,
-          product: productObj,
-        })
-      ) {
-        detectedCoversFromItems += qty;
-        continue;
+          quantity: qty,
+          price: effectiveUnitPrice,
+          unitPrice: effectiveUnitPrice,
+          extras: parsedExtras,
+          selectedExtras: extrasText,
+          notes: notesStr,
+          formatted: `${qty}x ${productName}${extrasSuffix}${notesSuffix}`,
+        });
       }
 
-      const parsedExtras = parseExtrasList(
-        rawItem.selectedExtras ?? rawItem.extras
-      );
-      const extrasText = parsedExtras.map((e) => e.name).join(', ');
-      const extrasSuffix = extrasText ? ` (Extra: ${extrasText})` : '';
-      const notesStr =
-        typeof rawItem.notes === 'string' ? rawItem.notes.trim() : '';
-      const notesSuffix = notesStr !== '' ? ` [Note: ${notesStr}]` : '';
-
-      const baseUnitPrice = Math.max(
+      const rawCovers = Math.max(
         0,
-        roundCurrency(rawItem.unitPrice ?? productObj?.price ?? rawItem.price ?? 0)
+        Math.floor(toSafeNumber(orderRecord.covers, 0))
       );
-      const extrasUnitPrice = roundCurrency(
-        parsedExtras.reduce((sum, ext) => sum + roundCurrency(ext.price), 0)
-      );
-      const effectiveUnitPrice = roundCurrency(baseUnitPrice + extrasUnitPrice);
-      const resolvedProductId =
-        toSafeNumber(rawItem.productId ?? productObj?.id ?? rawItem.id, 0) || 0;
+      const finalCovers =
+        rawCovers > 0
+          ? rawCovers
+          : detectedCoversFromItems > 0
+            ? detectedCoversFromItems
+            : null;
 
-      mappedItems.push({
-        id: String(rawItem.id ?? mappedItems.length + 1),
-        productId: resolvedProductId,
-        name: productName,
-        quantity: qty,
-        price: effectiveUnitPrice,
-        unitPrice: effectiveUnitPrice,
-        extras: parsedExtras,
-        selectedExtras: extrasText,
-        notes: notesStr,
-        formatted: `${qty}x ${productName}${extrasSuffix}${notesSuffix}`,
-      });
+      const rawTableNumber =
+        orderRecord.tableNumber !== null && orderRecord.tableNumber !== undefined
+          ? String(orderRecord.tableNumber).trim()
+          : '';
+      const rawDeliveryAddress =
+        typeof orderRecord.deliveryAddress === 'string'
+          ? orderRecord.deliveryAddress.trim()
+          : '';
+
+      let resolvedOrderType = (orderRecord.orderType || '')
+        .trim()
+        .toLowerCase();
+      if (!resolvedOrderType) {
+        if (rawDeliveryAddress) resolvedOrderType = 'delivery';
+        else if (rawTableNumber) resolvedOrderType = 'table';
+        else resolvedOrderType = 'counter';
+      }
+
+      const orderMeta: ReorderOrderMeta = {
+        orderType: resolvedOrderType,
+        tableNumber: rawTableNumber || null,
+        deliveryAddress: rawDeliveryAddress || null,
+        covers: finalCovers,
+      };
+
+      return {
+        id: orderRecord.id,
+        status: orderRecord.status,
+        customerName: orderRecord.customerName ?? undefined,
+        pickupTime: orderRecord.pickupTime ?? undefined,
+        orderType: resolvedOrderType,
+        tableNumber: rawTableNumber || null,
+        deliveryAddress: rawDeliveryAddress || null,
+        covers: finalCovers,
+        orderMeta,
+        totalPrice: Math.max(0, roundCurrency(orderRecord.totalPrice)),
+        createdAt: normalizeCreatedAt(orderRecord.createdAt),
+        items: mappedItems,
+      };
     }
-
-    const rawCovers = Math.max(
-      0,
-      Math.floor(toSafeNumber(orderRecord.covers, 0))
-    );
-    const finalCovers =
-      rawCovers > 0
-        ? rawCovers
-        : detectedCoversFromItems > 0
-          ? detectedCoversFromItems
-          : null;
-
-    const rawTableNumber =
-      orderRecord.tableNumber !== null && orderRecord.tableNumber !== undefined
-        ? String(orderRecord.tableNumber).trim()
-        : '';
-    const rawDeliveryAddress =
-      typeof orderRecord.deliveryAddress === 'string'
-        ? orderRecord.deliveryAddress.trim()
-        : '';
-
-    let resolvedOrderType = (orderRecord.orderType || '').trim().toLowerCase();
-    if (!resolvedOrderType) {
-      if (rawDeliveryAddress) resolvedOrderType = 'delivery';
-      else if (rawTableNumber) resolvedOrderType = 'table';
-      else resolvedOrderType = 'counter';
-    }
-
-    const orderMeta: ReorderOrderMeta = {
-      orderType: resolvedOrderType,
-      tableNumber: rawTableNumber || null,
-      deliveryAddress: rawDeliveryAddress || null,
-      covers: finalCovers,
-    };
-
-    return {
-      id: orderRecord.id,
-      status: orderRecord.status,
-      customerName: orderRecord.customerName ?? undefined,
-      pickupTime: orderRecord.pickupTime ?? undefined,
-      orderType: resolvedOrderType,
-      tableNumber: rawTableNumber || null,
-      deliveryAddress: rawDeliveryAddress || null,
-      covers: finalCovers,
-      orderMeta,
-      totalPrice: Math.max(0, roundCurrency(orderRecord.totalPrice)),
-      createdAt: normalizeCreatedAt(orderRecord.createdAt),
-      items: mappedItems,
-    };
-  });
+  );
 
   return (
-    <div className="container">
-      <div className={styles.headerFlex}>
-        <div>
-          <h1 className={styles.title}>📦 I Miei Ordini</h1>
-          <p className={styles.subtitle}>
-            Visualizza lo storico e lo stato dei tuoi ordini in tempo reale.
-          </p>
-        </div>
-      </div>
-
-      {orders.length === 0 ? (
-        <div className={`${styles.categoryCard} ${styles.emptyCardContainer}`}>
-          <p className={styles.cartEmptyText}>
-            Non hai ancora effettuato ordini.
-          </p>
-        </div>
-      ) : (
-        <div className={styles.categoriesContainer}>
-          {orders.map((order) => (
-            <OrderCard key={order.id} order={order} />
-          ))}
-        </div>
-      )}
-    </div>
+    <LanguageProvider>
+      <MyOrdersClientView isAuthenticated={true} orders={orders} />
+    </LanguageProvider>
   );
 }

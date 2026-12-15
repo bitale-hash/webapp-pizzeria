@@ -8,7 +8,7 @@ import {
   type OpeningSchedule,
 } from "../components/admin/settings/OpeningHoursCard";
 import type { OrderTypesConfig } from "../components/admin/settings/OrderTypesManager";
-import type { Department } from "../components/admin/settings/ProductionDepartmentCard";
+import type { Department } from "../components/admin/ProductionDepartmentCard";
 
 const DAYS_OF_WEEK = [
   { key: "monday", label: "Lunedì" },

@@ -1,12 +1,13 @@
-// components/client/MenuHeader.tsx
+//src/components/client/MenuHeader.tsx
 'use client';
 
 import React from 'react';
 import styles from './MenuHeader.module.css';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface MenuHeaderProps {
-  title: string;
-  subtitle: string;
+  title?: string;
+  subtitle?: string;
   totalCartItemsCount: number;
   onOpenCart: () => void;
   cartButtonText?: string;
@@ -23,20 +24,22 @@ export default function MenuHeader({
   subtitle,
   totalCartItemsCount,
   onOpenCart,
-  cartButtonText = 'Carrello',
+  cartButtonText,
 }: MenuHeaderProps) {
+  const { t } = useLanguage();
   const safeCount = normalizeCount(totalCartItemsCount);
-  const labelText = cartButtonText || 'Carrello';
+  const labelText = cartButtonText || t('cart');
+  const unitText = safeCount === 1 ? t('cartItemSingular') : t('cartItemPlural');
   const ariaLabel =
     safeCount > 0
-      ? `${labelText}, ${safeCount} ${safeCount === 1 ? 'articolo' : 'articoli'}`
-      : `${labelText}, vuoto`;
+      ? t('cartCountAria', { label: labelText, count: safeCount, unit: unitText })
+      : t('cartEmptyAria', { label: labelText });
 
   return (
     <header className={styles.headerFlex}>
       <div>
-        <h1 className={styles.title}>{title}</h1>
-        <p className={styles.subtitle}>{subtitle}</p>
+        {title && <h1 className={styles.title}>{title}</h1>}
+        {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
       </div>
 
       <button

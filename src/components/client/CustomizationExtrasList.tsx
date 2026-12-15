@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useId } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 import styles from './ProductCustomization.module.css';
 
 export interface Extra {
@@ -26,6 +27,7 @@ export default function CustomizationExtrasList({
   selectedExtras,
   onToggleExtra,
 }: Props) {
+  const { t } = useLanguage();
   const groupLabelId = useId();
   const safeAvailableExtras = Array.isArray(availableExtras)
     ? availableExtras.filter((item): item is Extra => Boolean(item))
@@ -43,7 +45,7 @@ export default function CustomizationExtrasList({
       aria-labelledby={groupLabelId}
     >
       <div id={groupLabelId} className={styles.customLabel}>
-        ➕ Aggiungi Extra / Modifiche:
+        {t('extrasLabel')}
       </div>
       <div className={styles.customExtrasScrollContainer}>
         {safeAvailableExtras.map((extra) => {

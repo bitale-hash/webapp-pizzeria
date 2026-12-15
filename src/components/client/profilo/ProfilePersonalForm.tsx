@@ -2,6 +2,7 @@
 "use client";
 
 import React from "react";
+import { useLanguage } from "../../../context/LanguageContext";
 import ChangePasswordCard from "../../../components/admin/dati-proprietario/ChangePasswordCard";
 import styles from "../../../app/client/profilo/page.module.css";
 
@@ -26,14 +27,16 @@ export default function ProfilePersonalForm({
   onPhoneChange,
   onSubmit,
 }: ProfilePersonalFormProps) {
+  const { t } = useLanguage();
+
   return (
     <section className="section m-0">
-      <h2 className="sectionTitle">Dati personali</h2>
+      <h2 className="sectionTitle">{t("personalDataTitle")}</h2>
 
       <form onSubmit={onSubmit} className="form">
         <div>
           <label htmlFor="profile-name" className="label">
-            Nome e cognome
+            {t("fullNameLabel")}
           </label>
           <input
             id="profile-name"
@@ -48,7 +51,7 @@ export default function ProfilePersonalForm({
 
         <div>
           <label htmlFor="profile-email" className="label">
-            Email
+            {t("emailLabel")}
           </label>
           <input
             id="profile-email"
@@ -63,7 +66,7 @@ export default function ProfilePersonalForm({
 
         <div>
           <label htmlFor="profile-phone" className="label">
-            Telefono
+            {t("phoneLabel")}
           </label>
           <input
             id="profile-phone"
@@ -72,7 +75,7 @@ export default function ProfilePersonalForm({
             className="input"
             value={phone}
             onChange={(e) => onPhoneChange(e.target.value)}
-            placeholder="Es. +39 333 1234567"
+            placeholder={t("phonePlaceholder")}
           />
         </div>
 
@@ -82,15 +85,15 @@ export default function ProfilePersonalForm({
           aria-busy={saving}
           className="submitButton"
         >
-          {saving ? "Salvataggio..." : "Salva modifiche"}
+          {saving ? t("savingButton") : t("saveChangesButton")}
         </button>
       </form>
 
       <div className={styles.securityCardWrapper}>
         <ChangePasswordCard
           userEmail={email}
-          heading="Sicurezza & Password"
-          description="Aggiorna la password del tuo account cliente."
+          heading={t("securityPasswordTitle")}
+          description={t("securityPasswordDesc")}
         />
       </div>
     </section>

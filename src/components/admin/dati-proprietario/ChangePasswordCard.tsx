@@ -1,8 +1,8 @@
 //components/admin/dati-proprietario/ChangePasswordCard
-
 "use client";
 
 import React, { useState, useId, useCallback } from "react";
+import { useLanguage } from "../../../context/LanguageContext";
 import styles from "./ChangePasswordCard.module.css";
 
 interface ChangePasswordCardProps {
@@ -16,6 +16,7 @@ export default function ChangePasswordCard({
   heading = "Credenziali di Accesso & Sicurezza",
   description = "Aggiorna la password del tuo account per mantenere l'accesso protetto.",
 }: ChangePasswordCardProps) {
+  const { t } = useLanguage();
   const currentPasswordId = useId();
   const newPasswordId = useId();
   const confirmPasswordId = useId();
@@ -36,22 +37,22 @@ export default function ChangePasswordCard({
       setSuccess(null);
 
       if (!currentPassword.trim()) {
-        setError("Inserisci la password attuale.");
+        setError(t("errMissingCurrentPassword"));
         return;
       }
 
       if (newPassword.length < 6) {
-        setError("La nuova password deve avere almeno 6 caratteri.");
+        setError(t("errShortNewPassword"));
         return;
       }
 
       if (newPassword !== confirmPassword) {
-        setError("La nuova password e la conferma non coincidono.");
+        setError(t("errPasswordMismatch"));
         return;
       }
 
       if (currentPassword === newPassword) {
-        setError("La nuova password deve essere diversa da quella attuale.");
+        setError(t("errSamePassword"));
         return;
       }
 
@@ -70,21 +71,21 @@ export default function ChangePasswordCard({
         const json = await res.json().catch(() => null);
 
         if (!res.ok || !json?.success) {
-          setError(json?.error || "Impossibile aggiornare la password.");
+          setError(json?.error || t("errUpdatePasswordFailed"));
           return;
         }
 
-        setSuccess(json.message || "Password aggiornata con successo.");
+        setSuccess(json.message || t("passwordUpdatedSuccess"));
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
       } catch {
-        setError("Errore di rete durante il cambio password.");
+        setError(t("errNetworkChangePassword"));
       } finally {
         setSubmitting(false);
       }
     },
-    [submitting, currentPassword, newPassword, confirmPassword]
+    [submitting, currentPassword, newPassword, confirmPassword, t]
   );
 
   return (
@@ -96,7 +97,7 @@ export default function ChangePasswordCard({
 
       {userEmail && (
         <div className={styles.emailBox}>
-          <span className="label">Email di accesso</span>
+          <span className="label">{t("loginEmailLabel")}</span>
           <div className={styles.emailValue}>{userEmail}</div>
         </div>
       )}
@@ -105,7 +106,7 @@ export default function ChangePasswordCard({
         <div className={styles.fieldsGrid}>
           <div className={styles.fieldGroup}>
             <label htmlFor={currentPasswordId} className="label">
-              Password attuale *
+              {t("currentPasswordLabel")}
             </label>
             <input
               id={currentPasswordId}
@@ -115,14 +116,14 @@ export default function ChangePasswordCard({
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder={t("currentPasswordPlaceholder")}
               className="input"
             />
           </div>
 
           <div className={styles.fieldGroup}>
             <label htmlFor={newPasswordId} className="label">
-              Nuova password *
+              {t("newPasswordLabel")}
             </label>
             <input
               id={newPasswordId}
@@ -133,14 +134,14 @@ export default function ChangePasswordCard({
               minLength={6}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Min. 6 caratteri"
+              placeholder={t("newPasswordPlaceholder")}
               className="input"
             />
           </div>
 
           <div className={styles.fieldGroup}>
             <label htmlFor={confirmPasswordId} className="label">
-              Conferma nuova password *
+              {t("confirmPasswordLabel")}
             </label>
             <input
               id={confirmPasswordId}
@@ -151,7 +152,7 @@ export default function ChangePasswordCard({
               minLength={6}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Ripeti nuova password"
+              placeholder={t("confirmPasswordPlaceholder")}
               className="input"
             />
           </div>
@@ -175,7 +176,9 @@ export default function ChangePasswordCard({
             aria-busy={submitting}
             className={`button ${styles.submitBtn}`}
           >
-            {submitting ? "Aggiornamento..." : "Aggiorna password"}
+            {submitting
+              ? t("updatingPasswordButton")
+              : t("updatePasswordButton")}
           </button>
         </div>
       </form>

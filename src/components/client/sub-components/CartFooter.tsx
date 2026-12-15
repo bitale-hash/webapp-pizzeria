@@ -2,6 +2,7 @@
 'use client';
 
 import React from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import styles from '../Cart.module.css';
 import OrderTypeSelector from './OrderTypeSelector';
 import PickupScheduleSection from './PickupScheduleSection';
@@ -65,6 +66,7 @@ export default function CartFooter({
   onClose,
   onSubmitOrder,
 }: Props) {
+  const { t } = useLanguage();
   const safeDiscount = roundCurrency(toSafeNonNegative(discountAmount, 0));
   const safeNetTotal = roundCurrency(toSafeNonNegative(displayTotal, 0));
   const safeGross =
@@ -88,19 +90,24 @@ export default function CartFooter({
 
   const canSubmit = Boolean(user) && !isSubmitting;
   const submitButtonLabel = isSubmitting
-    ? 'Invio in corso...'
+    ? t('submittingOrder')
     : user
-      ? '🚀 Invia al Pizzaiolo'
-      : '🔒 Accedi per Ordinare';
+      ? t('sendOrderButton')
+      : t('loginToOrderButton');
+
+  const personUnit =
+    coversCount === 1 ? t('personSingular') : t('personPlural');
 
   return (
     <div className={styles.cartFooterSection}>
       {orderType === 'table' && totalTableFee > 0 && (
         <div className={styles.cartTotalRow}>
           <span className={styles.cartTotalLabel}>
-            Coperto ({coversCount}{' '}
-            {coversCount === 1 ? 'persona' : 'persone'} × €
-            {safeTableFee.toFixed(2)}):
+            {t('coverChargeLabel', {
+              count: coversCount,
+              unit: personUnit,
+              fee: safeTableFee.toFixed(2),
+            })}
           </span>
           <span className={styles.cartTotalLabel}>
             € {totalTableFee.toFixed(2)}
@@ -110,7 +117,7 @@ export default function CartFooter({
 
       {orderType === 'delivery' && safeDeliveryFee > 0 && (
         <div className={styles.cartTotalRow}>
-          <span className={styles.cartTotalLabel}>Spese di consegna:</span>
+          <span className={styles.cartTotalLabel}>{t('deliveryFeeLabel')}</span>
           <span className={styles.cartTotalLabel}>
             € {safeDeliveryFee.toFixed(2)}
           </span>
@@ -119,7 +126,7 @@ export default function CartFooter({
 
       {(safeDiscount > 0 || hasExtraCost) && (
         <div className={styles.cartTotalRow}>
-          <span className={styles.cartTotalLabel}>Parziale:</span>
+          <span className={styles.cartTotalLabel}>{t('subtotalLabel')}</span>
           <span className={styles.cartTotalLabel}>
             € {safeGross.toFixed(2)}
           </span>
@@ -129,15 +136,16 @@ export default function CartFooter({
       {safeDiscount > 0 && (
         <div className={styles.cartTotalRow}>
           <span className={styles.cartTotalLabel}>
-            Sconto Coupon
-            {appliedCouponCode ? ` (${appliedCouponCode})` : ''}:
+            {t('couponDiscountLabel', {
+              code: appliedCouponCode ? ` (${appliedCouponCode})` : '',
+            })}
           </span>
           <span className="badgePaid">-€ {safeDiscount.toFixed(2)}</span>
         </div>
       )}
 
       <div className={styles.cartTotalRow}>
-        <span className={styles.cartTotalLabel}>Totale Complessivo:</span>
+        <span className={styles.cartTotalLabel}>{t('grandTotalLabel')}</span>
         <span className={styles.cartTotalValue}>
           € {safeNetTotal.toFixed(2)}
         </span>
@@ -153,7 +161,7 @@ export default function CartFooter({
       {orderType === 'table' && (
         <div className={`${styles.customQuantityBox} ${styles.marginTopSmall}`}>
           <label htmlFor="cart-covers-input" className={styles.customLabel}>
-            👥 Numero di Coperti (Costo coperto a persona):
+            {t('coversLabel')}
           </label>
           <input
             id="cart-covers-input"
@@ -181,7 +189,7 @@ export default function CartFooter({
           onClick={onClose}
           className={styles.customSecondaryButton}
         >
-          Continua gli acquisti
+          {t('continueShopping')}
         </button>
 
         <button

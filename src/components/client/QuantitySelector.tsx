@@ -2,6 +2,7 @@
 'use client';
 
 import React from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 import styles from './ProductCustomization.module.css';
 
 interface Props {
@@ -21,6 +22,7 @@ export default function QuantitySelector({
   setQuantity,
   maxQuantity,
 }: Props) {
+  const { t } = useLanguage();
   const safeQuantity = normalizeMinOne(quantity);
   const hasMax =
     typeof maxQuantity === 'number' &&
@@ -48,12 +50,12 @@ export default function QuantitySelector({
 
   return (
     <div className={styles.customQuantityBox}>
-      <span className={styles.customQuantityLabel}>Quantità:</span>
+      <span className={styles.customQuantityLabel}>{t('quantityLabel')}</span>
       <div className={styles.customQuantityControls}>
         <button
           type="button"
           disabled={isMinusDisabled}
-          aria-label="Riduci quantità"
+          aria-label={t('decreaseQtyAria')}
           onClick={handleDecrement}
           className={styles.customQtyBtn}
         >
@@ -69,7 +71,7 @@ export default function QuantitySelector({
         <button
           type="button"
           disabled={isPlusDisabled}
-          aria-label="Aumenta quantità"
+          aria-label={t('increaseQtyAria')}
           onClick={handleIncrement}
           className={styles.customQtyBtn}
         >

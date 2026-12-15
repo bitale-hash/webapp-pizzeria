@@ -5,7 +5,6 @@ import React from "react";
 import OpeningHoursCard from "../../../components/admin/settings/OpeningHoursCard";
 import CompletedOrdersCleanupCard from "../../../components/admin/settings/CompletedOrdersCleanupCard";
 import ConfirmModal from "../../../components/ConfirmModal";
-import ProductionDepartmentCard from "../../../components/admin/settings/ProductionDepartmentCard";
 import OrderTypesManager from "../../../components/admin/settings/OrderTypesManager";
 import { useAdminSettings } from "../../../hooks/useAdminSettings";
 
@@ -23,13 +22,11 @@ export default function AdminSettingsPage() {
   const {
     completedOrdersRetentionDays,
     setCompletedOrdersRetentionDays,
-    departments,
     orderTypes,
     schedule,
     saving,
     loading,
     modalConfig,
-    fetchDepartments,
     handleDayChange,
     handleOrderTypeChange,
     closeModal,
@@ -50,17 +47,12 @@ export default function AdminSettingsPage() {
         Impostazioni Aperture/chiusure settimanali, tipi di ritiro e pulizia DB
       </h1>
       <p className="subtitle" style={SUBTITLE_STYLE}>
-        Configura i turni di apertura, i reparti, le regole di pulizia e le
-        opzioni di ritiro degli ordini.
+        Configura i turni di apertura, le regole di pulizia e le opzioni di
+        ritiro degli ordini.
       </p>
 
       <form onSubmit={(e) => void handleSave(e)} className="form">
         <OpeningHoursCard schedule={schedule} handleDayChange={handleDayChange} />
-
-        <ProductionDepartmentCard
-          departments={departments}
-          onRefresh={() => void fetchDepartments()}
-        />
 
         <CompletedOrdersCleanupCard
           retentionDays={completedOrdersRetentionDays}

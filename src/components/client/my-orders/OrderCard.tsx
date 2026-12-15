@@ -1,5 +1,8 @@
 // components/client/my-orders/OrderCard.tsx
+'use client';
+
 import React from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import styles from './MyOrders.module.css';
 import ReorderButton, {
   type ReorderExtraPayload,
@@ -48,11 +51,14 @@ function roundCurrency(value: number): number {
   return Math.round(toSafeNumber(value, 0) * 100) / 100;
 }
 
-function formatOrderDate(createdAt: string | Date | undefined): string {
+function formatOrderDate(
+  createdAt: string | Date | undefined,
+  locale: string
+): string {
   if (!createdAt) return '';
   const parsed = createdAt instanceof Date ? createdAt : new Date(createdAt);
   if (Number.isNaN(parsed.getTime())) return '';
-  return parsed.toLocaleString('it-IT');
+  return parsed.toLocaleString(locale);
 }
 
 function extractExtrasList(item: ReorderItemData): ReorderExtra[] {
@@ -101,48 +107,74 @@ function extractExtrasList(item: ReorderItemData): ReorderExtra[] {
     .filter((entry): entry is ReorderExtra => entry !== null);
 }
 
-function getStatusConfig(rawStatus: string) {
-  const status = String(rawStatus ?? '').trim().toLowerCase();
-  switch (status) {
-    case 'pending':
-      return { label: 'In attesa', badgeClass: styles.statusPending };
-    case 'preparing':
-      return { label: 'In Preparazione', badgeClass: styles.statusPreparing };
-    case 'baking':
-      return { label: 'Nel Forno', badgeClass: styles.statusBaking };
-    case 'ready':
-      return { label: 'Pronto', badgeClass: styles.statusReady };
-    case 'delivering':
-      return { label: 'In Consegna', badgeClass: styles.statusDelivering };
-    case 'completed':
-      return { label: 'Completato', badgeClass: styles.statusCompleted };
-    default:
-      return {
-        label: rawStatus?.trim() || 'Sconosciuto',
-        badgeClass: styles.statusDefault,
-      };
-  }
-}
-
 export default function OrderCard({ order }: OrderCardProps) {
+  const { lang, t, translateDynamic } = useLanguage();
+
   if (!order) return null;
+
+  const getStatusConfig = (rawStatus: string) => {
+    const status = String(rawStatus ?? '').trim().toLowerCase();
+    switch (status) {
+      case 'pending':
+        return {
+          label: t('orderStatusPending'),
+          badgeClass: styles.statusPending,
+        };
+      case 'preparing':
+        return {
+          label: t('orderStatusPreparing'),
+          badgeClass: styles.statusPreparing,
+        };
+      case 'baking':
+        return {
+          label: t('orderStatusBaking'),
+          badgeClass: styles.statusBaking,
+        };
+      case 'ready':
+        return {
+          label: t('orderStatusReady'),
+          badgeClass: styles.statusReady,
+        };
+      case 'delivering':
+        return {
+          label: t('orderStatusDelivering'),
+          badgeClass: styles.statusDelivering,
+        };
+      case 'completed':
+        return {
+          label: t('orderStatusCompleted'),
+          badgeClass: styles.statusCompleted,
+        };
+      default:
+        return {
+          label: rawStatus?.trim() || t('orderStatusUnknown'),
+          badgeClass: styles.statusDefault,
+        };
+    }
+  };
 
   const statusConfig = getStatusConfig(order.status);
   const safeItems = Array.isArray(order.items) ? order.items : [];
-  const formattedDate = formatOrderDate(order.createdAt);
+  const formattedDate = formatOrderDate(
+    order.createdAt,
+    lang === 'en' ? 'en-GB' : 'it-IT'
+  );
 
-  const itemsPayloadForCart: ReorderItemPayload[] = safeItems.map((item, idx) => ({
-    productId:
-      toSafeNumber(item.productId ?? item.product?.id ?? item.id, 0) || idx + 1,
-    name: item.product?.name || item.name || 'Prodotto',
-    quantity: Math.max(1, Math.floor(toSafeNumber(item.quantity, 1) || 1)),
-    extras: extractExtrasList(item).map((ext) => ({
-      id: ext.id,
-      name: ext.name,
-      price: ext.price,
-    })),
-    notes: typeof item.notes === 'string' ? item.notes.trim() : '',
-  }));
+  const itemsPayloadForCart: ReorderItemPayload[] = safeItems.map(
+    (item, idx) => ({
+      productId:
+        toSafeNumber(item.productId ?? item.product?.id ?? item.id, 0) ||
+        idx + 1,
+      name: item.product?.name || item.name || t('productFallback'),
+      quantity: Math.max(1, Math.floor(toSafeNumber(item.quantity, 1) || 1)),
+      extras: extractExtrasList(item).map((ext) => ({
+        id: ext.id,
+        name: ext.name,
+        price: ext.price,
+      })),
+      notes: typeof item.notes === 'string' ? item.notes.trim() : '',
+    })
+  );
 
   const serviceMetaForCart: ReorderServiceMeta = order.orderMeta ?? {
     orderType: order.orderType ?? 'counter',
@@ -172,19 +204,29 @@ export default function OrderCard({ order }: OrderCardProps) {
   const customerDisplay =
     typeof order.customerName === 'string' && order.customerName.trim()
       ? order.customerName.trim()
-      : 'N/D';
+      : t('orderCustomerNotAvailable');
   const pickupDisplay =
     typeof order.pickupTime === 'string' && order.pickupTime.trim()
       ? order.pickupTime.trim()
-      : 'Non specificato';
+      : t('orderPickupNotSpecified');
+
+  const coverDetailText =
+    coversCount > 0
+      ? `${coversCount} ${
+          coversCount === 1 ? t('personSingular') : t('personPlural')
+        }`
+      : t('orderCoverTableService');
 
   return (
     <div className={styles.categoryCard}>
       <div className={styles.categoryHeader}>
         <div>
-          <h3 className={styles.categoryTitle}>Ordine #{order.id}</h3>
+          <h3 className={styles.categoryTitle}>
+            {t('orderNumberTitle', { id: order.id })}
+          </h3>
           <span className={styles.orderDateText}>
-            Data:{formattedDate ? ` ${formattedDate}` : ''}
+            {t('orderDateLabel')}
+            {formattedDate ? ` ${formattedDate}` : ''}
           </span>
         </div>
 
@@ -202,28 +244,30 @@ export default function OrderCard({ order }: OrderCardProps) {
       <div className={styles.orderCardBody}>
         <div className={styles.orderDetailsGroup}>
           <p className={styles.marginZero}>
-            <strong>Cliente:</strong> {customerDisplay}
+            <strong>{t('orderCustomerLabel')}</strong> {customerDisplay}
           </p>
           <p className={styles.marginZero}>
-            <strong>Orario Ritiro/Consegna:</strong> {pickupDisplay}
+            <strong>{t('orderPickupLabel')}</strong> {pickupDisplay}
           </p>
 
           {order.orderType === 'table' && (
             <p className={styles.orderServiceType}>
-              📍 <strong>Servizio al Tavolo</strong> (Tavolo #
-              {order.tableNumber || 'N/D'})
+              📍 <strong>{t('orderTableService')}</strong>{' '}
+              {t('orderTablePrefix', { table: order.tableNumber || t('orderCustomerNotAvailable') })}
             </p>
           )}
           {order.orderType === 'delivery' && (
             <p className={styles.orderServiceType}>
-              🏠 <strong>Consegna a Indirizzo:</strong>{' '}
-              {order.deliveryAddress || 'Non specificato'}
+              🏠 <strong>{t('orderDeliveryAddress')}</strong>{' '}
+              {order.deliveryAddress || t('orderNotSpecifiedShort')}
             </p>
           )}
         </div>
 
         <div className={styles.cartItemCard}>
-          <h4 className={styles.orderProductsTitle}>Prodotti ordinati:</h4>
+          <h4 className={styles.orderProductsTitle}>
+            {t('orderedProductsTitle')}
+          </h4>
           <div className={styles.orderItemsColumn}>
             {safeItems.map((item, idx) => {
               const qty = Math.max(
@@ -236,7 +280,12 @@ export default function OrderCard({ order }: OrderCardProps) {
               );
               const lineTotal = roundCurrency(unit * qty);
               const extras = extractExtrasList(item);
-              const productName = item.product?.name || item.name || 'Prodotto';
+              const rawProductName =
+                item.product?.name || item.name || t('productFallback');
+              const productName = translateDynamic(rawProductName);
+              const translatedExtras = extras.map((e) =>
+                translateDynamic(e.name)
+              );
 
               return (
                 <div key={item.id ?? idx} className={styles.orderItemRow}>
@@ -244,15 +293,15 @@ export default function OrderCard({ order }: OrderCardProps) {
                     <span className={styles.orderItemText}>
                       - {qty}x {productName}
                     </span>
-                    {extras.length > 0 && (
+                    {translatedExtras.length > 0 && (
                       <span className={styles.orderItemExtrasHighlight}>
-                        Ingredienti extra:{' '}
-                        {extras.map((e) => e.name).join(', ')}
+                        {t('orderItemExtrasLabel')}{' '}
+                        {translatedExtras.join(', ')}
                       </span>
                     )}
                     {item.notes && item.notes.trim() !== '' && (
                       <span className={styles.orderItemNotesText}>
-                        Note: {item.notes.trim()}
+                        {t('notesPrefix')} {item.notes.trim()}
                       </span>
                     )}
                   </div>
@@ -269,11 +318,7 @@ export default function OrderCard({ order }: OrderCardProps) {
           {hasCoverCharge && (
             <div className={styles.orderCoverRow}>
               <span className={styles.orderCoverLabel}>
-                🪑 Coperto (
-                {coversCount > 0
-                  ? `${coversCount} ${coversCount === 1 ? 'persona' : 'persone'}`
-                  : 'Servizio al tavolo'}
-                )
+                {t('orderCoverLabel', { detail: coverDetailText })}
               </span>
               {coverDifference > 0.009 && (
                 <span className={styles.orderCoverAmount}>
@@ -284,7 +329,7 @@ export default function OrderCard({ order }: OrderCardProps) {
           )}
 
           <div className={`${styles.cartTotalRow} ${styles.orderTotalDivider}`}>
-            <span className={styles.cartTotalLabel}>Totale Ordine:</span>
+            <span className={styles.cartTotalLabel}>{t('orderTotalLabel')}</span>
             <span className={styles.cartTotalValue}>
               €{totalOrderPrice.toFixed(2)}
             </span>

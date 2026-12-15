@@ -2,8 +2,8 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import { useClientProfile } from "../../../hooks/useClientProfile";
+import { useLanguage } from "../../../context/LanguageContext";
 import ProfilePersonalForm from "../../../components/client/profilo/ProfilePersonalForm";
 import LoyaltyStatsCard from "../../../components/client/profilo/LoyaltyStatsCard";
 import RewardStoreSection from "../../../components/client/profilo/RewardStoreSection";
@@ -11,6 +11,7 @@ import MyCouponsSection from "../../../components/client/profilo/MyCouponsSectio
 import styles from "./page.module.css";
 
 export default function ClientProfilePage() {
+  const { t } = useLanguage();
   const {
     profile,
     rewardTemplates,
@@ -41,16 +42,9 @@ export default function ClientProfilePage() {
     <main className="mainContainer">
       <header className="header">
         <div>
-          <h1 className="title">Il mio Profilo</h1>
-          <p className="subtitle">
-            Gestisci i tuoi dati personali, controlla i punti fedeltà e consulta i
-            tuoi coupon.
-          </p>
+          <h1 className="title">{t("profileTitle")}</h1>
+          <p className="subtitle">{t("profileSubtitle")}</p>
         </div>
-
-        <Link href="/client" className={`buttonToggle ${styles.backLink}`}>
-          ← Torna al menu
-        </Link>
       </header>
 
       {errorMsg && (
@@ -71,11 +65,11 @@ export default function ClientProfilePage() {
 
       {loading ? (
         <p role="status" aria-live="polite" className="subtitle">
-          Caricamento dati profilo...
+          {t("profileLoading")}
         </p>
       ) : !profile ? (
         <section className="section">
-          <p className="subtitle">Nessun profilo cliente trovato.</p>
+          <p className="subtitle">{t("profileNotFound")}</p>
         </section>
       ) : (
         <div className={styles.profileGrid}>

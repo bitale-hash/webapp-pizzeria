@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useCallback, useId, useMemo, useState } from "react";
-import styles from "./AdminSettings.module.css";
+import styles from "./settings/AdminSettings.module.css";
 
 const CYCLE_TIME_MINUTES = 15;
 const MAX_PRODUCTION_DEPARTMENTS = 2;

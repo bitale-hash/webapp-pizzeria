@@ -4,6 +4,7 @@
 import React from 'react';
 import { useMenuLogic } from '../hooks/useMenuLogic';
 import { useGuestCheckout } from '../hooks/useGuestCheckout';
+import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import MenuHeader from '../components/client/MenuHeader';
 import CategoryAccordion from '../components/client/CategoryAccordion';
 import ProductCustomizationModal from '../components/client/ProductCustomizationModal';
@@ -11,7 +12,8 @@ import CartModal from '../components/client/CartModal';
 
 import styles from './MenuPage.module.css';
 
-export default function UserNotLoggedInPage() {
+function UserNotLoggedInContent() {
+  const { t } = useLanguage();
   const {
     user,
     categories,
@@ -62,7 +64,7 @@ export default function UserNotLoggedInPage() {
         role="status"
         aria-live="polite"
       >
-        Caricamento menu in corso... 🍕
+        {t('loadingMenu')}
       </div>
     );
   }
@@ -78,18 +80,19 @@ export default function UserNotLoggedInPage() {
   return (
     <main className="container">
       <MenuHeader
-        title="Il Nostro Menu"
-        subtitle="Scegli tra le nostre specialità e componi il tuo carrello"
+        title={t('defaultMenuTitle')}
+        subtitle={t('guestSubtitle')}
         totalCartItemsCount={totalCartItemsCount}
         onOpenCart={() => setIsCartOpen(true)}
       />
 
       {safeCategories.length === 0 ? (
-        <p className={styles.loadingMessage}>
-          Nessuna categoria disponibile al momento.
-        </p>
+        <p className={styles.loadingMessage}>{t('noCategories')}</p>
       ) : (
-        <div className={styles.categoriesContainer}>
+        <div
+          aria-label={t('categoriesAriaLabel')}
+          className={styles.categoriesContainer}
+        >
           {safeCategories.map((category) => {
             const isOpen = Boolean(safeOpenCategories[category.id]);
             const categoryProducts = Array.isArray(
@@ -145,5 +148,13 @@ export default function UserNotLoggedInPage() {
         sendOrder={handleSendOrderForGuest}
       />
     </main>
+  );
+}
+
+export default function UserNotLoggedInPage() {
+  return (
+    <LanguageProvider>
+      <UserNotLoggedInContent />
+    </LanguageProvider>
   );
 }

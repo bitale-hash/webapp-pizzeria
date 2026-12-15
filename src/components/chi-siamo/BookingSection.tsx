@@ -1,5 +1,8 @@
 // components/chi-siamo/BookingSection.tsx
+'use client';
+
 import React from 'react';
+import { useLanguage } from '../../../src/context/LanguageContext';
 import styles from './chi-siamo.module.css';
 
 export interface GeneralData {
@@ -34,12 +37,15 @@ function sanitizeCssUrl(url: string): string {
 }
 
 export default function BookingSection({ generalData, onBooking }: Props) {
+  const { t, translateDynamic } = useLanguage();
   const data = generalData ?? {};
   const bgImage = data.bookingBgImage?.trim() || DEFAULT_BOOKING_BG;
-  const title = data.bookingTitle?.trim() || 'Prenota il tuo tavolo';
-  const description =
-    data.bookingDescription?.trim() ||
-    'Vivi l’esperienza della nostra pizzeria in sala o ordina comodamente.';
+  const title = data.bookingTitle?.trim()
+    ? translateDynamic(data.bookingTitle.trim())
+    : t('chiSiamoDefaultBookingTitle');
+  const description = data.bookingDescription?.trim()
+    ? translateDynamic(data.bookingDescription.trim())
+    : t('chiSiamoDefaultBookingDesc');
 
   const sectionStyle = {
     '--booking-bg': sanitizeCssUrl(bgImage),
@@ -59,7 +65,7 @@ export default function BookingSection({ generalData, onBooking }: Props) {
           type="button"
           className={styles.bookingButton}
         >
-          PRENOTA ORA
+          {t('chiSiamoBookNowButton')}
         </button>
       </div>
     </section>

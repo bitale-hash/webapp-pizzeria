@@ -1,4 +1,4 @@
-//app/login/page
+// src/app/login/page.tsx
 'use client';
 
 import React, { useState } from 'react';
@@ -14,7 +14,7 @@ import {
   validatePhone,
 } from '../../lib/validation';
 
-type Step = 'providers' | 'email' | 'phone';
+type Step = 'providers' | 'email' | 'phone' | 'forgot';
 type AuthMode = 'login' | 'register';
 
 export default function LoginPage() {
@@ -30,6 +30,7 @@ export default function LoginPage() {
   const [authMode, setAuthMode] = useState<AuthMode>('login');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [forgotSuccess, setForgotSuccess] = useState<string | null>(null);
 
   // Stato flusso Email / Registrazione
   const [emailChecked, setEmailChecked] = useState(false);
@@ -57,6 +58,7 @@ export default function LoginPage() {
 
   const resetMessages = () => {
     setError(null);
+    setForgotSuccess(null);
   };
 
   const switchMode = (nextMode: AuthMode) => {
@@ -182,6 +184,40 @@ export default function LoginPage() {
         return;
       }
       redirectByRole(res.user?.role);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    resetMessages();
+
+    const normalized = normalizeEmail(email);
+    setEmail(normalized);
+
+    const emailCheck = validateEmail(normalized);
+    if (!emailCheck.valid) {
+      setError(emailCheck.error || 'Email non valida.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: normalized }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        setError(json?.error || 'Impossibile inviare l’email di recupero.');
+        return;
+      }
+      setForgotSuccess(
+        json.message ||
+          "Se l'indirizzo email è registrato, riceverai a breve un link per reimpostare la password."
+      );
     } finally {
       setLoading(false);
     }
@@ -529,6 +565,21 @@ export default function LoginPage() {
                   )}
                 </div>
 
+                {!isRegisterView && (
+                  <div className={styles.switchModeRow}>
+                    <button
+                      type="button"
+                      className={styles.inlineActionBtn}
+                      onClick={() => {
+                        resetMessages();
+                        setStep('forgot');
+                      }}
+                    >
+                      Password dimenticata?
+                    </button>
+                  </div>
+                )}
+
                 <button type="submit" disabled={loading} className="submitButton">
                   {loading
                     ? 'Attendere...'
@@ -552,6 +603,64 @@ export default function LoginPage() {
                 </div>
               </form>
             )}
+          </>
+        )}
+
+        {step === 'forgot' && (
+          <>
+            <button
+              type="button"
+              className={styles.backLink}
+              onClick={() => {
+                resetMessages();
+                setStep('email');
+              }}
+            >
+              ← Torna al login
+            </button>
+
+            <h1 className={styles.heading} style={{ textAlign: 'left' }}>
+              Recupera password
+            </h1>
+            <p className={styles.description} style={{ textAlign: 'left' }}>
+              Inserisci l&apos;email del tuo account: ti invieremo un link valido 30 minuti per impostare una nuova password.
+            </p>
+
+            {error && (
+              <div role="alert" className={styles.errorBox}>
+                {error}
+              </div>
+            )}
+
+            {forgotSuccess && (
+              <div className={styles.otpBanner} role="status">
+                {forgotSuccess}
+              </div>
+            )}
+
+            <form onSubmit={handleForgotPasswordSubmit} className="form" noValidate>
+              <div className={styles.fieldGroup}>
+                <label htmlFor="forgot-email" className="label">
+                  Indirizzo email *
+                </label>
+                <input
+                  id="forgot-email"
+                  type="email"
+                  className="input"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nome@dominio.it"
+                  required
+                />
+                {emailValidationMsg && (
+                  <span className={styles.fieldError}>{emailValidationMsg}</span>
+                )}
+              </div>
+
+              <button type="submit" disabled={loading} className="submitButton">
+                {loading ? 'Invio in corso...' : 'Invia link di recupero'}
+              </button>
+            </form>
           </>
         )}
 

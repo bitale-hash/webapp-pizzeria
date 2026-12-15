@@ -1,14 +1,31 @@
 //src/hooks/useMenuLogic
+// src/hooks/useMenuLogic.ts
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePizzeria, MenuItem } from '../context/PizzeriaContext';
 import { useCart } from '../context/CartContext';
 import {
+  translateMenuTextToEn,
+  type ClientLang,
+} from '../context/LanguageContext';
+import {
   calculateProductDiscount,
   type ActiveProductDiscount,
   type AppliedDiscountResult,
 } from '../lib/discounts';
+
+const LANG_STORAGE_KEY = 'pizzeria_client_lang';
+const LANG_CHANGE_EVENT = 'pizzeria-lang-change';
+
+function readStoredClientLang(): ClientLang {
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    return saved === 'en' ? 'en' : 'it';
+  } catch {
+    return 'it';
+  }
+}
 
 export function useMenuLogic() {
   const { user } = useAuth();
@@ -24,6 +41,7 @@ export function useMenuLogic() {
     clearCart,
   } = useCart();
 
+  const [clientLang, setClientLang] = useState<ClientLang>('it');
   const [loading, setLoading] = useState<boolean>(true);
   const [openCategories, setOpenCategories] = useState<{ [key: number]: boolean }>({});
   const [productDiscounts, setProductDiscounts] = useState<ActiveProductDiscount[]>([]);
@@ -35,6 +53,33 @@ export function useMenuLogic() {
   const [selectedExtras, setSelectedExtras] = useState<{ id: number; name: string; price: number }[]>([]);
 
   const [pickupTime, setPickupTime] = useState<string>('ASAP');
+
+  // Sincronizza la lingua corrente per gli extra dinamici
+  useEffect(() => {
+    setClientLang(readStoredClientLang());
+
+    const handleLangChange = (event: Event) => {
+      const customEvent = event as CustomEvent<ClientLang>;
+      if (customEvent?.detail === 'it' || customEvent?.detail === 'en') {
+        setClientLang(customEvent.detail);
+      } else {
+        setClientLang(readStoredClientLang());
+      }
+    };
+
+    const handleStorageChange = (event: StorageEvent) => {
+      if (!event.key || event.key === LANG_STORAGE_KEY) {
+        setClientLang(readStoredClientLang());
+      }
+    };
+
+    window.addEventListener(LANG_CHANGE_EVENT, handleLangChange);
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener(LANG_CHANGE_EVENT, handleLangChange);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, []);
 
   // Carica gli sconti prodotto attivi dal DB
   useEffect(() => {
@@ -84,14 +129,19 @@ export function useMenuLogic() {
     [productDiscounts, categorySlugToId]
   );
 
-  // Mappa degli extra dinamica basata sugli ingredienti
+  // Mappa degli extra dinamica basata sugli ingredienti e sulla lingua attiva
   const availableExtras = useMemo(() => {
-    return ingredients.map((ing: any) => ({
-      id: ing.id,
-      name: ing.name + (ing.isSpecial ? ' ⚠️' : ''),
-      price: Number(ing.price),
-    }));
-  }, [ingredients]);
+    return ingredients.map((ing: any) => {
+      const rawName = String(ing.name ?? '');
+      const translatedName =
+        clientLang === 'en' ? translateMenuTextToEn(rawName) : rawName;
+      return {
+        id: ing.id,
+        name: translatedName + (ing.isSpecial ? ' ⚠️' : ''),
+        price: Number(ing.price),
+      };
+    });
+  }, [ingredients, clientLang]);
 
   // Map per la ricerca rapida degli ingredienti
   const ingredientsMap = useMemo(() => {

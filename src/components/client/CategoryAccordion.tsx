@@ -1,9 +1,9 @@
-// src/components/client/CategoryAccordion.tsx
-// src/components/client/CategoryAccordion.tsx
+// src/components/client/CategoryAccordion.tsx 
 'use client';
 
 import React, { useId } from 'react';
 import { MenuItem, Ingredient } from '../../context/PizzeriaContext';
+import { useLanguage } from '../../context/LanguageContext';
 import ProductCard, { ProductPricingInfo } from './ProductCard';
 import styles from './CategoryAccordion.module.css';
 
@@ -34,12 +34,14 @@ export default function CategoryAccordion({
   productButtonText,
   getProductPricing,
 }: CategoryAccordionProps) {
+  const { t, translateDynamic } = useLanguage();
   const panelId = useId();
   const headerId = useId();
 
   const safeProducts = Array.isArray(categoryProducts) ? categoryProducts : [];
   const hasIngredientsMap =
     ingredientsMap && typeof ingredientsMap.get === 'function';
+  const translatedCategoryName = translateDynamic(category.name);
 
   return (
     <section className={styles.categoryCard} aria-labelledby={headerId}>
@@ -52,11 +54,13 @@ export default function CategoryAccordion({
           className={styles.categoryHeader}
         >
           <span className={styles.categoryHeaderLeft}>
-            <span className={styles.categoryName}>{category.name}</span>
+            <span className={styles.categoryName}>
+              {translatedCategoryName}
+            </span>
             <span className={styles.categoryCount}>{safeProducts.length}</span>
           </span>
           <span className={styles.categoryToggleText} aria-hidden="true">
-            {isOpen ? 'Chiudi ▲' : 'Apri ▼'}
+            {isOpen ? t('closeCategory') : t('openCategory')}
           </span>
         </button>
       </h2>
@@ -65,7 +69,7 @@ export default function CategoryAccordion({
         <div id={panelId} className={styles.categoryBody}>
           {safeProducts.length === 0 ? (
             <p className={styles.emptyCategoryMessage}>
-              Nessun prodotto in questa categoria.
+              {t('emptyCategory')}
             </p>
           ) : (
             <div className={styles.productsGrid}>

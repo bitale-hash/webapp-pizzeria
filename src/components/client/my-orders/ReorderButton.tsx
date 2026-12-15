@@ -4,6 +4,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useCart } from '../../../context/CartContext';
 import { usePizzeria } from '../../../context/PizzeriaContext';
+import { useLanguage } from '../../../context/LanguageContext';
 import { isCoverEntry } from '../../../util/coverUtils';
 import styles from './MyOrders.module.css';
 
@@ -45,8 +46,13 @@ function resolveOrderType(
   addressVal: string,
   tableVal: string
 ): NormalizedOrderType {
-  const normalized = typeof rawType === 'string' ? rawType.trim().toLowerCase() : '';
-  if (normalized === 'delivery' || normalized === 'table' || normalized === 'counter') {
+  const normalized =
+    typeof rawType === 'string' ? rawType.trim().toLowerCase() : '';
+  if (
+    normalized === 'delivery' ||
+    normalized === 'table' ||
+    normalized === 'counter'
+  ) {
     return normalized;
   }
   if (addressVal) return 'delivery';
@@ -57,6 +63,7 @@ function resolveOrderType(
 export default function ReorderButton({ items, orderMeta }: ReorderButtonProps) {
   const { addToCart, setCheckoutMeta } = useCart();
   const { menu, ingredients } = usePizzeria();
+  const { t } = useLanguage();
   const [addedFeedback, setAddedFeedback] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -77,7 +84,7 @@ export default function ReorderButton({ items, orderMeta }: ReorderButtonProps) 
       const productName =
         typeof rawItem?.name === 'string' && rawItem.name.trim()
           ? rawItem.name.trim()
-          : 'Prodotto';
+          : t('productFallback');
 
       const matchedProduct = Array.isArray(menu)
         ? menu.find((p) =>
@@ -93,12 +100,16 @@ export default function ReorderButton({ items, orderMeta }: ReorderButtonProps) 
         index + 1;
 
       const resolvedPrice = Math.max(0, toSafeNumber(matchedProduct?.price, 0));
-      const resolvedQuantity = Math.max(1, Math.floor(toSafeNumber(rawItem.quantity, 1) || 1));
+      const resolvedQuantity = Math.max(
+        1,
+        Math.floor(toSafeNumber(rawItem.quantity, 1) || 1)
+      );
 
       const cleanExtras = Array.isArray(rawItem.extras)
         ? rawItem.extras
             .map((ext, extIdx): ReorderExtraPayload | null => {
-              const cleanName = typeof ext?.name === 'string' ? ext.name.trim() : '';
+              const cleanName =
+                typeof ext?.name === 'string' ? ext.name.trim() : '';
               if (!cleanName) return null;
 
               const matchedIng = Array.isArray(ingredients)
@@ -182,7 +193,7 @@ export default function ReorderButton({ items, orderMeta }: ReorderButtonProps) 
       aria-live="polite"
       className={styles.reorderButton}
     >
-      {addedFeedback ? '✅ Aggiunto al Carrello' : '🛒 Riordina nel Carrello'}
+      {addedFeedback ? t('reorderAddedButton') : t('reorderButton')}
     </button>
   );
 }
