@@ -19,7 +19,7 @@ export default function AdminAssistant() {
     {
       id: '1',
       sender: 'ai',
-      text: 'Ciao! Sono il tuo assistente IA per la gestione della pizzeria. Come posso aiutarti oggi tra menu, impostazioni o reparti?',
+      text: 'Ciao! Sono il tuo assistente IA per la gestione della pizzeria. Posso aiutarti su menu, reparti, staff, sconti & coupon, dati proprietario, bilancio, top vendite, calendario e impostazioni.',
     },
   ]);
   const [loading, setLoading] = useState(false);
@@ -33,43 +33,98 @@ export default function AdminAssistant() {
     if (isOpen) scrollToBottom();
   }, [messages, isOpen]);
 
+  const buildReply = (rawText: string): string => {
+    const lower = rawText.toLowerCase();
+
+    if (
+      lower.includes('grammatur') ||
+      (lower.includes('ingrediente') && lower.includes('categoria'))
+    ) {
+      return `⚖️ **Gestione Grammature Categorie (/admin/gestione-avanzata):**\n\nSeleziona una categoria con gestione ingredienti attiva, imposta le grammature/quantità per ciascun ingrediente e salva con **Salva Modifiche** per mantenere allineati i costi stimati di ricetta.`;
+    }
+
+    if (lower.includes('menu') || lower.includes('prodotto') || lower.includes('categoria')) {
+      return `📦 **Gestione Menu e Categorie (${categories.length} categorie, ${menu.length} prodotti):**\n\nOgni prodotto appartiene a una categoria e **ogni categoria deve essere collegata a un reparto di produzione** (es. Pizze, Friggitoria, Bevande). Questo legame permette al KDS di smistare automaticamente le comande sugli schermi corretti.`;
+    }
+
+    if (lower.includes('reparto') || lower.includes('reparti') || lower.includes('forno')) {
+      return `🏭 **Reparti di Produzione (${departments.length} registrati):**\n\n**Reparti Ciclici (es. Pizze):** Usano capienza e cicli di cottura per calcolare i flussi e smistare gli ordini.\n**Reparti a Tempo Fisso (es. Bevande/Dolci):** Applicano un tempo standard di preparazione predefinito.`;
+    }
+
+    if (
+      lower.includes('staff') ||
+      lower.includes('cameriere') ||
+      lower.includes('pizzaiolo') ||
+      lower.includes('corriere')
+    ) {
+      return `👥 **Gestione Staff (/admin/staff):**\n\nPuoi creare nuovi profili operativi (con ruolo, email, telefono e password di almeno 6 caratteri), modificare dati o ruolo e reimpostare la password.\nL'eliminazione richiede **Conferma** esplicita.`;
+    }
+
+    if (lower.includes('coupon') || lower.includes('fedelt') || lower.includes('re-engagement')) {
+      return `🎟️ **Coupon & Fedeltà (/admin/PromoEFedelta):**\n\nPuoi creare modelli in euro (con preset 2€, 3€, 5€, 10€, 15€, spesa minima e giorni di validità) su tre canali:\n- **Mini-Market Punti:** riscattabili con i punti fedeltà accumulati.\n- **Re-engagement:** invio automatico o manuale (**Esegui Re-engagement ora**) dopo X giorni di inattività, con cooldown anti-abuso.\n- **Promo / Evento:** assegnazione massiva ai clienti tramite **Invia a tutti**.\n\nNel carrello il cliente può applicare un solo coupon in euro per ordine.`;
+    }
+
+    if (lower.includes('promo') || lower.includes('scont')) {
+      return `🏷️ **Sconti Prodotti & Coupon (/admin/PromoEFedelta):**\n\n- **Sconti Prodotti (%):** sconti dall'1% al 90% (preset 10%-30%) su **Categorie**, **Prodotti** (con filtro e selezione multipla) o **Tutto il Menu**, filtrabili per giorni e data di scadenza; in caso di sovrapposizione vince la percentuale più alta.\n- **Coupon & Fedeltà (€):** buoni in euro per Mini-Market Punti, Re-engagement o Promo/Evento (massimo uno per ordine nel carrello).`;
+    }
+
+    if (
+      lower.includes('proprietar') ||
+      lower.includes('partita iva') ||
+      lower.includes('pec') ||
+      lower.includes('password') ||
+      lower.includes('fiscal') ||
+      lower.includes('sdi')
+    ) {
+      return `🧾 **Dati Proprietario & Sicurezza (/admin/owner-profile):**\n\nPermette di creare (**POST**) o aggiornare (**PATCH**) il profilo in tre blocchi:\n- **Titolare & Attività:** nome, cognome, ragione sociale e telefono amministrativo.\n- **Dati Fiscali & Fatturazione:** Partita IVA, Codice Fiscale, email amministrativa, PEC e Codice SDI.\n- **Sede Fiscale:** indirizzo, città, CAP e provincia, con ripristino campi o eliminazione tramite modale.\nInclude anche **Credenziali di Accesso & Sicurezza** per cambiare la password admin.`;
+    }
+
+    if (
+      lower.includes('bilancio') ||
+      lower.includes('incasso') ||
+      lower.includes('margine') ||
+      lower.includes('utile') ||
+      lower.includes('vendut') ||
+      lower.includes('classifica') ||
+      lower.includes('calendario') ||
+      lower.includes('avanzat')
+    ) {
+      return `📊 **Gestione Avanzata (/admin/gestione-avanzata):**\n\n- **Riepilogo Finanziario & Margini:** mostra incasso totale, costi stimati degli ingredienti e utile netto stimato per il periodo selezionato.\n- **Top Prodotti Più Venduti:** classifica dei prodotti con pezzi venduti e ricavo generato per periodo.\n- **Gestione Grammature Categorie:** configurazione ingredienti per categoria.\n- **Calendario Aperture & Chiusure:** navigazione mensile con stato Aperto/Chiuso, turni Pranzo/Cena, motivazioni e modale di modifica giorno.`;
+    }
+
+    if (lower.includes('orari') || lower.includes('cancellati') || lower.includes('database')) {
+      return `⏰ **Impostazioni di Sistema e Database (/admin/settings):**\n\nPermette di configurare i turni settimanali, i tipi di ritiro/servizio e i giorni di conservazione per la pulizia automatica degli ordini completati.`;
+    }
+
+    if (lower.includes('chi siamo') || lower.includes('pagina') || lower.includes('vetrina')) {
+      return `🎨 **Personalizzazione "Chi Siamo" (/admin/chi-siamo):**\n\nPermette di aggiornare testi di presentazione, box prenotazioni, recapiti del locale, link social e immagini/logo del footer visibili ai clienti.`;
+    }
+
+    return 'Posso aiutarti con **Menu & Reparti**, **Gestione Staff**, **Sconti (%) & Coupon (€)**, **Dati Proprietario & Sicurezza**, **Gestione Avanzata (Bilancio, Top Vendite, Grammature, Calendario)**, **Impostazioni** o **Chi Siamo**. Seleziona un chip o scrivimi cosa vuoi configurare.';
+  };
+
   const handleSendMessage = async (textToSend?: string) => {
-    const text = textToSend || input;
-    if (!text.trim()) return;
+    const text = (textToSend ?? input).trim();
+    if (!text) return;
 
     const userMsg: Message = { id: Date.now().toString(), sender: 'user', text };
-    setMessages(prev => [...prev, userMsg]);
+    setMessages((prev) => [...prev, userMsg]);
     if (!textToSend) setInput('');
     setLoading(true);
 
     setTimeout(() => {
-      let aiResponse = "Posso aiutarti a gestire il menu, configurare i reparti di produzione o impostare i parametri del database.";
-      const lower = text.toLowerCase();
-
-      if (lower.includes('menu') || lower.includes('prodotto') || lower.includes('categoria')) {
-        aiResponse = `📦 **Gestione Menu e Categorie (${categories.length} categorie, ${menu.length} prodotti):**\n\nQuesta sezione ti permette di organizzare l'offerta della pizzeria. Ogni prodotto appartiene a una categoria e **ogni categoria deve essere collegata a un reparto di produzione** (es. Pizze, Bevande). Questo legame è fondamentale perché permette al KDS (Kitchen Display System) di smistare automaticamente gli ordini sugli schermi corretti dei reparti.`;
-      } else if (lower.includes('reparto') || lower.includes('reparti') || lower.includes('forno')) {
-        aiResponse = `🏭 **Reparti di Produzione (${departments.length} registrati):**\n\nI reparti dividono il lavoro in cucina:\n**Reparti Ciclici (es. Pizze):** Non hanno un tempo fisso configurato; utilizzano i parametri di capienza e i cicli di cottura dei forni per calcolare i flussi e smistare gli ordini.\n**Reparti a Tempo Fisso (es. Bevande/Dolci):** Gestiscono prodotti preconfezionati o rapidi con un tempo di preparazione standard predefinito.`;
-      } else if (lower.includes('orari') || lower.includes('cancellati') || lower.includes('database')) {
-        aiResponse = `⏰ **Impostazioni di Sistema e Database:**\n\nDalla pagina delle configurazioni puoi:\nRegistrare gli **orari di apertura e chiusura**, che regolano l'accettazione automatica degli ordini online.\nDefinire il timer di **pulizia automatica del database**, stabilendo dopo quanto tempo gli ordini completati o ritirati vengono rimossi per mantenere il sistema leggero e veloce.`;
-      } else if (lower.includes('chi siamo') || lower.includes('pagina')) {
-        aiResponse = `🎨 **Personalizzazione "Chi Siamo":**\n\nIn questa sezione puoi modificare direttamente l'aspetto e i testi della vetrina pubblica del ristorante. Puoi aggiornare la storia, i contatti, le immagini di presentazione e i banner promozionali visibili ai clienti prima di effettuare un ordine.`;
-      }
-
       const aiMsg: Message = {
-        id: (Date.now() + 1).toString(),
+        id: `${Date.now() + 1}`,
         sender: 'ai',
-        text: aiResponse,
+        text: buildReply(text),
       };
-
-      setMessages(prev => [...prev, aiMsg]);
+      setMessages((prev) => [...prev, aiMsg]);
       setLoading(false);
-    }, 500);
+    }, 350);
   };
 
   return (
     <div className={styles.assistantContainer}>
-      {/* Pulsante Flottante */}
       {!isOpen && (
         <button
           type="button"
@@ -80,18 +135,19 @@ export default function AdminAssistant() {
         </button>
       )}
 
-      {/* Finestra della Chat */}
       {isOpen && (
         <div className={`flex-col ${styles.chatWindow}`}>
-          {/* Header */}
           <div className={`flex-between ${styles.chatHeader}`}>
             <h3 className={`m-0 ${styles.chatTitle}`}>🤖 Smart Configurator</h3>
-            <button type="button" onClick={() => setIsOpen(false)} className={styles.closeBtn}>
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              className={styles.closeBtn}
+            >
               ✕
             </button>
           </div>
 
-          {/* Messaggi */}
           <div className={`flex-col flex-grow gap-3 ${styles.messagesContainer}`}>
             {messages.map((m) => (
               <div
@@ -103,46 +159,50 @@ export default function AdminAssistant() {
                 {m.text}
               </div>
             ))}
-            {loading && <div className={styles.loadingText}>L'assistente sta scrivendo...</div>}
+            {loading && (
+              <div className={styles.loadingText}>L&apos;assistente sta scrivendo...</div>
+            )}
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Suggerimenti Rapidi */}
           <div className={`flex gap-2 ${styles.suggestionsContainer}`}>
             <button
               type="button"
-              onClick={() => handleSendMessage("Come gestisco il menu e le categorie?")}
+              onClick={() => handleSendMessage('Come gestisco il menu e le categorie?')}
               className={styles.suggestionChip}
             >
-              🍕 Menu & Prodotti
+              🍕 Menu &amp; Prodotti
             </button>
             <button
               type="button"
-              onClick={() => handleSendMessage("Come funzionano i reparti di produzione?")}
+              onClick={() => handleSendMessage('Come funzionano coupon, re-engagement e sconti?')}
               className={styles.suggestionChip}
             >
-              🏭 Reparti & Forni
+              🎟️ Coupon &amp; Promo
             </button>
             <button
               type="button"
-              onClick={() => handleSendMessage("Cancellazione ordini e orari")}
+              onClick={() => handleSendMessage('Come funzionano bilancio, top vendite e calendario?')}
               className={styles.suggestionChip}
             >
-              ⏰ Configurazioni
+              📊 Gestione Avanzata
             </button>
           </div>
 
-          {/* Input Box */}
           <div className={`flex gap-2 ${styles.inputContainer}`}>
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+              onKeyDown={(e) => e.key === 'Enter' && void handleSendMessage()}
               placeholder="Chiedi supporto sulla gestione..."
               className={`input flex-grow ${styles.inputCompact}`}
             />
-            <button type="button" onClick={() => handleSendMessage()} className={`font-bold ${styles.sendBtn}`}>
+            <button
+              type="button"
+              onClick={() => void handleSendMessage()}
+              className={`font-bold ${styles.sendBtn}`}
+            >
               ➤
             </button>
           </div>

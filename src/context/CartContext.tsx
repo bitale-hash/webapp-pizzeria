@@ -1,3 +1,4 @@
+//src/context/CartContext.tsx (Parte 1)
 'use client';
 
 import React, {
@@ -522,7 +523,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
           console.error('Errore parsing schedule giornaliero', err);
         }
       }
-
+      //src/context/CartContext.tsx (Parte 2)
       if (
         daySchedule.isClosed ||
         (!daySchedule.hasLunch && !daySchedule.hasDinner)

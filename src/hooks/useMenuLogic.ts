@@ -1,5 +1,4 @@
-//src/hooks/useMenuLogic
-// src/hooks/useMenuLogic.ts
+//src/hooks/useMenuLogic 
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';

@@ -446,9 +446,12 @@ export async function POST(request: Request) {
           });
           if (productFromDb) {
             if (!catId) catId = productFromDb.categoryId;
-            if (typeof productFromDb.price === 'number') {
-              dbPrice = Number(productFromDb.price);
-            }
+              if (productFromDb.price !== null && productFromDb.price !== undefined) {
+                const parsedDbPrice = Number(productFromDb.price);
+                if (Number.isFinite(parsedDbPrice)) {
+                  dbPrice = parsedDbPrice;
+                }
+              }
           }
         }
 
