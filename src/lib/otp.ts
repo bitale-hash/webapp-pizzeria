@@ -1,20 +1,32 @@
-// src/lib/otp.ts
+//src/lib/otp.ts
 import crypto from "crypto";
 
-const SECRET =
-  process.env.AUTH_SECRET || "dev-only-secret-change-in-production";
+function getOtpSecret(): string {
+  const configuredSecret =
+    process.env.OTP_SECRET?.trim() || process.env.AUTH_SECRET?.trim();
+  if (configuredSecret) {
+    return configuredSecret;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Configura AUTH_SECRET (o OTP_SECRET) nelle variabili d'ambiente per la firma OTP."
+    );
+  }
+  return "dev-only-secret-change-in-production";
+}
 
 export function generateOtpCode(): string {
   return String(crypto.randomInt(100000, 999999));
 }
 
 export function signOtpChallenge(target: string, code: string): string {
+  const secret = getOtpSecret();
   const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minuti
   const payload = Buffer.from(
     JSON.stringify({ target, code, expiresAt })
   ).toString("base64url");
   const sig = crypto
-    .createHmac("sha256", SECRET)
+    .createHmac("sha256", secret)
     .update(payload)
     .digest("base64url");
   return `${payload}.${sig}`;
@@ -29,9 +41,10 @@ export function verifyOtpChallenge(
     return { ok: false, error: "Codice di verifica non valido o scaduto." };
   }
 
+  const secret = getOtpSecret();
   const [payload, sig] = token.split(".");
   const expectedSig = crypto
-    .createHmac("sha256", SECRET)
+    .createHmac("sha256", secret)
     .update(payload)
     .digest("base64url");
 
