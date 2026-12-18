@@ -1,7 +1,7 @@
-//src/components/admin/chi-siamo/InfoCard.tsx
+//src/components/admin/chi-siamo/InfoCard.tsx 
 'use client';
 
-import React, { useEffect, useState, useId, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useId, useCallback } from 'react';
 import styles from './AdminChiSiamo.module.css';
 
 interface Props {
@@ -60,6 +60,7 @@ export default function InfoAndHoursCard({
   const [generatedUrl, setGeneratedUrl] = useState(webAppUrl);
   const [isSaving, setIsSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
   const activeWebAppUrl = setWebAppUrl ? webAppUrl : localWebAppUrl;
   const activeQrCodeUrl = setQrCodeUrl ? qrCodeUrl : localQrCodeUrl;
@@ -87,6 +88,7 @@ export default function InfoAndHoursCard({
   );
 
   useEffect(() => {
+    if (hasLoadedRef.current) return;
     let active = true;
 
     async function loadGeneralInfo() {
@@ -96,6 +98,7 @@ export default function InfoAndHoursCard({
         const data = await res.json();
         if (!active || !data) return;
 
+        hasLoadedRef.current = true;
         if (data.webAppUrl) {
           updateWebAppUrl(data.webAppUrl);
           setGeneratedUrl(data.webAppUrl);
@@ -149,6 +152,7 @@ export default function InfoAndHoursCard({
       }
       if (result.data?.webAppUrl) {
         setGeneratedUrl(result.data.webAppUrl);
+        updateWebAppUrl(result.data.webAppUrl);
       }
 
       setStatusMessage('Link e QR Code salvati sul database.');

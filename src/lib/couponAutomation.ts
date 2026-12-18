@@ -1,4 +1,4 @@
-//lib/couponAutomation
+// src/lib/couponAutomation.ts
 import crypto from "crypto";
 import { prisma } from "./prisma";
 
@@ -9,33 +9,69 @@ function generateUniqueCode(prefix: string): string {
   return `${prefix}-${randomPart}`;
 }
 
-async function createCouponWithUniqueCode(
-  tx: any,
-  data: {
-    userId: string;
-    couponTemplateId: string;
-    prefix: string;
-    discountAmount: any;
-    minOrderAmount: any;
-    expiresAt: Date | null;
-  }
-) {
+function isPrismaUniqueError(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code?: unknown }).code === "P2002"
+  );
+}
+
+async function createUserCouponWithRetry(params: {
+  userId: string;
+  couponTemplateId: string;
+  prefix: string;
+  discountAmount: unknown;
+  minOrderAmount: unknown;
+  expiresAt: Date | null;
+  checkMode: "cooldown" | "active";
+  now: Date;
+  cooldownCutoff?: Date | null;
+}) {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const code = generateUniqueCode(data.prefix);
+    const code = generateUniqueCode(params.prefix);
     try {
-      return await tx.userCoupon.create({
-        data: {
-          userId: data.userId,
-          couponTemplateId: data.couponTemplateId,
-          code,
-          discountAmount: data.discountAmount,
-          minOrderAmount: data.minOrderAmount,
-          expiresAt: data.expiresAt,
-        },
+      return await prisma.$transaction(async (tx) => {
+        if (params.checkMode === "active") {
+          const existingActive = await tx.userCoupon.findFirst({
+            where: {
+              userId: params.userId,
+              couponTemplateId: params.couponTemplateId,
+              usedAt: null,
+              usedOrderId: null,
+              OR: [{ expiresAt: null }, { expiresAt: { gt: params.now } }],
+            },
+            select: { id: true },
+          });
+          if (existingActive) return null;
+        } else {
+          const existingCooldown = await tx.userCoupon.findFirst({
+            where: {
+              userId: params.userId,
+              couponTemplateId: params.couponTemplateId,
+              ...(params.cooldownCutoff
+                ? { createdAt: { gte: params.cooldownCutoff } }
+                : {}),
+            },
+            select: { id: true },
+          });
+          if (existingCooldown) return null;
+        }
+
+        return tx.userCoupon.create({
+          data: {
+            userId: params.userId,
+            couponTemplateId: params.couponTemplateId,
+            code,
+            discountAmount: params.discountAmount as never,
+            minOrderAmount: params.minOrderAmount as never,
+            expiresAt: params.expiresAt,
+          },
+        });
       });
-    } catch (err: any) {
-      // P2002 = unique constraint violation (es. collisione su `code`)
-      if (err?.code === "P2002") {
+    } catch (err: unknown) {
+      if (isPrismaUniqueError(err)) {
         continue;
       }
       throw err;
@@ -59,7 +95,9 @@ export interface ReEngagementRunResult {
   }>;
 }
 
-export async function runReEngagementCoupons(now: Date = new Date()): Promise<ReEngagementRunResult> {
+export async function runReEngagementCoupons(
+  now: Date = new Date()
+): Promise<ReEngagementRunResult> {
   const templates = await prisma.couponTemplate.findMany({
     where: {
       source: "RE_ENGAGEMENT",
@@ -97,15 +135,20 @@ export async function runReEngagementCoupons(now: Date = new Date()): Promise<Re
     const inactiveThresholdMs = inactiveDays * MS_PER_DAY;
     const cooldownDays = Number(tpl.cooldownDays ?? 0);
     const cooldownCutoff =
-      cooldownDays > 0 ? new Date(now.getTime() - cooldownDays * MS_PER_DAY) : null;
+      cooldownDays > 0
+        ? new Date(now.getTime() - cooldownDays * MS_PER_DAY)
+        : null;
 
     const validityDays = Number(tpl.validityDays ?? 14);
     const expiresAt =
-      validityDays > 0 ? new Date(now.getTime() + validityDays * MS_PER_DAY) : null;
+      validityDays > 0
+        ? new Date(now.getTime() + validityDays * MS_PER_DAY)
+        : null;
 
     for (const client of clients) {
       const referenceDate = client.lastOrderAt ?? client.createdAt;
-      const inactiveDurationMs = now.getTime() - new Date(referenceDate).getTime();
+      const inactiveDurationMs =
+        now.getTime() - new Date(referenceDate).getTime();
 
       if (inactiveDurationMs < inactiveThresholdMs) {
         continue;
@@ -115,9 +158,7 @@ export async function runReEngagementCoupons(now: Date = new Date()): Promise<Re
         where: {
           userId: client.id,
           couponTemplateId: tpl.id,
-          ...(cooldownCutoff
-            ? { createdAt: { gte: cooldownCutoff } }
-            : {}),
+          ...(cooldownCutoff ? { createdAt: { gte: cooldownCutoff } } : {}),
         },
         select: { id: true },
       });
@@ -127,28 +168,16 @@ export async function runReEngagementCoupons(now: Date = new Date()): Promise<Re
         continue;
       }
 
-      const created = await prisma.$transaction(async (tx) => {
-        // Ricontrollo interno alla transazione per evitare doppie assegnazioni concorrenti
-        const raceCheck = await tx.userCoupon.findFirst({
-          where: {
-            userId: client.id,
-            couponTemplateId: tpl.id,
-            ...(cooldownCutoff
-              ? { createdAt: { gte: cooldownCutoff } }
-              : {}),
-          },
-          select: { id: true },
-        });
-        if (raceCheck) return null;
-
-        return createCouponWithUniqueCode(tx, {
-          userId: client.id,
-          couponTemplateId: tpl.id,
-          prefix: "TORNA",
-          discountAmount: tpl.discountAmount,
-          minOrderAmount: tpl.minOrderAmount,
-          expiresAt,
-        });
+      const created = await createUserCouponWithRetry({
+        userId: client.id,
+        couponTemplateId: tpl.id,
+        prefix: "TORNA",
+        discountAmount: tpl.discountAmount,
+        minOrderAmount: tpl.minOrderAmount,
+        expiresAt,
+        checkMode: "cooldown",
+        now,
+        cooldownCutoff,
       });
 
       if (created) {
@@ -218,7 +247,9 @@ export async function broadcastPromoCoupon(
   const hasAvailableSet = new Set(activeAssignments.map((a) => a.userId));
   const validityDays = Number(tpl.validityDays ?? 14);
   const expiresAt =
-    validityDays > 0 ? new Date(now.getTime() + validityDays * MS_PER_DAY) : null;
+    validityDays > 0
+      ? new Date(now.getTime() + validityDays * MS_PER_DAY)
+      : null;
 
   let issuedCount = 0;
   let skippedAlreadyAssigned = 0;
@@ -229,33 +260,18 @@ export async function broadcastPromoCoupon(
       continue;
     }
 
-    const txOutcome = await prisma.$transaction(async (tx): Promise<"issued" | "skipped"> => {
-      const doubleCheck = await tx.userCoupon.findFirst({
-        where: {
-          userId: client.id,
-          couponTemplateId: tpl.id,
-          usedAt: null,
-          usedOrderId: null,
-          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-        },
-        select: { id: true },
-      });
-      if (doubleCheck) {
-        return "skipped";
-      }
-
-      await createCouponWithUniqueCode(tx, {
-        userId: client.id,
-        couponTemplateId: tpl.id,
-        prefix: "PROMO",
-        discountAmount: tpl.discountAmount,
-        minOrderAmount: tpl.minOrderAmount,
-        expiresAt,
-      });
-      return "issued";
+    const created = await createUserCouponWithRetry({
+      userId: client.id,
+      couponTemplateId: tpl.id,
+      prefix: "PROMO",
+      discountAmount: tpl.discountAmount,
+      minOrderAmount: tpl.minOrderAmount,
+      expiresAt,
+      checkMode: "active",
+      now,
     });
 
-    if (txOutcome === "skipped") {
+    if (!created) {
       skippedAlreadyAssigned += 1;
     } else {
       issuedCount += 1;

@@ -1,5 +1,4 @@
-//context/GeneralContext
-
+// src/context/GeneralContext.tsx
 'use client';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
@@ -26,6 +25,8 @@ export interface GeneralData {
   instagram: string;
   whatsapp: string;
   footerLogo: string;
+  webAppUrl?: string;
+  qrCodeUrl?: string;
 }
 
 export interface UpdateGeneralPayload extends Partial<GeneralData> {
@@ -75,6 +76,8 @@ const defaultGeneralData: GeneralData = {
   instagram: '',
   whatsapp: '',
   footerLogo: '',
+  webAppUrl: '',
+  qrCodeUrl: '',
 };
 
 export const GeneralProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -87,7 +90,6 @@ export const GeneralProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     let active = true;
-    setIsLoading(true);
 
     fetch('/api/general', { cache: 'no-store' })
       .then((res) => res.json())
@@ -113,6 +115,8 @@ export const GeneralProvider: React.FC<{ children: React.ReactNode }> = ({
               source.openingHours.length > 0
                 ? source.openingHours
                 : prev.openingHours,
+            webAppUrl: source.webAppUrl ?? prev.webAppUrl ?? '',
+            qrCodeUrl: source.qrCodeUrl ?? prev.qrCodeUrl ?? '',
           }));
         }
         setError(null);
@@ -193,17 +197,21 @@ export const GeneralProvider: React.FC<{ children: React.ReactNode }> = ({
         throw new Error(errMsg);
       }
 
-      const {
-        presentationImageFile: _pFile,
-        bookingBgImageFile: _bFile,
-        footerLogoFile: _fFile,
-        ...cleanData
-      } = newData;
+      const cleanData = { ...newData } as UpdateGeneralPayload;
+      delete cleanData.presentationImageFile;
+      delete cleanData.bookingBgImageFile;
+      delete cleanData.footerLogoFile;
+      delete cleanData.webAppUrl;
+      delete cleanData.qrCodeUrl;
+
+      const serverData = (result.data || {}) as Partial<GeneralData>;
 
       setGeneralData((prev) => ({
         ...prev,
         ...cleanData,
-        ...(result.data || {}),
+        ...serverData,
+        webAppUrl: serverData.webAppUrl || prev.webAppUrl || '',
+        qrCodeUrl: serverData.qrCodeUrl || prev.qrCodeUrl || '',
       }));
       setError(null);
     } catch (error: unknown) {

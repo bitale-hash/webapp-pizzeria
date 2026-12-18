@@ -1,9 +1,9 @@
-//src/app/admin/chi-siamo/page.tsx
+// src/app/admin/chi-siamo/page.tsx
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../../../context/AuthContext';
-import { useGeneral } from '../../../context/GeneralContext';
+import { useGeneral, type GeneralData } from '../../../context/GeneralContext';
 
 import PresentationCard from '../../../components/admin/chi-siamo/PresentationCard';
 import BookingCard from '../../../components/admin/chi-siamo/BookingCard';
@@ -39,33 +39,45 @@ const INITIAL_MODAL_STATE: ModalState = {
   variant: 'primary',
 };
 
-export default function AdminChiSiamoPage() {
-  const { user } = useAuth();
-  const { generalData, updateGeneralData } = useGeneral();
+interface FormProps {
+  generalData: GeneralData;
+  updateGeneralData: ReturnType<typeof useGeneral>['updateGeneralData'];
+}
 
-  const [title, setTitle] = useState('');
-  const [subtitle, setSubtitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [presentationImage, setPresentationImage] = useState('');
+function AdminChiSiamoForm({ generalData, updateGeneralData }: FormProps) {
+  const [title, setTitle] = useState(generalData.title || '');
+  const [subtitle, setSubtitle] = useState(generalData.subtitle || '');
+  const [description, setDescription] = useState(generalData.description || '');
+  const [presentationImage, setPresentationImage] = useState(
+    generalData.presentationImage || ''
+  );
   const [presentationImageFile, setPresentationImageFile] =
     useState<File | null>(null);
 
-  const [bookingTitle, setBookingTitle] = useState('');
-  const [bookingDescription, setBookingDescription] = useState('');
-  const [bookingBgImage, setBookingBgImage] = useState('');
+  const [bookingTitle, setBookingTitle] = useState(
+    generalData.bookingTitle || ''
+  );
+  const [bookingDescription, setBookingDescription] = useState(
+    generalData.bookingDescription || ''
+  );
+  const [bookingBgImage, setBookingBgImage] = useState(
+    generalData.bookingBgImage || ''
+  );
   const [bookingBgImageFile, setBookingBgImageFile] = useState<File | null>(
     null
   );
 
-  const [restaurantName, setRestaurantName] = useState('');
-  const [address, setAddress] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  const [restaurantName, setRestaurantName] = useState(
+    generalData.restaurantName || ''
+  );
+  const [address, setAddress] = useState(generalData.address || '');
+  const [phone, setPhone] = useState(generalData.phone || '');
+  const [email, setEmail] = useState(generalData.email || '');
 
-  const [facebook, setFacebook] = useState('');
-  const [instagram, setInstagram] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
-  const [footerLogo, setFooterLogo] = useState('');
+  const [facebook, setFacebook] = useState(generalData.facebook || '');
+  const [instagram, setInstagram] = useState(generalData.instagram || '');
+  const [whatsapp, setWhatsapp] = useState(generalData.whatsapp || '');
+  const [footerLogo, setFooterLogo] = useState(generalData.footerLogo || '');
   const [footerLogoFile, setFooterLogoFile] = useState<File | null>(null);
 
   const [saving, setSaving] = useState(false);
@@ -89,26 +101,6 @@ export default function AdminChiSiamoPage() {
       readers.clear();
     };
   }, []);
-
-  useEffect(() => {
-    if (!generalData) return;
-
-    setTitle(generalData.title || '');
-    setSubtitle(generalData.subtitle || '');
-    setDescription(generalData.description || '');
-    setPresentationImage(generalData.presentationImage || '');
-    setBookingTitle(generalData.bookingTitle || '');
-    setBookingDescription(generalData.bookingDescription || '');
-    setBookingBgImage(generalData.bookingBgImage || '');
-    setRestaurantName(generalData.restaurantName || '');
-    setAddress(generalData.address || '');
-    setPhone(generalData.phone || '');
-    setEmail(generalData.email || '');
-    setFacebook(generalData.facebook || '');
-    setInstagram(generalData.instagram || '');
-    setWhatsapp(generalData.whatsapp || '');
-    setFooterLogo(generalData.footerLogo || '');
-  }, [generalData]);
 
   const handleCloseModal = useCallback(() => {
     setModalConfig((prev) => ({ ...prev, isOpen: false }));
@@ -258,20 +250,8 @@ export default function AdminChiSiamoPage() {
     ]
   );
 
-  if (user?.role !== 'admin') {
-    return (
-      <main className="flex-center" style={ACCESS_DENIED_STYLE}>
-        <h1 className="title">Accesso Negato</h1>
-      </main>
-    );
-  }
-
   return (
-    <main className="mainContainer">
-      <h1 className="title" style={PAGE_TITLE_STYLE}>
-        ⚙️ Personalizza Pagina &quot;Chi Siamo&quot;
-      </h1>
-
+    <>
       <form onSubmit={handleSave} className="form" style={FORM_STYLE}>
         <PresentationCard
           title={title}
@@ -366,6 +346,45 @@ export default function AdminChiSiamoPage() {
             />
           </div>
         </div>
+      )}
+    </>
+  );
+}
+
+export default function AdminChiSiamoPage() {
+  const { user } = useAuth();
+  const { generalData, isLoading, updateGeneralData } = useGeneral();
+
+  if (user?.role !== 'admin') {
+    return (
+      <main className="flex-center" style={ACCESS_DENIED_STYLE}>
+        <h1 className="title">Accesso Negato</h1>
+      </main>
+    );
+  }
+
+  const formKey = [
+    generalData.restaurantName,
+    generalData.title,
+    generalData.presentationImage,
+    generalData.bookingBgImage,
+    generalData.footerLogo,
+  ].join('|');
+
+  return (
+    <main className="mainContainer">
+      <h1 className="title" style={PAGE_TITLE_STYLE}>
+        ⚙️ Personalizza Pagina &quot;Chi Siamo&quot;
+      </h1>
+
+      {isLoading ? (
+        <p>Caricamento dati...</p>
+      ) : (
+        <AdminChiSiamoForm
+          key={formKey}
+          generalData={generalData}
+          updateGeneralData={updateGeneralData}
+        />
       )}
     </main>
   );

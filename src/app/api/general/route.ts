@@ -1,4 +1,5 @@
 // src/app/api/general/route.ts
+// src/app/api/general/route.ts
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -143,6 +144,8 @@ export async function POST(request: Request) {
       return val;
     };
 
+    const hasWebAppUrlField = formData.has('webAppUrl');
+
     const rawFields = {
       restaurantName: getOptionalString('restaurantName'),
       address: getOptionalString('address'),
@@ -222,6 +225,9 @@ export async function POST(request: Request) {
     let presentationImageUrl = existingInfo?.presentationImage || '';
     let bookingBgImageUrl = existingInfo?.bookingBgImage || '';
     let footerLogoUrl = existingInfo?.footerLogo || '';
+
+    // Preserva sempre webAppUrl e qrCodeUrl esistenti salvo generazione QR esplicita
+    let finalWebAppUrl = existingInfo?.webAppUrl || '';
     let qrCodeUrl = existingInfo?.qrCodeUrl || '';
 
     // 1. Immagine di presentazione
@@ -254,31 +260,35 @@ export async function POST(request: Request) {
       footerLogoUrl = '';
     }
 
-    // 4. Genera e carica QR Code su storage persistente se richiesto o se il link è cambiato
-    const linkChanged =
-      normalizedWebAppUrl && normalizedWebAppUrl !== existingInfo?.webAppUrl;
-    if (normalizedWebAppUrl && (shouldGenerateQr || linkChanged || !qrCodeUrl)) {
-      const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(
-        normalizedWebAppUrl
-      )}`;
-      const qrResponse = await fetch(qrApiUrl, {
-        signal: AbortSignal.timeout(8000),
-      });
-      if (qrResponse.ok) {
-        const qrBuffer = Buffer.from(await qrResponse.arrayBuffer());
-        if (qrBuffer.byteLength > 0) {
-          const contentType =
-            qrResponse.headers.get('content-type') || 'image/png';
-          qrCodeUrl = await uploadBufferToStorage({
-            buffer: qrBuffer,
-            contentType,
-            originalName: 'qr-code.png',
-            folder: 'qr',
-          });
+    // 4. Genera e carica QR Code solo se richiesto esplicitamente con generateQr=true
+    if (shouldGenerateQr) {
+      finalWebAppUrl = normalizedWebAppUrl;
+
+      if (normalizedWebAppUrl) {
+        const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(
+          normalizedWebAppUrl
+        )}`;
+        const qrResponse = await fetch(qrApiUrl, {
+          signal: AbortSignal.timeout(8000),
+        });
+        if (qrResponse.ok) {
+          const qrBuffer = Buffer.from(await qrResponse.arrayBuffer());
+          if (qrBuffer.byteLength > 0) {
+            const contentType =
+              qrResponse.headers.get('content-type') || 'image/png';
+            qrCodeUrl = await uploadBufferToStorage({
+              buffer: qrBuffer,
+              contentType,
+              originalName: 'qr-code.png',
+              folder: 'qr',
+            });
+          }
         }
+      } else {
+        qrCodeUrl = '';
       }
-    } else if (!normalizedWebAppUrl) {
-      qrCodeUrl = '';
+    } else if (hasWebAppUrlField && normalizedWebAppUrl) {
+      finalWebAppUrl = normalizedWebAppUrl;
     }
 
     const infoPayload = {
@@ -297,7 +307,7 @@ export async function POST(request: Request) {
       facebook,
       instagram,
       whatsapp,
-      webAppUrl: normalizedWebAppUrl,
+      webAppUrl: finalWebAppUrl,
       qrCodeUrl,
     };
 
